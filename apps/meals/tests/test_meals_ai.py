@@ -82,16 +82,19 @@ def test_propose_the_week_from_the_panel_fills_only_empty_meals_with_undo(ml, ll
     """1.2.0: "Proposer le menu" left the Menu page: the panel's first prompt there asks for it, and the model fills the
     empty meals with the household's recipes in one call (never a planned meal, never a past day), with Undo."""
     from ai_kit import last, post_json
-    today, wk = monday_paris()
+    today, _ = monday_paris()
+    # Next week, so that every day used is in the future whatever today's weekday (it failed on weekends).
+    wk = today - timedelta(days=today.weekday()) + timedelta(days=7)
+    day = wk                                      # the taken meal
     page = ml.client.get(APP + "/plan").text
     assert "/plan/ai" not in page and "Proposer le menu" not in page
     first = prompts(ml, f"/plan?w={wk.isoformat()}")[0]
     assert first["label"] == "Propose le menu de la semaine" and not first["fill"] and "Ne remplace rien" in first["text"]
     ml.setup_ai(llm)
     ids = [ml.recipe(t) for t in ("Gratin", "Dal", "Soupe")]
-    ml.post("/plan/set", {"day": today.isoformat(), "slot": "dinner", "title": "Resto"})         # taken: kept
-    later = [(today + timedelta(days=i)).isoformat() for i in (1, 2)]
-    entries = [{"date": today.isoformat(), "slot": "dinner", "recipe_id": ids[0]},                # taken
+    ml.post("/plan/set", {"day": day.isoformat(), "slot": "dinner", "title": "Resto"})         # taken: kept
+    later = [(day + timedelta(days=i)).isoformat() for i in (1, 2)]
+    entries = [{"date": day.isoformat(), "slot": "dinner", "recipe_id": ids[0]},                # taken
                {"date": (today - timedelta(days=1)).isoformat(), "slot": "dinner", "recipe_id": ids[0]},  # past
                {"date": later[0], "slot": "dinner", "recipe_id": ids[1]},
                {"date": later[1], "slot": "lunch", "recipe_id": ids[2]},
@@ -105,16 +108,16 @@ def test_propose_the_week_from_the_panel_fills_only_empty_meals_with_undo(ml, ll
     tools = done_tools(evs, llm)
     assert [n for n, _ in tools] == ["meals__week_menu", "meals__fill_week"]
     week = tools[0][1]
-    assert {"date": today.isoformat(), "slot": "dinner"} not in week["empty"] and {"date": later[0], "slot": "dinner"} in week["empty"]
+    assert {"date": day.isoformat(), "slot": "dinner"} not in week["empty"] and {"date": later[0], "slot": "dinner"} in week["empty"]
     assert tools[1][1]["planned"] == 2 and len(tools[1][1]["skipped"]) == 1
     rows = [tuple(x) for x in ml.conn().execute("SELECT day, slot, recipe_id, title FROM plan ORDER BY day, slot")]
-    assert (today.isoformat(), "dinner", None, "Resto") in rows
+    assert (day.isoformat(), "dinner", None, "Resto") in rows
     assert (later[0], "dinner", ids[1], "Dal") in rows and (later[1], "lunch", ids[2], "Soupe") in rows and len(rows) == 3
     system = [q for q in llm.requests if "looking at" in q["messages"][0]["content"]][-1]["messages"][0]["content"]
     assert f"Menu of the week from {wk.isoformat()}" in system and "Resto" in system           # the week on screen
     done = last(evs, "done")
     assert post_json(ml.client, f"/api/chat/messages/{done['message_id']}/undo").json()["undone"] == 1
-    assert [tuple(x) for x in ml.conn().execute("SELECT day, slot, recipe_id, title FROM plan")] == [(today.isoformat(), "dinner", None, "Resto")]
+    assert [tuple(x) for x in ml.conn().execute("SELECT day, slot, recipe_id, title FROM plan")] == [(day.isoformat(), "dinner", None, "Resto")]
 
 
 def test_shopping_prompts_add_the_week_and_clear_what_is_ticked(ml, llm):
