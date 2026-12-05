@@ -2,7 +2,7 @@
 # drawn on a plan, storage spots, equipment and things (clothes left in another home, loose things in a box), papers
 # (invoices, warranties, manuals) kept as files, planned maintenance and what was done, warranties that end.
 id = "domus"
-version = "1.0.0"
+version = "1.2.0"
 core_api = ">=1.12,<2"
 name = { fr = "Domus", en = "Domus" }
 tagline = { fr = "Ce qu'il y a dans vos maisons, leurs papiers et leur entretien", en = "What is in your homes, their papers and their upkeep" }

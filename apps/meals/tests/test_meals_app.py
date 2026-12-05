@@ -17,6 +17,7 @@ from html import unescape
 import pytest
 
 from meals_kit import APP, APP_DIR, ROOT, VERSION, Meals, jpeg, ml  # noqa: F401
+from oustal_sdk.testing import password_for
 
 
 def monday(d=None):
@@ -75,6 +76,27 @@ def test_translations_complete_and_english(ml):
     assert "The household&#39;s recipes" in page and "New recipe" in page
     rid = ml.recipe()
     assert "4 servings" in ml.client.get(APP + f"/r/{rid}").text
+
+
+def test_english_interface_keeps_english_lines(ml):
+    """1.3.1: "300 g arborio rice" on an English page was written "300 g d'arborio rice"."""
+    with ml.core.db.tx() as conn:
+        conn.execute("UPDATE users SET lang = 'en' WHERE id = ?", (ml.user["id"],))
+    rid = ml.recipe(title="Risotto", ingredients="300 g arborio rice\n1 l chicken stock\n300 g de riz arborio", servings=4)
+    page = unescape(ml.client.get(APP + f"/r/{rid}").text)
+    assert "arborio rice" in page and "d'arborio" not in page and "de chicken" not in page
+    assert "de riz arborio" in page                                                      # a French line keeps its own "de"
+    md = ml.client.get(APP + f"/r/{rid}/download.md").text
+    assert "- 300 g arborio rice" in md and "- 1 l chicken stock" in md and "d'arborio" not in md
+    assert ml.post(f"/r/{rid}/shopping", {}).status_code == 200
+    texts = [i["text"] for g in ml.mod("model").grouped(ml.conn(), "en") for i in g["items"]]
+    assert "300 g arborio rice" in texts, texts
+    assert not any("d'arborio" in t or "de chicken" in t for t in texts), texts
+    # The same lines on a French page: as before.
+    with ml.core.db.tx() as conn:
+        conn.execute("UPDATE users SET lang = 'fr' WHERE id = ?", (ml.user["id"],))
+    page = unescape(ml.client.get(APP + f"/r/{rid}").text)
+    assert "de riz arborio" in page
 
 
 # --- Recipes ---------------------------------------------------------------------------------------------------------------------
@@ -650,7 +672,7 @@ def test_install_update_rollback_from_a_local_registry(tmp_path):
     publish_local(APP_DIR, registry)
     nxt = ".".join(VERSION.split(".")[:2] + [str(int(VERSION.split(".")[2]) + 1)])
     publish_local(bump(tmp_path, nxt), registry)
-    app = create_app(Config.from_env(data=tmp_path / "data", store_dir=str(registry), reminders_loop=False, bootstrap_admin="admin:Admin-pass-1234!"))
+    app = create_app(Config.from_env(data=tmp_path / "data", store_dir=str(registry), reminders_loop=False, bootstrap_admin="admin:" + password_for("admin")))
     core = app.state.core
     core.sync_notifications = True
     try:
@@ -659,7 +681,7 @@ def test_install_update_rollback_from_a_local_registry(tmp_path):
         client = TestClient(app)
         page = client.get("/auth/login")
         token = re.search(r'name="_csrf" value="([^"]+)"', page.text).group(1)
-        client.post("/auth/login", data={"_csrf": token, "username": "admin", "password": "Admin-pass-1234!"})
+        client.post("/auth/login", data={"_csrf": token, "username": "admin", "password": password_for("admin")})
         h = {"X-CSRF-Token": re.search(r'<meta name="csrf" content="([^"]+)"', client.get("/account").text).group(1), "X-Requested-With": "fetch"}
         cat = core.store.catalogue(refresh=True)
         assert cat["meals"]["versions"] == [nxt, VERSION]

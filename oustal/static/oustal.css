@@ -1,4 +1,4 @@
-/* Oustal v3 design system — tokens and components (prefix o-). See docs/design.md.
+/* Oustal design system — tokens and components (prefix o-). See docs/design.md.
    DM Sans (OFL-1.1, local files), Lucide icons (ISC). No build step. */
 
 @font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 400;
@@ -857,6 +857,11 @@ input[type=checkbox].o-switch--sm, .o-check input[type=checkbox].o-switch--sm { 
 .o-pick-name { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .o-pick-id { display: block; font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .o-pick-ctx { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.o-pick-item { display: flex; align-items: center; }
+.o-pick-item[hidden] { display: none; }
+.o-pick-item .o-pick-row { flex: 1; min-width: 0; }
+.o-pick-vision { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px 6px 4px; font-size: 12px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.o-pick-vision:has(input:checked) { color: var(--text); }
 .o-local-pull { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .o-local-pull .o-grow { flex: 1; min-width: 220px; }
 @media (max-width: 767px) {

@@ -2,6 +2,16 @@
 # The technical history for developers is in CHANGELOG.md.
 
 [[release]]
+version = "1.3.1"
+date = "2026-12-05"
+fr = [
+  "Correction : avec Oustal en anglais, une ligne courte écrite en anglais comme « 300 g arborio rice » n'est plus affichée « 300 g d'arborio rice ». Une ligne qui ne dit pas sa langue suit celle de l'interface ; une ligne en français reste en français.",
+]
+en = [
+  "Fix: with Oustal in English, a short English line such as “300 g arborio rice” no longer shows as “300 g d'arborio rice”. A line that does not tell its language follows the interface's; a French line stays in French.",
+]
+
+[[release]]
 version = "1.3.0"
 date = "2026-12-04"
 fr = [

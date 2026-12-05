@@ -14,6 +14,7 @@ import pytest
 APP_DIR = Path(__file__).resolve().parent.parent
 ROOT = APP_DIR.parent.parent
 sys.path.insert(0, str(ROOT))
+from oustal_sdk.testing import password_for  # noqa: E402
 sys.path.insert(0, str(ROOT / "tests"))
 APP = "/apps/trips"
 VERSION = re.search(r'^version = "([^"]+)"', (APP_DIR / "oustal-app.toml").read_text(), re.M).group(1)
@@ -53,7 +54,7 @@ class Trips:
         token = re.search(r'<meta name="csrf" content="([^"]+)"', c.get("/account").text).group(1)
         return c.post(APP + path, data={"_csrf": token, **(data or {})}, follow_redirects=False)
 
-    def add_user(self, username, password="Membre-pass-1!", add_app=True, apps=()):
+    def add_user(self, username, password=password_for("member"), add_app=True, apps=()):
         from fastapi.testclient import TestClient
         from oustal import accounts
         with self.core.db.tx() as conn:

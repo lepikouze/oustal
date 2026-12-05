@@ -14,6 +14,7 @@ import tarfile
 from html import unescape
 
 from daily_kit import APP, APP_DIR, ROOT, T0, dl, fixture, llm  # noqa: F401
+from oustal_sdk.testing import password_for
 
 VERSION = re.search(r'^version = "([^"]+)"', (APP_DIR / "oustal-app.toml").read_text(), re.M).group(1)
 
@@ -335,7 +336,7 @@ def test_install_update_rollback_from_a_local_registry(tmp_path):
     publish_local(APP_DIR, registry)
     nxt = ".".join(VERSION.split(".")[:2] + [str(int(VERSION.split(".")[2]) + 1)])
     publish_local(bump(tmp_path, nxt), registry)
-    app = create_app(Config.from_env(data=tmp_path / "data", store_dir=str(registry), reminders_loop=False, bootstrap_admin="admin:Admin-pass-1234!"))
+    app = create_app(Config.from_env(data=tmp_path / "data", store_dir=str(registry), reminders_loop=False, bootstrap_admin="admin:" + password_for("admin")))
     core = app.state.core
     core.sync_notifications = True
     try:
@@ -344,7 +345,7 @@ def test_install_update_rollback_from_a_local_registry(tmp_path):
         client = TestClient(app)
         page = client.get("/auth/login")
         token = re.search(r'name="_csrf" value="([^"]+)"', page.text).group(1)
-        client.post("/auth/login", data={"_csrf": token, "username": "admin", "password": "Admin-pass-1234!"})
+        client.post("/auth/login", data={"_csrf": token, "username": "admin", "password": password_for("admin")})
         h = {"X-CSRF-Token": re.search(r'<meta name="csrf" content="([^"]+)"', client.get("/account").text).group(1), "X-Requested-With": "fetch"}
         cat = core.store.catalogue(refresh=True)
         assert cat["daily"]["versions"] == [nxt, VERSION]

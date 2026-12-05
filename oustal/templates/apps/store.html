@@ -1,23 +1,21 @@
 {% extends "base.html" %}
 {% from "partials/ui.html" import topbar, csrf_field, news_list with context %}
 {% block title %}{{ t('store.title') }} · Oustal{% endblock %}
+{% macro source_name(s) %}{% if s.official %}{{ t('store.source.official') }}{% elif s.kind in ('bundled', 'folder', 'unknown') %}{{ t('store.source.' ~ s.kind) }}{% else %}{{ s.address }}{% endif %}{% endmacro %}
 {% block main %}
 {% call topbar(t('store.title'), t('store.sub')) %}
   <a class="o-btn o-btn--sm" href="/apps">{{ icon('arrow-left', 16) }}<span>{{ t('nav.apps') }}</span></a>
-  {% if user.is_admin and configured %}<form method="post" action="/store/refresh">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit" title="{{ t('store.refresh') }}">{{ icon('refresh-cw', 16) }}<span>{{ t('store.refresh') }}</span></button></form>{% endif %}
+  {% if user.is_admin %}<form method="post" action="/store/refresh">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit" title="{{ t('store.refresh') }}">{{ icon('refresh-cw', 16) }}<span>{{ t('store.refresh') }}</span></button></form>{% endif %}
 {% endcall %}
 <div class="o-page o-page--wide">
-  {% if user.is_admin and not configured %}
-  <div class="o-callout o-callout--warn">{{ icon('triangle-alert', 16) }}<span class="o-grow"><strong>{{ t('store.not_configured') }}</strong> {{ t('store.not_configured.desc') }}</span>
-    <a class="o-btn o-btn--sm" href="/admin?tab=apps">{{ t('store.configure') }}</a></div>
-  {% elif store_error and user.is_admin %}
-  <div class="o-callout o-callout--danger">{{ icon('circle-alert', 16) }}<span class="o-grow"><strong>{{ t(store_error.key) }}</strong> <span class="o-mono">{{ store_error.detail }}</span></span></div>
-  {% endif %}
+  {% if user.is_admin %}{% for e in store_errors %}
+  <div class="o-callout o-callout--danger" data-registry-error="{{ e.source.id }}">{{ icon('circle-alert', 16) }}<span class="o-grow"><strong>{{ t('store.registry_error', name=source_name(e.source)) }}</strong> {{ t(e.error.key) }} <span class="o-mono">{{ e.error.detail }}</span></span></div>
+  {% endfor %}{% endif %}
   {% if not user.is_admin %}<p class="o-muted">{{ t('store.member_help') }}</p>{% endif %}
   {% if entries %}
   <div class="o-store-grid">
     {% for e in entries %}
-    <article class="o-store-card" id="app-{{ e.id }}" data-app="{{ e.id }}">
+    <article class="o-store-card"{% if not e.conflict %} id="app-{{ e.id }}"{% endif %} data-app="{{ e.id }}" data-source="{{ e.source.id }}"{% if e.conflict %} data-other-source{% endif %}>
       <div class="o-store-top">
         <span class="o-store-icon app-c-{{ e.id }}">{{ icon(e.icon, 24) }}</span>
         <div class="o-grow-min">
@@ -31,6 +29,8 @@
         {% if e.state == 'removed' and e.has_data %}<span class="o-chip">{{ icon('database', 12) }}{{ t('store.data_kept') }}</span>{% endif %}
         {% if e.latest %}<span>{{ t('store.latest', version=e.latest) }}</span>{% endif %}
         {% if e.bundled %}<span class="o-chip" data-bundled-chip>{{ icon('package-check', 12) }}{{ t('store.bundled') }}</span>{% endif %}
+        {% if user.is_admin %}<span class="o-chip" data-source-chip>{{ icon('package', 12) }}{{ t('store.source', name=source_name(e.source)) }}</span>{% endif %}
+        {% if e.conflict %}<span class="o-chip o-chip--warn" title="{{ t('store.other_source.help') }}">{{ icon('triangle-alert', 12) }}{{ t('store.other_source') }}</span>{% endif %}
         {% if e.installed and e.mine %}<span class="o-chip">{{ icon('layout-grid', 12) }}{{ t('store.on_your_page') }}</span>{% endif %}
       </div>
       {% if e.news %}
@@ -41,9 +41,11 @@
       {% endif %}
       {% if e.error and user.is_admin %}<p class="o-help o-mono">{{ e.error }}</p>{% endif %}
       <div class="o-store-actions">
-        {% if user.is_admin %}
+        {% if user.is_admin and e.conflict %}
+          <p class="o-help">{{ t('store.other_source.help') }}</p>
+        {% elif user.is_admin %}
           {% if not e.installed and e.latest %}
-            <form method="post" action="/store/{{ e.id }}/install">{{ csrf_field() }}<button class="o-btn o-btn--sm o-btn--primary" type="submit" data-action="install">{{ icon('download', 16) }}{{ t('store.install') }}</button></form>
+            <form method="post" action="/store/{{ e.id }}/install">{{ csrf_field() }}<input type="hidden" name="source" value="{{ e.source.id }}"><button class="o-btn o-btn--sm o-btn--primary" type="submit" data-action="install">{{ icon('download', 16) }}{{ t('store.install') }}</button></form>
           {% endif %}
           {% if e.can_update %}
             <form method="post" action="/store/{{ e.id }}/install">{{ csrf_field() }}<input type="hidden" name="version" value="{{ e.latest }}"><button class="o-btn o-btn--sm o-btn--primary" type="submit" data-action="update">{{ icon('circle-arrow-up', 16) }}{{ t('store.update', version=e.latest) }}</button></form>
@@ -58,7 +60,7 @@
           {% if e.versions|length > 1 %}
           <details class="o-small o-store-versions">
             <summary class="o-muted">{{ t('store.other_version') }}</summary>
-            <form method="post" action="/store/{{ e.id }}/install" class="o-store-actions">{{ csrf_field() }}
+            <form method="post" action="/store/{{ e.id }}/install" class="o-store-actions">{{ csrf_field() }}<input type="hidden" name="source" value="{{ e.source.id }}">
               <select class="o-select" name="version" aria-label="{{ t('store.version') }}">{% for v in e.versions %}<option value="{{ v }}"{% if v == e.installed %} disabled{% endif %}>{{ v }}</option>{% endfor %}</select>
               <button class="o-btn o-btn--sm" type="submit">{{ t('store.install_version') }}</button></form>
           </details>
@@ -79,7 +81,7 @@
     </article>
     {% endfor %}
   </div>
-  {% elif configured or not user.is_admin %}
+  {% else %}
   <div class="o-empty"><span class="o-empty-icon">{{ icon('package', 20) }}</span><div class="o-empty-title">{{ t('store.empty') }}</div></div>
   {% endif %}
 </div>

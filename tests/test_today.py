@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from conftest import admin_user, login, make_member, token, write_app
 from oustal import i18n, recents, today
+from oustal_sdk.testing import password_for
 
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -203,7 +204,7 @@ def test_layout_is_per_person(app, client, core):
     client.put("/api/today/layout", json={"hidden": ["hello"]}, headers=h(client))
     make_member(core)
     claire = TestClient(app)
-    login(claire, "claire", "Membre-pass-1!")
+    login(claire, "claire", password_for("member"))
     claire.post("/my-apps/hello/add", data={"_csrf": token(claire)})
     assert 'data-card="hello"' in claire.get("/today").text
     assert 'data-card="hello"' not in client.get("/today").text
@@ -265,7 +266,7 @@ def test_recents_are_per_person_and_follow_the_apps_they_have(app, client, core)
     client.get(f"/apps/hello/g/{gid}")
     make_member(core)
     claire = TestClient(app)
-    login(claire, "claire", "Membre-pass-1!")
+    login(claire, "claire", password_for("member"))
     claire.post("/my-apps/hello/add", data={"_csrf": token(claire)})
     assert claire.get(f"/apps/hello/g/{gid}").status_code == 404           # the app itself refuses
     assert claire.get("/api/today/recents").json()["items"] == []
@@ -317,7 +318,7 @@ def test_discover_suggests_installed_apps_a_person_has_not_added(app, client, co
     install_hello(core)
     make_member(core)
     claire = TestClient(app)
-    login(claire, "claire", "Membre-pass-1!")
+    login(claire, "claire", password_for("member"))
     data = claire.get("/api/today").json()
     assert data["cards"][0]["key"] == "discover" and data["cards"][0]["apps"][0]["name"] == "Bonjour"
     assert data["cards"][0]["link"] == "/apps"

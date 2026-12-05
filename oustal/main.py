@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import security, web
 from .auth import Redirect, current_user
-from .config import Config
+from .config import Config, StartupError
 from .core import Core
 
 HERE = Path(__file__).parent
@@ -121,4 +122,9 @@ def create_app(config: Config | None = None) -> FastAPI:
 def factory() -> FastAPI:
     """Entry point for ``uvicorn --factory oustal.main:factory`` (configuration from the environment)."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    return create_app(Config.from_env())
+    try:
+        return create_app(Config.from_env())
+    except StartupError as exc:
+        log.error("Oustal cannot start. %s", exc)
+        print(f"\nOustal cannot start.\n{exc}\n", file=sys.stderr, flush=True)
+        raise SystemExit(1)

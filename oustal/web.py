@@ -98,7 +98,7 @@ def user_tz(user) -> ZoneInfo:
 
 
 def translator_for(core, request, user, extra=None) -> i18n.Translator:
-    lang = i18n.pick(user, request.headers.get("accept-language", ""), core.config.default_lang)
+    lang = i18n.pick(user, request.headers.get("accept-language", ""), core.default_lang)
     return i18n.Translator(lang, extra)
 
 
@@ -161,6 +161,8 @@ def render(core, request, name, user=None, status=200, t=None, **extra):
     context.update(extra)
     if user:
         context.update(ask_place(core, request, user, t, context.get("app"), context["active"]))
+        from . import integrations                  # what the composers offer (Settings → Assistant)
+        context["extras"] = integrations.enabled(core)
     return core.templates.TemplateResponse(request, name, context, status_code=status)
 
 

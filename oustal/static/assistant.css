@@ -1,4 +1,4 @@
-/* Oustal v3 — the assistant: chat page, Ask AI panel, Markdown of answers, tool activity, AI tasks.
+/* Oustal — the assistant: chat page, Ask AI panel, Markdown of answers, tool activity, AI tasks.
    Tokens come from oustal.css. No inline style anywhere (strict CSP). */
 
 /* ---------- Chat page layout ---------- */
@@ -347,3 +347,76 @@ code.o-codebox { display: block; font-family: var(--mono); word-break: break-all
 @media (max-width: 767px) { .o-composer-hint { display: none; } }
 .o-chat-empty-icon { background: none; width: auto; height: auto; margin-bottom: 16px; }
 .o-chat-empty-icon .o-i { width: 28px; height: 28px; }
+
+/* ---------- 0.6.1: attached files, the "+" menu, dictation, web search and sources ---------- */
+.o-composer-box { flex-wrap: wrap; position: relative; }
+.o-composer-box > textarea { flex: 1 1 0; }
+.o-composer-tool { width: 34px; height: 34px; border-radius: 9999px; display: inline-grid; place-items: center; flex-shrink: 0;
+  color: var(--text-muted); }
+.o-composer-tool:hover, .o-composer-tool:focus-visible, .o-composer-tool[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.o-composer-box:has(.o-plus) { padding-left: 8px; }
+.o-attach-list { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 2px 0 6px 8px; list-style: none; }
+.o-attach-list[hidden] { display: none; }
+.o-composer-drop { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 2px dashed var(--accent); border-radius: inherit; background: color-mix(in srgb, var(--accent-soft) 85%, transparent);
+  color: var(--accent-text, var(--accent)); font-size: 14px; font-weight: 500; pointer-events: none; }
+.o-composer-drop[hidden] { display: none; }
+
+/* A file: a chip (name, size) or a small picture; in the composer it can be taken back. */
+.o-msg-files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 0; padding: 0; list-style: none; max-width: 80%; }
+.o-msg-files[hidden] { display: none; }
+.o-attach-list .o-msg-file, .o-msg-file { position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 260px; min-height: 44px;
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); font-size: 13px; color: var(--text); }
+.o-msg-file > a { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: inherit; text-decoration: none; }
+.o-msg-file .o-i { color: var(--text-muted); flex-shrink: 0; }
+.o-msg-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.o-msg-file-meta { flex-shrink: 0; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.o-msg-file--image { padding: 0; overflow: hidden; width: 64px; height: 64px; min-height: 0; }
+.o-msg .o-msg-file--image { width: auto; height: auto; max-width: 220px; }
+.o-msg-file--image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.o-msg .o-msg-file--image img { max-height: 180px; width: auto; max-width: 220px; object-fit: contain; }
+.o-msg-file.is-uploading .o-i { animation: o-spin 1s linear infinite; }
+.o-file-x { width: 22px; height: 22px; margin-right: -4px; border-radius: 9999px; display: inline-grid; place-items: center; flex-shrink: 0;
+  color: var(--text-muted); }
+.o-file-x:hover, .o-file-x:focus-visible { background: var(--hover); color: var(--text); }
+.o-msg-file--image .o-file-x { position: absolute; top: 3px; right: 3px; margin: 0; background: rgba(0, 0, 0, .55); color: #fff; }
+.o-msg-file--image .o-file-x:hover { background: rgba(0, 0, 0, .75); color: #fff; }
+
+/* The "+" menu, with the web search choices as a second view. */
+.o-plus-menu { min-width: 248px; }
+.o-menu-sub { display: block; font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.o-menu-value { font-size: 12px; color: var(--text-muted); }
+.o-web-row { align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
+.o-web-row .o-i { margin-top: 2px; }
+.o-web-row .o-model-check { visibility: hidden; color: var(--accent); }
+.o-web-row.is-current .o-model-check { visibility: visible; }
+.o-menu-back { font-weight: 600; }
+.o-web-status { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; margin-left: -4px; border-radius: var(--r-sm, 4px);
+  font: inherit; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.o-web-status:hover, .o-web-status:focus-visible { color: var(--text); background: var(--hover); }
+.o-web-status:not(.is-off) .o-i { color: var(--accent); }
+
+/* Dictation: the microphone pulses while it listens; a click stops it. */
+.o-mic .o-mic-off { display: none; }
+.o-mic.is-recording { background: var(--danger); color: #fff; animation: o-mic-pulse 1.4s ease-out infinite; }
+.o-mic.is-recording .o-mic-on { display: none; }
+.o-mic.is-recording .o-mic-off { display: inline-grid; }
+.o-mic.is-working { opacity: .6; cursor: progress; }
+.o-composer.is-recording .o-composer-box { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
+.o-composer.is-recording [data-status] { color: var(--danger); font-weight: 500; }
+@keyframes o-mic-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent); } 70% { box-shadow: 0 0 0 9px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* The sources of an answer: numbered links. */
+.o-sources { margin-top: 4px; }
+.o-msg--ai .o-sources { margin-left: 32px; padding-top: 10px; border-top: 1px solid var(--border); }
+.o-aipanel .o-msg--ai .o-sources { margin-left: 0; }
+.o-sources-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+.o-sources-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.o-sources-list a { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; margin: 0 -8px; border-radius: var(--r-lg); font-size: 13px;
+  color: var(--text); text-decoration: none; min-width: 0; }
+.o-sources-list a:hover, .o-sources-list a:focus-visible { background: var(--hover); }
+.o-source-n { flex-shrink: 0; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 9999px; display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.o-source-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o-source-host { flex-shrink: 0; margin-left: auto; font-size: 12px; color: var(--text-muted); }
+@media (max-width: 767px) { .o-source-host { display: none; } .o-msg-files { max-width: 100%; } }

@@ -133,7 +133,7 @@ def _command_row(core, user, app_id, command, text, sure):
 
 
 def core_t(core, user):
-    return i18n.Translator(i18n.pick(user, "", core.config.default_lang))
+    return i18n.Translator(i18n.pick(user, "", core.default_lang))
 
 
 def interpret(core, user, query, t, found_places=None):

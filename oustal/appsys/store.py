@@ -1,11 +1,31 @@
-"""The built-in store: catalogue from a package registry, and the life cycle of an app.
+"""The built-in store: catalogue from several app registries, and the life cycle of an app.
 
-Registry layout (Forgejo generic packages, or the same tree in a local folder)::
+Registries (see ``oustal.appsys.registries`` for the list kept in the database):
+
+* the **official registry**, always present: the GitHub releases of ``lepikouze/oustal`` (an ``apps.json`` index
+  attached to the latest release, see below);
+* registries added in Settings → Apps: a Forgejo/Gitea generic package registry, another GitHub repository, a folder;
+* the archives of the first-party apps **bundled** in the image (``OUSTAL_BUNDLED_DIR``).
+
+Forgejo layout (generic packages, or the same tree in a local folder)::
 
     oustal-<id>/<version>/<id>-<version>.tar.gz          the archive (files at its root, oustal-app.toml included)
     oustal-<id>/<version>/<id>-<version>.tar.gz.sha256   its SHA-256 (hex)
     oustal-<id>/<version>/oustal-app.json                the manifest as JSON (for the catalogue, without downloading),
                                                          with the app's user-facing news ("news", from news.toml)
+
+GitHub layout: release assets ``<id>-<version>.tar.gz`` (+ ``.sha256``) and one index, ``apps.json``, attached to the
+latest release and cumulative (it lists every published version, wherever its archive is attached)::
+
+    {"format": 1, "repo": "lepikouze/oustal", "tag": "v0.6.0",
+     "apps": {"<id>": {"versions": {"<version>": {"url": "<archive URL or asset name>", "sha256": "<hex>",
+                                                    "manifest": {...oustal-app.json...}}}}}}
+
+A folder holding an ``apps.json`` (the assets of a release, downloaded) is read the same way.
+
+Each installed app stays tied to the registry it came from (``apps.source``): updates are only looked for there (and
+in the bundled archives); an app with the same id in another registry is shown as "same id, other source" and never
+replaces the installed one (installing it means uninstalling first).
 
 Install / update, in this order: download → SHA-256 check → safe extraction to a temporary folder → manifest and
 core API check → smoke test (isolated import) → backup of the app database → migrations → switch (hot) → keep the
@@ -26,6 +46,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from packaging.version import InvalidVersion, Version
@@ -40,8 +61,13 @@ from .host import AppLoadError, unload_module
 
 log = logging.getLogger("oustal.store")
 MAX_ARCHIVE = 50 * 1024 * 1024
+MAX_INDEX = 5 * 1024 * 1024
 MAX_UNPACKED = 200 * 1024 * 1024
 SHA = re.compile(r"^[0-9a-f]{64}$")
+REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9_.-]{1,100}$")
+INDEX = "apps.json"
+OFFICIAL, BUNDLED, FOLDER = "official", "bundled", "folder"
+FIRST_PARTY = (OFFICIAL, BUNDLED)
 
 
 class StoreError(Exception):
@@ -58,18 +84,77 @@ def archive_name(app_id, version):
 
 # --- Registries ------------------------------------------------------------------------------------------------------
 
-class LocalRegistry:
-    """A folder laid out like the Forgejo registry (tests, offline installs)."""
+def _check_status(r, url):
+    if r.status_code == 404:
+        raise StoreError("store.err.missing", url)
+    if r.status_code in (401, 403):
+        raise StoreError("store.err.auth", str(r.status_code))
+    if r.status_code != 200:
+        raise StoreError("store.err.unreachable", f"HTTP {r.status_code}")
+
+
+class _Index:
+    """Reading an ``apps.json`` index (GitHub releases, or a folder holding one)."""
+
+    def _load_index(self) -> dict:
+        raise NotImplementedError
+
+    def index(self) -> dict:
+        if getattr(self, "_index", None) is None:
+            data = self._load_index()
+            if not isinstance(data, dict) or not isinstance(data.get("apps"), dict):
+                raise StoreError("store.err.index", "apps.json has no \"apps\" table")
+            self._index = data
+        return self._index
+
+    def _entry(self, app_id, version) -> dict:
+        entry = (((self.index()["apps"].get(app_id) or {}).get("versions") or {}).get(version))
+        if not isinstance(entry, dict):
+            raise StoreError("store.err.missing", f"{app_id} {version}")
+        return entry
+
+    def packages(self) -> dict[str, list[str]]:
+        out = {}
+        for app_id, app in self.index()["apps"].items():
+            versions = [v for v, e in ((app or {}).get("versions") or {}).items() if isinstance(e, dict) and e.get("url")]
+            if versions:
+                out[str(app_id)] = versions
+        return out
+
+    def manifest(self, app_id, version) -> dict:
+        entry = self._entry(app_id, version)
+        return {**(entry.get("manifest") or {}), "sha256": entry.get("sha256", "")}
+
+    def sha256(self, app_id, version) -> str:
+        return str(self._entry(app_id, version).get("sha256", "")).strip().lower()
+
+
+class LocalRegistry(_Index):
+    """A folder laid out like the Forgejo registry (tests, offline installs), or holding the assets of a GitHub
+    release (``apps.json`` and the archives next to it)."""
 
     kind = "local"
 
     def __init__(self, root):
         self.root = Path(root)
+        self.address = str(self.root)
+
+    @property
+    def indexed(self) -> bool:
+        return (self.root / INDEX).is_file()
+
+    def _load_index(self):
+        try:
+            return json.loads((self.root / INDEX).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise StoreError("store.err.index", str(exc))
 
     def packages(self) -> dict[str, list[str]]:
-        out = {}
         if not self.root.is_dir():
             raise StoreError("store.err.unreachable", f"{self.root} is not a folder")
+        if self.indexed:
+            return super().packages()
+        out = {}
         for pkg in sorted(self.root.glob("oustal-*")):
             app_id = pkg.name[len("oustal-"):]
             versions = [v.name for v in pkg.iterdir() if (v / archive_name(app_id, v.name)).is_file()]
@@ -84,22 +169,45 @@ class LocalRegistry:
         return path.read_bytes()
 
     def manifest(self, app_id, version) -> dict:
+        if self.indexed:
+            return super().manifest(app_id, version)
         return json.loads(self._file(app_id, version, "oustal-app.json"))
 
     def archive(self, app_id, version) -> bytes:
+        if self.indexed:
+            name = Path(urlsplit(str(self._entry(app_id, version).get("url", ""))).path).name
+            path = self.root / name
+            if not name or not path.is_file():
+                raise StoreError("store.err.missing", name or archive_name(app_id, version))
+            return path.read_bytes()
         return self._file(app_id, version, archive_name(app_id, version))
 
     def sha256(self, app_id, version) -> str:
+        if self.indexed:
+            return super().sha256(app_id, version)
         return self._file(app_id, version, archive_name(app_id, version) + ".sha256").decode().split()[0].strip().lower()
 
 
+def split_forgejo(address: str) -> tuple[str, str]:
+    """``https://git.example.org/lepikouze`` → (``https://git.example.org``, ``lepikouze``): the owner is the last
+    segment of the path (Forgejo may live under a sub-path)."""
+    address = (address or "").strip().rstrip("/")
+    parts = urlsplit(address)
+    segments = [x for x in parts.path.split("/") if x]
+    if parts.scheme not in ("http", "https") or not parts.netloc or not segments:
+        raise StoreError("store.err.address", address)
+    base = f"{parts.scheme}://{parts.netloc}" + "".join("/" + x for x in segments[:-1])
+    return base, segments[-1]
+
+
 class ForgejoRegistry:
-    """Forgejo generic package registry: ``<url>/api/packages/<owner>/generic/oustal-<id>/<version>/<file>``."""
+    """Forgejo/Gitea generic package registry: ``<url>/api/packages/<owner>/generic/oustal-<id>/<version>/<file>``."""
 
     kind = "forgejo"
 
     def __init__(self, core, url, owner, token=""):
         self.core, self.url, self.owner, self.token = core, url.rstrip("/"), owner, token
+        self.address = f"{self.url}/{self.owner}"
 
     def _client(self):
         headers = {"Authorization": f"token {self.token}"} if self.token else {}
@@ -110,12 +218,7 @@ class ForgejoRegistry:
             r = client.get(url)
         except httpx.HTTPError as exc:
             raise StoreError("store.err.unreachable", str(exc))
-        if r.status_code == 404:
-            raise StoreError("store.err.missing", url)
-        if r.status_code in (401, 403):
-            raise StoreError("store.err.auth", str(r.status_code))
-        if r.status_code != 200:
-            raise StoreError("store.err.unreachable", f"HTTP {r.status_code}")
+        _check_status(r, url)
         return r
 
     def packages(self):
@@ -154,6 +257,105 @@ class ForgejoRegistry:
         with self._client() as client:
             r = self._get(client, self._file_url(app_id, version, archive_name(app_id, version) + ".sha256"))
         return r.text.split()[0].strip().lower() if r.text.strip() else ""
+
+
+def normalise_repo(address: str) -> str:
+    """``owner/repo`` from ``owner/repo`` or ``https://github.com/owner/repo(.git)``."""
+    address = (address or "").strip().rstrip("/")
+    if address.startswith(("https://", "http://")):
+        parts = urlsplit(address)
+        if parts.netloc.lower() not in ("github.com", "www.github.com"):
+            raise StoreError("store.err.address", address)
+        address = parts.path.strip("/")
+    address = address.removesuffix(".git")
+    if not REPO.match(address):
+        raise StoreError("store.err.address", address)
+    return address
+
+
+class GitHubRegistry(_Index):
+    """The releases of a GitHub repository: the ``apps.json`` index of the latest release, archives attached to the
+    releases. Public repository: plain HTTPS downloads, no token and no API call (no rate limit). With a token (a
+    private repository), the same files are read through the REST API."""
+
+    kind = "github"
+    WEB, API = "https://github.com", "https://api.github.com"
+
+    def __init__(self, core, repo, token=""):
+        self.core, self.repo, self.token = core, normalise_repo(repo), token
+        self.address = self.repo
+        self._releases: dict[str, dict] = {}
+
+    def _client(self, api=False):
+        headers = {"User-Agent": "oustal"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        if api:
+            headers["Accept"] = "application/vnd.github+json"
+        return httpx.Client(headers=headers, **{**self.core.http_kwargs(timeout=20), "follow_redirects": True})
+
+    def _get(self, url, api=False, binary=False, limit=MAX_ARCHIVE):
+        try:
+            with self._client(api=api) as client:
+                r = client.get(url, headers={"Accept": "application/octet-stream"} if binary else None)
+        except httpx.HTTPError as exc:
+            raise StoreError("store.err.unreachable", str(exc))
+        _check_status(r, url)
+        if len(r.content) > limit:
+            raise StoreError("store.err.archive", "file too large")
+        return r
+
+    def _release(self, tag=None) -> dict:
+        key = tag or ""
+        if key not in self._releases:
+            path = f"releases/tags/{tag}" if tag else "releases/latest"
+            self._releases[key] = self._get(f"{self.API}/repos/{self.repo}/{path}", api=True).json()
+        return self._releases[key]
+
+    def _asset(self, name, tag=None) -> bytes:
+        """A release asset: through the API (token), else its public download address."""
+        if self.token:
+            assets = {a.get("name"): a for a in self._release(tag).get("assets") or []}
+            if name not in assets:
+                raise StoreError("store.err.missing", name)
+            return self._get(assets[name]["url"], binary=True).content
+        path = f"download/{tag}" if tag else "latest/download"
+        return self._get(f"{self.WEB}/{self.repo}/releases/{path}/{name}").content
+
+    def _load_index(self):
+        try:
+            return json.loads(self._asset(INDEX).decode("utf-8"))
+        except ValueError as exc:
+            raise StoreError("store.err.index", str(exc))
+
+    def archive(self, app_id, version):
+        """The archive's URL must be an asset of this repository's releases (or a bare asset name, attached to the
+        release of the index)."""
+        url = str(self._entry(app_id, version).get("url", ""))
+        prefix = f"{self.WEB}/{self.repo}/releases/download/"
+        if url.startswith(prefix):
+            tag, _, name = url[len(prefix):].partition("/")
+        elif "/" not in url and url:
+            tag, name = str(self.index().get("tag") or ""), url
+        else:
+            raise StoreError("store.err.archive", f"archive outside the repository's releases: {url}")
+        if not tag or not name or "/" in name:
+            raise StoreError("store.err.archive", url)
+        return self._asset(name, tag)
+
+
+def reader_for(core, kind: str, address: str, token: str = ""):
+    """A registry reader from its kind and address (``StoreError("store.err.address")`` when the address is wrong)."""
+    if kind == "local":
+        if not (address or "").strip():
+            raise StoreError("store.err.address", "")
+        return LocalRegistry(address.strip())
+    if kind == "forgejo":
+        url, owner = split_forgejo(address)
+        return ForgejoRegistry(core, url, owner, token)
+    if kind == "github":
+        return GitHubRegistry(core, address, token)
+    raise StoreError("store.err.address", kind)
 
 
 # --- Archive handling ------------------------------------------------------------------------------------------------
@@ -240,28 +442,16 @@ class Store:
     CACHE_SECONDS = 3600
 
     def __init__(self, core):
+        from .registries import Registries
         self.core = core
+        self.registries = Registries(core)
         self.lock = threading.Lock()
-        self._catalogue = None
-        self._catalogue_at = 0.0
+        self._listing = None                 # (time, {source: {app_id: [versions]}}, {source: reader}, {source: error})
         self._manifests: dict[tuple, dict] = {}
         self._news: dict[tuple, list] = {}           # installed app's news, by (id, version, code folder)
-        self.error = None                    # the registry's error when only the bundled apps could be listed
+        self._cards: list[dict] = []
 
-    # --- Configuration -------------------------------------------------------------------------------------------
-    def registry(self):
-        cfg = self.core.config
-        if cfg.store_url and cfg.store_owner:            # forced by OUSTAL_STORE_URL / _OWNER / _TOKEN
-            return ForgejoRegistry(self.core, cfg.store_url, cfg.store_owner, cfg.store_token)
-        conf = self.core.settings.get("store")
-        if conf.get("kind") == "local" and conf.get("dir"):
-            return LocalRegistry(conf["dir"])
-        if conf.get("kind") == "forgejo" and conf.get("url") and conf.get("owner"):
-            return ForgejoRegistry(self.core, conf["url"], conf["owner"], conf.get("token", ""))
-        if self.core.config.store_dir:
-            return LocalRegistry(self.core.config.store_dir)
-        return None
-
+    # --- Registries --------------------------------------------------------------------------------------------------
     def bundled_registry(self):
         """The archives of the first-party apps shipped in the image (``OUSTAL_BUNDLED_DIR``), or None."""
         folder = self.core.config.bundled_dir
@@ -298,7 +488,7 @@ class Store:
         done = []
         for entry in self.bundled_versions():
             try:
-                self._install_from(reg, entry["id"], entry["version"], actor=None)
+                self._install_from(reg, entry["id"], entry["version"], None, BUNDLED)
                 done.append(entry["id"])
             except StoreError as exc:
                 log.warning("bundled app %s %s not installed: %s", entry["id"], entry["version"], exc)
@@ -318,65 +508,133 @@ class Store:
                 add_for_user(conn, user_id, app_id)
 
     def invalidate(self):
-        self._catalogue = None
+        self._listing = None
 
     # --- Catalogue ---------------------------------------------------------------------------------------------
+    def listing(self, refresh=False):
+        """``({source: {app_id: [versions]}}, {source: reader}, {source: StoreError})`` for every registry and the
+        bundled archives. A registry that fails is left out (its error is kept); the others are listed."""
+        if not refresh and self._listing is not None and time.time() - self._listing[0] < self.CACHE_SECONDS:
+            return self._listing[1:]
+        listing, readers, errors = {}, {}, {}
+        for desc in self.registries.all():
+            try:
+                reader = self.registries.reader(desc["id"])
+                listing[desc["id"]] = {k: v for k, v in reader.packages().items() if manifest_mod.ID.match(k)}
+                readers[desc["id"]] = reader
+            except StoreError as exc:
+                errors[desc["id"]] = exc
+            except Exception as exc:                       # a broken registry never takes the store down
+                log.warning("registry %s: %s", desc["id"], exc)
+                errors[desc["id"]] = StoreError("store.err.unreachable", str(exc))
+        bundled = self.bundled_registry()
+        if bundled is not None:
+            try:
+                listing[BUNDLED] = {k: v for k, v in bundled.packages().items() if manifest_mod.ID.match(k)}
+                readers[BUNDLED] = bundled
+            except StoreError as exc:
+                errors[BUNDLED] = exc
+        self._listing = (time.time(), listing, readers, errors)
+        return listing, readers, errors
+
     def _manifest(self, registry, app_id, version):
-        key = (getattr(registry, "root", None) or getattr(registry, "url", ""), app_id, version)
+        key = (registry.kind, registry.address, app_id, version)
         if key not in self._manifests:
             self._manifests[key] = registry.manifest(app_id, version)
         return self._manifests[key]
 
-    def catalogue(self, refresh=False) -> dict:
-        """``{app_id: {"versions": [...newest first], "latest": manifest dict of the newest compatible version}}``."""
-        if not refresh and self._catalogue is not None and time.time() - self._catalogue_at < self.CACHE_SECONDS:
-            return self._catalogue
-        registry = self.registry()
-        bundled = self.bundled_registry()
-        self.error = None
-        if registry is None and bundled is None:
-            raise StoreError("store.err.not_configured")
-        sources: dict[str, dict[str, object]] = {}          # app id -> {version: registry it comes from}
-        if registry is not None:
-            try:
-                for app_id, versions in registry.packages().items():
-                    for v in versions:
-                        sources.setdefault(app_id, {})[v] = registry
-            except StoreError as exc:
-                if bundled is None:
-                    raise
-                self.error = exc                              # the bundled apps stay offered
-        if bundled is not None:
-            for app_id, versions in bundled.packages().items():
-                for v in versions:
-                    sources.setdefault(app_id, {})[v] = bundled     # same version: the archive in the image wins
-        out = {}
-        for app_id, by_version in sources.items():
-            if not manifest_mod.ID.match(app_id):
+    @staticmethod
+    def family(source) -> tuple:
+        """Sources that make one card: the official registry and the image (first-party), else a registry and the
+        image (an app installed from a registry also gets the bundled copy, as before 0.6.0)."""
+        if source in FIRST_PARTY:
+            return (OFFICIAL, BUNDLED)
+        if source and source.startswith("registry:"):
+            return (source, BUNDLED)
+        return (BUNDLED,)
+
+    def _plan(self, listing, installed) -> list[dict]:
+        """The store's cards, before reading manifests: ``{"id", "source", "members", "conflict"}``. An installed app
+        has one card for its own source; the same id in another registry is a "same id, other source" card."""
+        order = [d["id"] for d in self.registries.all()] + [BUNDLED]
+        ids = sorted({a for src in listing.values() for a in src} | set(installed))
+        plan = []
+        for app_id in ids:
+            having = [s for s in order if app_id in listing.get(s, {})]
+            row = installed.get(app_id)
+            if row and row["state"] != "removed":
+                members = self.family(row["source"])
+                plan.append({"id": app_id, "source": row["source"], "members": members, "conflict": False})
+                plan += [{"id": app_id, "source": s, "members": (s,), "conflict": True}
+                         for s in having if s not in members and s != BUNDLED]
                 continue
-            versions = sorted(by_version, key=_version_key, reverse=True)
-            latest = None
-            for v in versions:
-                try:
-                    meta = self._manifest(by_version[v], app_id, v)
-                    m = manifest_mod.parse({k: meta[k] for k in meta if k not in ("sha256", "data_schema", "news")})
-                except (StoreError, manifest_mod.ManifestError, KeyError, ValueError) as exc:
-                    log.warning("store: %s %s ignored: %s", app_id, v, exc)
-                    continue
-                if m.compatible():
-                    latest = {**m.to_dict(), "data_schema": meta.get("data_schema", 0),
-                              "bundled": by_version[v] is bundled, "news": news_mod.clean(meta.get("news"))}
-                    break
-            out[app_id] = {"versions": versions, "latest": latest,
-                           "sources": {v: ("bundled" if r is bundled else "registry") for v, r in by_version.items()}}
-        self._catalogue, self._catalogue_at = out, time.time()
+            cards = []
+            if OFFICIAL in having or BUNDLED in having:
+                cards.append({"id": app_id, "source": OFFICIAL if OFFICIAL in having else BUNDLED,
+                              "members": (OFFICIAL, BUNDLED), "conflict": False})
+            cards += [{"id": app_id, "source": s, "members": (s,), "conflict": False} for s in having if s not in FIRST_PARTY]
+            if not cards:                                   # removed, and in no registry any more
+                cards.append({"id": app_id, "source": row["source"] if row else "", "members": (), "conflict": False})
+            plan += cards
+        return plan
+
+    def _resolve(self, card, listing, readers) -> dict:
+        """Versions of a card (newest first, ``{version: source}``: the bundled archive wins on a tie) and the
+        manifest of its newest compatible version."""
+        by_version = {}
+        for s in card["members"]:
+            if s != BUNDLED:
+                for v in listing.get(s, {}).get(card["id"], []):
+                    by_version[v] = s
+        if BUNDLED in card["members"]:
+            for v in listing.get(BUNDLED, {}).get(card["id"], []):
+                by_version[v] = BUNDLED
+        versions = sorted(by_version, key=_version_key, reverse=True)
+        latest = None
+        for v in versions:
+            try:
+                meta = self._manifest(readers[by_version[v]], card["id"], v)
+                m = manifest_mod.parse({k: meta[k] for k in meta if k not in ("sha256", "data_schema", "news")})
+            except (StoreError, manifest_mod.ManifestError, KeyError, ValueError, TypeError, httpx.HTTPError) as exc:
+                log.warning("store: %s %s ignored: %s", card["id"], v, exc)
+                continue
+            if m.id != card["id"]:
+                continue
+            if m.compatible():
+                latest = {**m.to_dict(), "data_schema": meta.get("data_schema", 0),
+                          "bundled": by_version[v] == BUNDLED, "news": news_mod.clean(meta.get("news"))}
+                break
+        return {**card, "versions": versions, "latest": latest, "sources": by_version}
+
+    def cards(self, refresh=False) -> tuple[list[dict], dict]:
+        listing, readers, errors = self.listing(refresh)
+        installed = self.installed()
+        cards = [self._resolve(c, listing, readers) for c in self._plan(listing, installed)]
+        self._cards = cards
+        return cards, errors
+
+    def catalogue(self, refresh=False) -> dict:
+        """``{app_id: card}`` for the main card of each app (its own source when installed): ``versions`` newest
+        first, ``latest`` the manifest of the newest compatible version, ``sources`` ``{version: source}``."""
+        out = {}
+        for card in self.cards(refresh)[0]:
+            if not card["conflict"]:
+                out.setdefault(card["id"], card)
+        return out
+
+    def cached(self) -> dict:
+        """The main cards already in memory, ``{app_id: card}`` (never calls a registry)."""
+        out = {}
+        for card in self._cards:
+            if not card["conflict"]:
+                out.setdefault(card["id"], card)
         return out
 
     def known_colours(self) -> dict:
         colours = {}
-        for app_id, entry in (self._catalogue or {}).items():
-            if entry.get("latest"):
-                colours[app_id] = entry["latest"].get("color", "#D97757")
+        for card in self._cards:
+            if card.get("latest"):
+                colours.setdefault(card["id"], card["latest"].get("color", "#D97757"))
         return colours
 
     def installed(self) -> dict:
@@ -388,7 +646,8 @@ class Store:
 
     def installed_news(self, app_id, version=None) -> list[dict]:
         """The user-facing news of the installed version of ``app_id`` (all its history, newest first): its news.toml,
-        else the news published with that same version (an archive packaged before the app had a news.toml)."""
+        else the news published with that same version (an archive packaged before the app had a news.toml): its own
+        source first, then the image, then the other registries."""
         loaded = self.core.host.loaded.get(app_id)
         if loaded is None:
             return []
@@ -398,12 +657,16 @@ class Store:
             return self._news[key]
         releases = news_mod.safe_load(loaded.path)
         if not releases:
-            for reg in (self.bundled_registry(), self.registry()):
-                if reg is None:
-                    continue
+            source = (self.installed().get(app_id) or {}).get("source", "")
+            try:
+                _, readers, _ = self.listing()
+            except Exception:
+                readers = {}
+            order = [s for s in (source, BUNDLED) if s in readers] + [s for s in readers if s not in (source, BUNDLED)]
+            for s in order:
                 try:
-                    releases = news_mod.clean(self._manifest(reg, app_id, version).get("news"))
-                except (StoreError, ValueError, OSError):
+                    releases = news_mod.clean(self._manifest(readers[s], app_id, version).get("news"))
+                except (StoreError, ValueError, OSError, httpx.HTTPError):
                     releases = []
                 if releases:
                     break
@@ -414,25 +677,36 @@ class Store:
         with self.core.db.tx() as conn:
             return all_(conn, "SELECT * FROM app_events WHERE app_id = ? ORDER BY id DESC LIMIT ?", app_id, limit)
 
+    def source_info(self, source) -> dict:
+        """What the store shows about a source: ``{"id", "kind", "address", "official"}``."""
+        if source == BUNDLED:
+            return {"id": BUNDLED, "kind": "bundled", "address": "", "official": False}
+        if source == FOLDER:
+            return {"id": FOLDER, "kind": "folder", "address": "", "official": False}
+        desc = self.registries.get(source) if source else None
+        if desc is None:
+            return {"id": source, "kind": "unknown", "address": "", "official": False}
+        return {"id": source, "kind": desc["kind"], "address": desc["address"], "official": desc["official"]}
+
     def entries(self, lang, refresh=False):
-        """What the store page shows: catalogue apps and installed apps, merged."""
-        error = None
+        """What the store page shows: one card per app and source (installed apps merged in), and the errors of
+        the registries that could not be read (``{source: StoreError}``)."""
         try:
-            cat = self.catalogue(refresh)
-            error = self.error
+            cards, errors = self.cards(refresh)
         except StoreError as exc:
-            cat, error = {}, exc
+            cards, errors = [], {"": exc}
         installed = self.installed()
-        ids = sorted(set(cat) | set(installed))
         out = []
-        for app_id in ids:
-            entry = cat.get(app_id, {})
+        for card in cards:
+            app_id = card["id"]
             row = installed.get(app_id)
-            m = (row["manifest"] if row and row["state"] != "removed" else None) or entry.get("latest") or (row or {}).get("manifest") or {}
-            latest = (entry.get("latest") or {}).get("version")
-            current = row["version"] if row and row["state"] != "removed" else None
+            mine = not card["conflict"]
+            m = (row["manifest"] if mine and row and row["state"] != "removed" else None) or card.get("latest") \
+                or (row or {}).get("manifest") or {}
+            latest = (card.get("latest") or {}).get("version")
+            current = row["version"] if mine and row and row["state"] != "removed" else None
             can_update = bool(current and latest and _version_key(latest) > _version_key(current))
-            releases = (entry.get("latest") or {}).get("news") or []
+            releases = (card.get("latest") or {}).get("news") or []
             if can_update:
                 news = news_mod.between(releases, current, latest)           # what the update brings
             elif not current:
@@ -443,15 +717,18 @@ class Store:
                 "id": app_id, "name": i18n.localized(m.get("name"), lang) or app_id,
                 "tagline": i18n.localized(m.get("tagline"), lang), "description": i18n.localized(m.get("description"), lang),
                 "icon": m.get("icon", "layout-grid"), "color": m.get("color", "#D97757"),
-                "installed": current, "state": row["state"] if row else None, "error": row["error"] if row else "",
-                "previous": row["previous_version"] if row and row["state"] != "removed" else None,
-                "latest": latest, "versions": entry.get("versions", []),
-                "bundled": bool((entry.get("latest") or {}).get("bundled")),
+                "installed": current, "state": (row["state"] if row else None) if mine else None,
+                "error": row["error"] if row and mine else "",
+                "previous": row["previous_version"] if mine and row and row["state"] != "removed" else None,
+                "latest": latest, "versions": card["versions"],
+                "bundled": bool((card.get("latest") or {}).get("bundled")),
                 "can_update": can_update,
-                "has_data": self.core.host.db_path(app_id).exists(),
+                "has_data": mine and self.core.host.db_path(app_id).exists(),
                 "news": news_mod.localised(news, lang),
+                "source": self.source_info(card["source"]),
+                "conflict": card["conflict"],          # same id as an installed app from another source
             })
-        return out, error
+        return out, errors
 
     # --- Life cycle --------------------------------------------------------------------------------------------
     def _log(self, conn, app_id, kind, from_v="", to_v="", detail="", actor=None):
@@ -459,17 +736,35 @@ class Store:
                      "VALUES (?,?,?,?,?,?,?)", (app_id, kind, from_v or "", to_v or "", detail[:500],
                                                 (actor or {}).get("username", ""), time.time()))
 
-    def _fetch(self, app_id, version, registry=None):
-        if registry is None:
-            entry = self.catalogue(refresh=True).get(app_id) or {}
-            if version is None:
-                if not entry.get("latest"):
-                    raise StoreError("store.err.no_version", app_id)
-                version = entry["latest"]["version"]
-            source = (entry.get("sources") or {}).get(version)
-            registry = self.bundled_registry() if source == "bundled" else self.registry()
-            if registry is None:
-                raise StoreError("store.err.not_configured")
+    def _choose(self, app_id, version, source):
+        """(reader, version, source of that version, source to record) for an install from the store."""
+        cards = [c for c in self.cards(refresh=True)[0] if c["id"] == app_id]
+        if source:
+            card = next((c for c in cards if source in c["members"] or c["source"] == source), None)
+        else:
+            card = next((c for c in cards if not c["conflict"]), None)
+        if card is None:
+            raise StoreError("store.err.no_version", app_id)
+        if card["conflict"]:
+            raise StoreError("store.err.other_source", app_id)
+        if version is None:
+            if not card.get("latest"):
+                raise StoreError("store.err.no_version", app_id)
+            version = card["latest"]["version"]
+        origin = card["sources"].get(version)
+        if origin is None:
+            raise StoreError("store.err.no_version", f"{app_id} {version}")
+        _, readers, _ = self.listing()
+        reader = readers.get(origin)
+        if reader is None:
+            raise StoreError("store.err.unreachable", origin)
+        row = self.installed().get(app_id)
+        record = origin
+        if row and row["state"] != "removed" and origin == BUNDLED and row["source"].startswith("registry:"):
+            record = row["source"]                   # an update from the bundled copy keeps the app's registry
+        return reader, version, record
+
+    def _fetch(self, registry, app_id, version):
         data = registry.archive(app_id, version)
         want = registry.sha256(app_id, version)
         if not SHA.match(want or ""):
@@ -477,20 +772,22 @@ class Store:
         got = hashlib.sha256(data).hexdigest()
         if got != want:
             raise StoreError("store.err.checksum", f"expected {want[:12]}…, got {got[:12]}…")
-        return version, data
+        return data
 
-    def install(self, app_id, version=None, actor=None) -> dict:
-        """Install or update ``app_id`` (latest compatible version when ``version`` is None), from the registry or
-        from the archives bundled in the image, whichever holds that version."""
-        return self._install_from(None, app_id, version, actor)
+    def install(self, app_id, version=None, actor=None, source=None) -> dict:
+        """Install or update ``app_id`` (latest compatible version when ``version`` is None) from ``source`` (a
+        registry id; by default the installed app's own source, else the first registry that has it). An app with
+        the same id from another source is refused: it has to be uninstalled first."""
+        reader, version, record = self._choose(app_id, version, source)
+        return self._install_from(reader, app_id, version, actor, record)
 
-    def _install_from(self, registry, app_id, version, actor) -> dict:
+    def _install_from(self, registry, app_id, version, actor, source) -> dict:
         with self.lock:
-            version, data = self._fetch(app_id, version, registry)
+            data = self._fetch(registry, app_id, version)
             tmp = Path(tempfile.mkdtemp(prefix=f".{app_id}-{version}-", dir=self.core.config.apps_dir))
             try:
                 safe_extract(data, tmp)
-                return self._install_folder(app_id, version, tmp, actor)
+                return self._install_folder(app_id, version, tmp, actor, source)
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
 
@@ -502,11 +799,11 @@ class Store:
             try:
                 shutil.copytree(folder, tmp, dirs_exist_ok=True,
                                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests", ".pytest_cache"))
-                return self._install_folder(m.id, m.version, tmp, actor)
+                return self._install_folder(m.id, m.version, tmp, actor, FOLDER)
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
 
-    def _install_folder(self, app_id, version, tmp: Path, actor):
+    def _install_folder(self, app_id, version, tmp: Path, actor, source):
         host, config = self.core.host, self.core.config
         try:
             m = manifest_mod.load(tmp)
@@ -546,22 +843,23 @@ class Store:
         now = time.time()
         with self.core.db.tx() as conn:
             if row is None:
-                conn.execute("INSERT INTO apps(id, version, previous_version, rollback_backup, state, error, manifest, installed_at, updated_at) "
-                             "VALUES (?,?,?,?,?,?,?,?,?)", (app_id, version, None, None, "active", "", json.dumps(m.to_dict()), now, now))
+                conn.execute("INSERT INTO apps(id, version, previous_version, rollback_backup, state, error, manifest, installed_at, "
+                             "updated_at, source) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                             (app_id, version, None, None, "active", "", json.dumps(m.to_dict()), now, now, source))
                 kind = "installed"
             elif current == version:             # same version again after a failed load: repair, keep the rollback
-                conn.execute("UPDATE apps SET state = 'active', error = '', manifest = ?, updated_at = ? WHERE id = ?",
-                             (json.dumps(m.to_dict()), now, app_id))
+                conn.execute("UPDATE apps SET state = 'active', error = '', manifest = ?, updated_at = ?, source = ? WHERE id = ?",
+                             (json.dumps(m.to_dict()), now, source, app_id))
                 kind = "repaired"
             elif current is None:
                 conn.execute("UPDATE apps SET version = ?, previous_version = NULL, rollback_backup = NULL, state = 'active', "
-                             "error = '', manifest = ?, installed_at = ?, updated_at = ? WHERE id = ?",
-                             (version, json.dumps(m.to_dict()), now, now, app_id))
+                             "error = '', manifest = ?, installed_at = ?, updated_at = ?, source = ? WHERE id = ?",
+                             (version, json.dumps(m.to_dict()), now, now, source, app_id))
                 kind = "reinstalled"
             else:
                 conn.execute("UPDATE apps SET version = ?, previous_version = ?, rollback_backup = ?, state = 'active', error = '', "
-                             "manifest = ?, updated_at = ? WHERE id = ?",
-                             (version, current, result["backup"], json.dumps(m.to_dict()), now, app_id))
+                             "manifest = ?, updated_at = ?, source = ? WHERE id = ?",
+                             (version, current, result["backup"], json.dumps(m.to_dict()), now, source, app_id))
                 kind = "updated" if _version_key(version) > _version_key(current) else "downgraded"
             self._log(conn, app_id, kind, current, version, f"schema {result['from']} → {result['to']}", actor)
             if actor and not one(conn, "SELECT 1 FROM user_apps WHERE user_id = ? AND app_id = ?", actor["id"], app_id):

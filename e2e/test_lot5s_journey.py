@@ -29,10 +29,11 @@ from test_journey import DESKTOP, MOBILE, Journey
 from test_lot2_journey import create_user, login_as
 from test_lot3_journey import set_theme
 from test_lot4_journey import dav
+from oustal_sdk.testing import password_for
 
 ROOT = Path(__file__).resolve().parent.parent
-ADMIN = {"username": "louis", "display_name": "Louis", "email": "louis@example.org", "password": "Sup3r-secret!"}
-MAYA = ("maya", "Maya", "Maya-pass-1234!")
+ADMIN = {"username": "louis", "display_name": "Louis", "email": "louis@example.org", "password": password_for("louis")}
+MAYA = ("maya", "Maya", password_for("maya"))
 
 
 @pytest.fixture(scope="module")
@@ -46,7 +47,7 @@ def fresh(tmp_path_factory):
     port = free_port()
     url = f"http://127.0.0.1:{port}"
     env = {**os.environ, "OUSTAL_DATA": str(data), "OUSTAL_BUNDLED_DIR": str(bundled), "PUBLIC_URL": url,
-           "OUSTAL_LANG": "fr", "OUSTAL_REMINDERS_LOOP": "1", "OUSTAL_LOOP_SECONDS": "3", "PYTHONPATH": str(ROOT)}
+           "OUSTAL_REMINDERS_LOOP": "1", "OUSTAL_LOOP_SECONDS": "3", "PYTHONPATH": str(ROOT)}
     for name in ("OUSTAL_BOOTSTRAP_ADMIN", "OUSTAL_STORE_DIR", "OUSTAL_STORE_URL"):
         env.pop(name, None)
     log = open(base / "server.log", "w")

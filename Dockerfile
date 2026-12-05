@@ -1,4 +1,4 @@
-# Oustal v3 core image. Apps are installed at run time into the /data volume by the store; the image also ships the
+# Oustal core image. Apps are installed at run time into the /data volume by the store; the image also ships the
 # packaged archives of the first-party apps (tasks, notes, calendar, daily, meals, trips), built from apps/ here, which a fresh install
 # installs by itself (OUSTAL_BUNDLED_DIR) and the store offers as updates when they are newer than the installed ones.
 FROM python:3.12-slim

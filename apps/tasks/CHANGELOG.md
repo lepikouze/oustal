@@ -29,7 +29,7 @@
   shared list get them as their own); the old column is no longer read.
 
 ## 1.2.0
-- Needs core API 1.5 (lot 5 of Oustal v3: the assistant).
+- Needs core API 1.5 (the assistant).
 - "Plan my day" on Today when more than two tasks are due or overdue: opens Ask AI with the request.
 - AI actions: `delete_tasks` is marked destructive (the chat asks first); every changing action can be taken back
   ("Undo these changes": added tasks are removed, the others go back with the app's own undo).
@@ -40,7 +40,7 @@
   week at once and the Calendar app shows dated tasks through it (core API `ctx.call_action`), without importing Tasks.
 
 ## 1.0.0
-- First version, needs core API 1.2 (lot 2 of Oustal v3) (published by the apps workflow from the v3 branch).
+- First version, needs core API 1.2.
 - Tabs Today (progress ring, overdue with "Move all to today", done today), Upcoming (today + 14 days, then by month,
   then no date; "+" on each day; drag a task onto another day), Lists (search, High priority, Completed log, lists in
   your order with drag and drop, manual order inside a list, clear completed) and Settings.

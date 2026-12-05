@@ -2,6 +2,40 @@
 # The technical history for developers is in CHANGELOG.md.
 
 [[release]]
+version = "1.2.0"
+date = "2026-12-05"
+fr = [
+  "« Préremplir les pièces » range les pièces sur le niveau affiché : un plan marqué « RDC » ne crée plus un niveau « RDC » à côté de « Rez-de-chaussée ». Domus reconnaît les façons courantes d'écrire un étage (RDC, R+1, 1er étage, Sous-sol, Combles…) et ne crée jamais deux fois le même.",
+  "Les noms lus en majuscules sont remis au propre : « SALLE D'EAU » devient « Salle d'eau », « DEGT » « Dégagement », « PL » « Placards ». Une pièce lue deux fois (dans le tableau des surfaces et sur le dessin, comme « Bains » et « Salle de bains ») apparaît décochée, avec « doublon probable de … », et une pièce qui existe déjà n'est plus proposée.",
+  "Le menu ⋯ d'un niveau permet de le renommer, de le supprimer, ou de le « Fusionner avec… » un autre : ses pièces y passent avec leurs formes, leurs rangements et leurs équipements (avec « Annuler »).",
+  "Dans « Dessiner le plan », la liste « Pièces de cet étage » à côté du plan : un clic montre la pièce, le crayon la renomme, « Placer » pose une pièce pas encore dessinée, et on peut la retirer du plan ou la supprimer.",
+  "Un clic droit sur une pièce du plan ouvre ses actions : renommer, ajouter un coin à cet endroit, retirer un coin, retirer du plan, changer d'étage, supprimer. Sur le rond d'un équipement : ouvrir sa fiche ou le replacer automatiquement. Au clavier : touche Menu ou Maj+F10.",
+]
+en = [
+  "“Prefill the rooms” puts the rooms on the level shown: a plan marked “GF” no longer creates a new level next to “Ground floor”. Domus knows the usual ways of writing a floor (Ground floor, 1st floor, Basement, Attic, and the French ones) and never creates the same one twice.",
+  "Names read in capitals are tidied: “SALLE D'EAU” becomes “Salle d'eau”, “PL” becomes “Placards”. A room read twice (in the table of areas and on the drawing, like “Bath” and “Bathroom”) shows unticked, marked “probably the same as …”, and a room that already exists is not offered again.",
+  "A level's ⋯ menu renames it, deletes it, or “Merge with…” another one: its rooms move there with their shapes, storage spots and equipment (with “Undo”).",
+  "In “Draw the plan”, the list “Rooms on this floor” next to the plan: a click shows the room, the pencil renames it, “Place” puts a room not drawn yet, and a room can be taken off the plan or deleted.",
+  "A right click on a room of the plan opens its actions: rename, add a corner at that spot, remove a corner, take off the plan, move to another floor, delete. On the round marker of a piece of equipment: open its record or place it automatically again. With the keyboard: the Menu key or Shift+F10.",
+]
+
+[[release]]
+version = "1.1.0"
+date = "2026-12-05"
+fr = [
+  "Sur ordinateur, dans « Dessiner le plan », les ronds des équipements se déplacent à la souris ou aux flèches. Posé dans une autre pièce, l'équipement y est rangé (avec « Annuler ») ; hors des pièces, il revient à sa place. « Placement automatique » lui rend la place choisie par Domus. Sur le téléphone, le plan reste à consulter.",
+  "« Lire une facture ou une étiquette » trouve aussi la fin de garantie écrite sur le document (« Garantie jusqu'au 01.12.2027 », « Garantie 2 ans ») et remplit le champ « Fin de garantie ».",
+  "Le fichier lu par l'IA apparaît dans la fiche comme « déjà jointe » (✕ pour le retirer) ; le même fichier choisi une deuxième fois en dessous est refusé, et Domus ne garde jamais deux fois le même papier pour un équipement.",
+  "Les lettres accentuées et les ligatures (« fi », « fl ») des PDF sont mieux lues : « précieusement » et « office » ne sortent plus déformés.",
+]
+en = [
+  "On a computer, in “Draw the plan”, the round markers of the equipment move with the mouse or the arrow keys. Put down in another room, the equipment moves there (with “Undo”); outside the rooms, it goes back. “Automatic placement” gives it back the place Domus chose. On a phone, the plan stays view-only.",
+  "“Read an invoice or a label” also finds the end of the warranty written on the document (“Warranty valid until 01.12.2027”, “2-year warranty”) and fills the “Warranty end” field.",
+  "The file read by the AI shows in the record as “already attached” (✕ to remove it); the same file chosen again below it is refused, and Domus never keeps the same paper twice for one piece of equipment.",
+  "Accented letters and ligatures (“fi”, “fl”) in PDFs are read better: words no longer come out garbled.",
+]
+
+[[release]]
 version = "1.0.0"
 date = "2026-12-04"
 fr = [

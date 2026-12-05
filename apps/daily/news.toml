@@ -2,6 +2,18 @@
 # The technical history for developers is in CHANGELOG.md.
 
 [[release]]
+version = "1.1.2"
+date = "2026-12-05"
+fr = [
+  "Les sources proposées au premier lancement sont plus générales : le thème « Homelab » devient « Auto-hébergement » (selfh.st, Noted, les communautés selfhosted et homelab, Hacker News), sans les nouvelles versions d'outils précis ; les thèmes IA, Impression 3D et Jeux ne visent plus de marque ni de jeu en particulier.",
+  "Si vous avez déjà vos sources, rien ne change pour vous : vos thèmes et vos sources restent tels que vous les avez réglés.",
+]
+en = [
+  "The sources suggested on first use are more general: the “Homelab” topic becomes “Self-hosting” (selfh.st, Noted, the selfhosted and homelab communities, Hacker News), without the release feeds of specific tools; the AI, 3D printing and Games topics no longer target a particular brand or game.",
+  "If you already have your sources, nothing changes for you: your topics and sources stay as you set them.",
+]
+
+[[release]]
 version = "1.1.1"
 date = "2026-12-04"
 fr = [

@@ -39,7 +39,7 @@
   they now stop on the last full hour they can reach.
 
 ## 1.2.0
-- Needs core API 1.6 (lot 5.1 of Oustal v3).
+- Needs core API 1.6.
 - Accounts (Google, iCloud, CalDAV) sync every 30 minutes (ICS subscriptions every hour), and on "Sync now".
 - The account page lists the person's connected calendar accounts and subscriptions with their status and last sync,
   linking to the calendar settings (core API 1.6 `account` hook).
@@ -47,15 +47,15 @@
   next to each person.
 
 ## 1.1.0
-- Needs core API 1.5 (lot 5 of Oustal v3: the assistant).
+- Needs core API 1.5 (the assistant).
 - Fix: in the week and day views the first hour label (07:00 when the grid opens) was clipped under the all-day row;
   the grid now opens on a full hour.
 - AI actions: `delete_event` is marked destructive (the chat asks first); an event created by the assistant can be
   taken back with "Undo these changes"; Ask AI knows the event open on screen (`/e/<id>`).
 
 ## 1.0.0
-- First version, needs core API 1.4 (lot 4 of Oustal v3) and the libraries icalendar, dateutil and holidays of the core
-  image (published by the apps workflow from the v3 branch).
+- First version, needs core API 1.4 and the libraries icalendar, dateutil and holidays of the core
+  image.
 - Like the reference app: Day, Week, Month and Schedule views, side panel (mini month, My calendars with colours and
   tick boxes, New shared calendar, Share my calendar, Labels, Also show: Tasks, Holidays by country, Second time zone,
   Subscribe in your phone's calendar), toolbar (New event, Today, ‹ ›, Quick add, search, view switch).

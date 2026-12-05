@@ -16,6 +16,9 @@
       <label class="o-field"><span class="o-label">{{ t('field.password') }}</span><input class="o-input" type="password" name="password" autocomplete="new-password" required data-pw-rules="setup-rules"></label>
       {{ pw_rules('setup-rules') }}
       <label class="o-field"><span class="o-label">{{ t('field.confirm') }}</span><input class="o-input" type="password" name="confirm" autocomplete="new-password" required></label>
+      <label class="o-field"><span class="o-label">{{ t('setup.lang') }}</span>
+        <select class="o-select" name="default_lang">{% for code, name in langs.items() %}<option value="{{ code }}"{% if code == ((values or {}).default_lang or lang) %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+        <span class="o-help">{{ t('setup.lang_help') }}</span></label>
       <button class="o-btn o-btn--primary o-btn--block" type="submit">{{ t('setup.submit') }}</button>
     </form>
   </div>

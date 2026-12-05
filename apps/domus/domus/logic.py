@@ -155,15 +155,17 @@ def label_size(room) -> str:
 
 
 def pins(room, items, step=55):
-    """{item id: (x, y)} of a room's items on the plan: the position saved for an item, else a free spot in a grid
-    around the room's centre, under its name (inside the shape)."""
+    """{item id: (x, y)} of a room's items on the plan: the position saved for an item (when still inside the room),
+    else a free spot in a grid around the room's centre, under its name (inside the shape)."""
     pts = room["pts"]
     out = {}
     if not pts:
         return out
-    free = [it for it in items if it.get("pos_x") is None or it.get("pos_y") is None]
+    def kept(it):                    # a position saved inside the room (a reshaped room may have left it outside)
+        return it.get("pos_x") is not None and it.get("pos_y") is not None and inside((it["pos_x"], it["pos_y"]), pts)
+    free = [it for it in items if not kept(it)]
     for it in items:
-        if it.get("pos_x") is not None and it.get("pos_y") is not None:
+        if kept(it):
             out[it["id"]] = (it["pos_x"], it["pos_y"])
     if not free:
         return out

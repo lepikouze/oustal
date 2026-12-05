@@ -22,6 +22,7 @@ from test_journey import MOBILE, Journey
 from test_lot1_journey import open_palette, sign_in
 from test_lot2_journey import create_user, login_as
 from test_lot3_journey import set_theme
+from oustal_sdk.testing import password_for
 
 
 def app_version(app):
@@ -31,9 +32,9 @@ def app_version(app):
     return re.search(r'^version = "([^"]+)"', text, re.M).group(1)
 
 APP = "/apps/calendar"
-NINA = ("nina", "Nina", "Nina-pass-1234!")
-OSCAR = ("oscar", "Oscar", "Oscar-pass-1234!")
-UGO = ("ugo", "Ugo", "Ugo-pass-1234!")
+NINA = ("nina", "Nina", password_for("nina"))
+OSCAR = ("oscar", "Oscar", password_for("oscar"))
+UGO = ("ugo", "Ugo", password_for("ugo"))
 PARIS = ZoneInfo("Europe/Paris")
 
 

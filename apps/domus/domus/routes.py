@@ -387,7 +387,12 @@ def plan_page(pid: int, request: Request, ctx: AppContext = Depends(context)):
                                                    if r["level_id"] in (None, level["id"])],
                   "bg": ctx.url(f"/p/{pid}/levels/{level['id']}/background") if level.get("bg_paper_id") else "",
                   "bg_scale": level.get("bg_scale"), "bg_x": level.get("bg_x") or 0, "bg_y": level.get("bg_y") or 0, "bg_w": level.get("bg_w"),
-                  "bg_h": level.get("bg_h"), "save": ctx.url(f"/p/{pid}/plan/{level['id']}"), "scale": ctx.url(f"/p/{pid}/levels/{level['id']}")}
+                  "bg_h": level.get("bg_h"), "save": ctx.url(f"/p/{pid}/plan/{level['id']}"), "scale": ctx.url(f"/p/{pid}/levels/{level['id']}"),
+                  "items": ctx.url(f"/p/{pid}/i/"), "room_url": ctx.url(f"/p/{pid}/r/"),
+                  "levels": [{"id": lv["id"], "name": lv["name"]} for lv in data["levels"] if lv["id"] != level["id"]],
+                  "pins": [{"id": p["item"]["id"], "name": p["item"]["name"], "room": r["id"], "x": p["x"], "y": p["y"],
+                            "kept": p["item"]["pos_x"] is not None and (p["item"]["pos_x"], p["item"]["pos_y"]) == (p["x"], p["y"])}
+                           for r in rooms for p in r["pins"]]}
     return _page(ctx, "plan.html", "plan", place, data=data, level=level, rooms=rooms, box=box, sel=sel, panel=panel, edit=edit, editor=editor,
                  editor_json=json.dumps(editor) if editor else "", unplaced=unplaced, alerts=_alerts(data, today),
                  has_plan=any(r["pts"] for r in data["rooms"]), open_bg=qp.get("bg") == "1", open_level=qp.get("lv") == "1", scale_mode=qp.get("scale") == "1",
@@ -425,6 +430,9 @@ async def level_add(pid: int, request: Request, ctx: AppContext = Depends(member
         lid, token = model.add_level(ctx.db, ctx.user.id, pid, data.get("name"))
     except ValueError:
         return _fail(request, ctx, data, "domus.err.name", f"/p/{pid}/plan")
+    if not token:                                                             # the same floor written otherwise
+        name = model._level(ctx.db, pid, lid)["name"]
+        return _answer(request, ctx, data, flash="domus.level.exists", kw={"name": name}, redirect=f"/p/{pid}/plan?level={lid}")
     return _answer(request, ctx, data, flash="domus.level.added", undo=token, redirect=f"/p/{pid}/plan?level={lid}")
 
 
@@ -438,6 +446,13 @@ async def level_edit(pid: int, lid: int, request: Request, ctx: AppContext = Dep
         if data.get("delete") == "1":
             token = model.delete_level(conn, ctx.user.id, pid, lid)
             return _answer(request, ctx, data, flash="domus.level.deleted", undo=token, redirect=f"/p/{pid}/plan")
+        if data.get("merge_into") not in (None, ""):
+            into = model._int(data.get("merge_into"))
+            token = model.merge_level(conn, ctx.user.id, pid, lid, into)
+            to = model._level(conn, pid, into)
+            edit = "&edit=1" if data.get("edit") == "1" else ""
+            return _answer(request, ctx, data, flash="domus.level.merged", kw={"name": to["name"]}, undo=token,
+                           redirect=f"/p/{pid}/plan?level={into}{edit}")
         if data.get("clear_bg") == "1":
             token = model.update_level(conn, ctx.user.id, pid, lid, {"bg_paper_id": None, "bg_scale": None, "bg_w": None, "bg_h": None})
             return _answer(request, ctx, data, flash="domus.saved", undo=token, redirect=f"/p/{pid}/plan?level={lid}")
@@ -445,8 +460,9 @@ async def level_edit(pid: int, lid: int, request: Request, ctx: AppContext = Dep
         token = model.update_level(conn, ctx.user.id, pid, lid, fields)
     except model.NotFound:
         raise HTTPException(404)
-    except ValueError:
-        return _fail(request, ctx, data, "domus.err.scale", f"/p/{pid}/plan?level={lid}")
+    except ValueError as e:
+        key = {"same": "domus.level.merge_same", "level_exists": "domus.level.exists_other"}.get(str(e), "domus.err.scale")
+        return _fail(request, ctx, data, key, f"/p/{pid}/plan?level={lid}")
     return _answer(request, ctx, data, default=f"/p/{pid}/plan?level={lid}", flash="domus.saved", undo=token, reload=True)
 
 
@@ -516,13 +532,13 @@ async def level_ai_rooms(pid: int, lid: int, request: Request, ctx: AppContext =
         picture = files.reduce(files.read(ctx.files_dir(), p["stored"]))[0]
     except (model.NotFound, FileNotFoundError, files.BadFile):
         return _fail(request, ctx, data, "domus.err.no_background", f"/p/{pid}/plan?level={lid}")
-    existing = [r["name"] for r in conn.execute("SELECT name FROM rooms WHERE place_id = ?", (pid,))]
+    levels = [dict(r) for r in conn.execute("SELECT id, name FROM levels WHERE place_id = ? ORDER BY position, id", (pid,))]
+    existing = [(r["level"] or "", r["name"]) for r in conn.execute(
+        "SELECT r.name, l.name AS level FROM rooms r LEFT JOIN levels l ON l.id = r.level_id WHERE r.place_id = ?", (pid,))]
     try:
-        rooms = vision.read_plan(ctx, picture, existing)
+        rooms = vision.read_plan(ctx, picture, existing, levels, {"id": lv["id"], "name": lv["name"]})
     except AIError:
         return _fail(request, ctx, data, "domus.err.ai", f"/p/{pid}/plan?level={lid}")
-    for r in rooms:
-        r["level"] = r["level"] or lv["name"]
     return JSONResponse({"ok": True, "rooms": rooms, "level": lv["name"], "message": ctx.t("domus.ai.rooms_found", n=len(rooms)) if rooms
                          else ctx.t("domus.ai.rooms_none")})
 
@@ -598,6 +614,10 @@ async def room_edit(pid: int, rid: int, request: Request, ctx: AppContext = Depe
         token = model.update_room(ctx.db, ctx.user.id, pid, rid, {k: data[k] for k in ("name", "level_id", "area", "notes", "color") if k in data})
     except model.NotFound:
         raise HTTPException(404)
+    if "level_id" in data and "name" not in data:                            # "Changer d'étage" in the plan editor
+        lv = ctx.db.execute("SELECT l.name FROM rooms r JOIN levels l ON l.id = r.level_id WHERE r.id = ?", (rid,)).fetchone()
+        if lv is not None:
+            return _answer(request, ctx, data, default=f"/p/{pid}/r/{rid}", flash="domus.room.moved_level", kw={"name": lv["name"]}, undo=token)
     return _answer(request, ctx, data, default=f"/p/{pid}/r/{rid}", flash="domus.saved", undo=token, reload=True)
 
 
@@ -753,19 +773,45 @@ def _item_form(data):
     return out
 
 
-async def _store_papers(ctx, pid, ups, item_id=None, room_id=None, kind="", title="", extra=None):
-    """Every file of the form's ``paper`` (or ``file``) field, kept as papers. Returns (ids, error key)."""
-    ids = []
-    for name, raw in ups.get("paper") or ups.get("file") or []:
+async def _store_papers(ctx, pid, ups, item_id=None, room_id=None, kind="", title="", extra=None, skipped=None):
+    """Every file of the form's ``paper`` (or ``file``) field, kept as papers. Returns (ids, error key). With a
+    ``skipped`` list, a file whose bytes are those of a paper the item (or the room) already has, or of another file of
+    the same form, is not kept twice: its name goes in ``skipped``."""
+    ids, seen = [], {}
+    uploads = ups.get("paper") or ups.get("file") or []
+    folder = ctx.files_dir()
+    for name, raw in uploads:
         try:
-            stored = files.save(ctx.files_dir(), raw, name)
+            data, _kind, _name = files.prepare(raw, name)
+            if skipped is not None:
+                h = files.digest(data)
+                if h in seen.setdefault("new", set()) or h in _digests_kept(ctx, pid, item_id, room_id, len(data), seen):
+                    skipped.append(name)
+                    continue
+                seen["new"].add(h)
+            stored = files.save(folder, data, _name)
         except files.BadFile as exc:
             return ids, f"domus.err.file_{exc}" if str(exc) in ("size", "type", "heic", "image") else "domus.err.file_type"
         ppid, _t = model.add_paper(ctx.db, ctx.user.id, pid, stored, {"item_id": item_id, "room_id": room_id, "kind": kind,
-                                                                      "title": title if len(ups.get("paper") or ups.get("file") or []) == 1 else "", **(extra or {})},
+                                                                      "title": title if len(uploads) == 1 else "", **(extra or {})},
                                    undo=False)
         ids.append(ppid)
     return ids, ""
+
+
+def _digests_kept(ctx, pid, item_id, room_id, size, cache) -> set:
+    """The SHA-256 of the papers of this size already kept with the item (or the room, or the place)."""
+    key = ("kept", size)
+    if key not in cache:
+        if item_id is not None:
+            rows = ctx.db.execute("SELECT stored FROM papers WHERE place_id = ? AND item_id = ? AND size = ?", (pid, item_id, size))
+        elif room_id is not None:
+            rows = ctx.db.execute("SELECT stored FROM papers WHERE place_id = ? AND room_id = ? AND item_id IS NULL AND size = ?", (pid, room_id, size))
+        else:
+            rows = ctx.db.execute("SELECT stored FROM papers WHERE place_id = ? AND item_id IS NULL AND room_id IS NULL AND pending = 0 AND size = ?",
+                                  (pid, size))
+        cache[key] = {files.digest_of(ctx.files_dir(), r[0]) for r in rows} - {""}
+    return cache[key]
 
 
 @router.post("/p/{pid}/items")
@@ -781,11 +827,15 @@ async def item_add(pid: int, request: Request, ctx: AppContext = Depends(member)
         return _fail(request, ctx, data, "domus.err.where", f"/p/{pid}/items?add=1")
     except ValueError:
         return _fail(request, ctx, data, "domus.err.name", f"/p/{pid}/items?add=1")
+    twice: list = []
     if ups:
-        _ids, err = await _store_papers(ctx, pid, ups, item_id=ids[0], kind="invoice")
+        _ids, err = await _store_papers(ctx, pid, ups, item_id=ids[0], kind="invoice", skipped=twice)
         if err:
             return _fail(request, ctx, data, err, f"/p/{pid}/i/{ids[0]}")
-    return _answer(request, ctx, data, flash="domus.item.added", kw={"name": line(data.get("name"), 80)}, undo=token,
+    message = ctx.t("domus.item.added", name=line(data.get("name"), 80))
+    if twice:
+        message += " " + ctx.t("domus.paper.twice", names=", ".join(twice))
+    return _answer(request, ctx, data, message=message, flash="domus.item.added", kw={"name": line(data.get("name"), 80)}, undo=token,
                    redirect=_next(data, f"/p/{pid}/i/{ids[0]}") if data.get("stay") != "1" else None, default=_next(data, f"/p/{pid}/items"),
                    reload=data.get("stay") == "1", id=ids[0])
 
@@ -816,7 +866,7 @@ async def ai_read(pid: int, request: Request, ctx: AppContext = Depends(member))
     out = dict(fields)
     if "price" in out:
         out["price"] = views.money_input(out["price"])
-    found = [k for k in ("name", "brand", "model", "serial", "bought_on", "bought_at", "price", "warranty_months") if out.get(k)]
+    found = [k for k in ("name", "brand", "model", "serial", "bought_on", "bought_at", "price", "warranty_months", "warranty_end") if out.get(k)]
     msg = ctx.t("domus.ai.read_ok", n=len(found)) if found else ctx.t("domus.ai.read_none")
     if dropped:
         msg += " " + ctx.t("domus.ai.read_dropped", fields=", ".join(ctx.t(f"domus.field.{k}") for k in dropped if k != "all"))
@@ -894,6 +944,37 @@ async def item_move(pid: int, iid: int, request: Request, ctx: AppContext = Depe
     except model.Forbidden:
         return _ro(request, ctx, data, pid)
     return _answer(request, ctx, data, flash="domus.item.moved", undo=token, redirect=f"/p/{new_pid}/i/{iid}")
+
+
+@router.post("/p/{pid}/i/{iid}/pos")
+async def item_pos(pid: int, iid: int, request: Request, ctx: AppContext = Depends(member)):
+    """The plan editor puts an item's marker down: {x, y, level} in cm (another room under it: the item moves there,
+    with Undo), or {auto: 1} to give it back its automatic place in its room."""
+    data, _ups, place = await _guard(request, ctx, pid)
+    if place is None:
+        return _ro(request, ctx, data, pid)
+    auto = str(data.get("auto") or "") in ("1", "true", "True")
+    try:
+        room, moved, token = model.place_item(ctx.db, ctx.user.id, pid, iid, None if auto else data.get("x"), data.get("y"), data.get("level"))
+    except model.NotFound:
+        raise HTTPException(404)
+    except ValueError:
+        return _fail(request, ctx, data, "domus.plan.pin_outside", f"/p/{pid}/plan")
+    it = model._item(ctx.db, pid, iid)
+    if auto:
+        out = {}
+        d = model.load(ctx.db, place)
+        r = d["room_by_id"].get(it["room_id"])
+        if r and r["pts"]:
+            its = [i for i in d["items"] if i["room_id"] == r["id"] and i["kind"] == "thing" and i["category"] != "clothing"]
+            p = logic.pins(r, its).get(iid)
+            if p:
+                out = {"x": p[0], "y": p[1]}
+        return _answer(request, ctx, data, default=f"/p/{pid}/i/{iid}", flash="domus.plan.pin_auto_done", undo=token, reload=data.get("reload") == "1", **out)
+    if moved:
+        return _answer(request, ctx, data, default=f"/p/{pid}/plan", flash="domus.plan.pin_moved", kw={"name": it["name"], "room": room["name"]},
+                       undo=token, room=room["id"], moved=True)
+    return _answer(request, ctx, data, default=f"/p/{pid}/plan", flash="domus.plan.pin_saved", undo=token, room=room["id"], moved=False)
 
 
 @router.post("/p/{pid}/i/{iid}/tags")
@@ -1022,13 +1103,17 @@ async def papers_add(pid: int, request: Request, ctx: AppContext = Depends(membe
             room_id = model._room(ctx.db, pid, m.group(2))["id"]
     except model.NotFound:
         raise HTTPException(404)
+    twice: list = []
     with model.Change(ctx.db, ctx.user.id, pid, "papers_added", ("papers",)) as ch:
         ids, err = await _store_papers(ctx, pid, ups, item_id, room_id, data.get("kind") or "", data.get("title") or "",
-                                       {k: data[k] for k in ("doc_date", "amount") if data.get(k)})
+                                       {k: data[k] for k in ("doc_date", "amount") if data.get(k)}, skipped=twice)
     if err and not ids:
         return _fail(request, ctx, data, err, f"/p/{pid}/papers?add=1")
+    if not ids:                                                # every file was already there
+        return _fail(request, ctx, data, "domus.paper.all_twice", f"/p/{pid}/papers", names=", ".join(twice))
+    message = ctx.t("domus.paper.added", n=len(ids)) + (" " + ctx.t("domus.paper.twice", names=", ".join(twice)) if twice else "")
     default = _next(data, f"/p/{pid}/papers?paper={ids[0]}" if len(ids) == 1 else f"/p/{pid}/papers")
-    return _answer(request, ctx, data, default=default, flash="domus.paper.added", kw={"n": len(ids)}, undo=ch.token, reload=True)
+    return _answer(request, ctx, data, default=default, message=message, flash="domus.paper.added", kw={"n": len(ids)}, undo=ch.token, reload=True)
 
 
 @router.post("/p/{pid}/papers/{ppid}")

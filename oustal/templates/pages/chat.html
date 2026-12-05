@@ -5,7 +5,9 @@
 {% block main_class %} o-main--chat{% endblock %}
 {% block main %}
 <div class="o-chat" id="o-chat" data-conv="{{ conv.id if conv else '' }}" data-turn="{{ turn.id if turn else '' }}"
-  data-temporary="{{ '1' if temporary else '' }}" data-model="{{ model }}" data-ask="{{ ask_text }}">
+  data-temporary="{{ '1' if temporary else '' }}" data-model="{{ model }}" data-ask="{{ ask_text }}"
+  data-model-vision="{{ '1' if (models|selectattr('value', 'equalto', model)|map(attribute='vision')|first) else '' }}"
+  data-web-mode="{{ web_mode if extras.search else '' }}" data-max-files="{{ max_files }}" data-max-file-mb="{{ max_file_mb }}">
   <header class="o-topbar o-chat-head">
     <div class="o-topbar-title">
       {{ hamburger() }}
@@ -23,7 +25,7 @@
         {% for g in groups %}
         {% if not loop.first %}<div class="o-menu-sep"></div>{% endif %}
         <div class="o-menu-label" data-model-group="{{ g.key }}">{{ g.label }}</div>
-        {% for m in g.models %}<button type="button" class="o-menu-row o-model-row{% if m.value == model %} is-current{% endif %}" role="menuitemradio" aria-checked="{{ 'true' if m.value == model else 'false' }}" data-model-value="{{ m.value }}" data-model-text="{{ m.label }}"{% if m.description %} title="{{ m.description }}"{% endif %}>{{ icon('bot' if m.kind == 'hermes' else 'sparkles' if m.kind == 'custom' else 'cpu' if m.kind == 'local' else 'cloud', 16) }}<span class="o-grow{% if m.kind in ('local', 'cloud') %} o-mono{% endif %}">{{ m.label }}</span>{{ icon('check', 14, 'o-model-check') }}</button>{% endfor %}
+        {% for m in g.models %}<button type="button" class="o-menu-row o-model-row{% if m.value == model %} is-current{% endif %}" role="menuitemradio" aria-checked="{{ 'true' if m.value == model else 'false' }}" data-model-value="{{ m.value }}" data-model-text="{{ m.label }}" data-model-vision="{{ '1' if m.vision else '' }}"{% if m.description %} title="{{ m.description }}"{% endif %}>{{ icon('bot' if m.kind == 'hermes' else 'sparkles' if m.kind == 'custom' else 'cpu' if m.kind == 'local' else 'cloud', 16) }}<span class="o-grow{% if m.kind in ('local', 'cloud') %} o-mono{% endif %}">{{ m.label }}</span>{{ icon('check', 14, 'o-model-check') }}</button>{% endfor %}
         {% endfor %}
         {% if not models %}<div class="o-menu-label">{{ t('chat.model.none') }}</div>{% endif %}
       </div>
@@ -61,6 +63,7 @@
     </div>
   </div>
 
+  {% set composer_full = true %}
   {% include "partials/composer.html" %}
 </div>
 

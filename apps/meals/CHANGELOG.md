@@ -1,5 +1,17 @@
 # Meals — changelog
 
+## 1.3.1
+- Ingredient language per line and per interface (`ingredients.detect_lang`, `render_lang`). `guess_lang` answered
+  "fr" for any line without an English marker, so "300 g arborio rice" was stored `lang = "fr"` and written back
+  "300 g d'arborio rice" (French connector after a unit) even on an English page; views never passed the interface's
+  language. Now `detect_lang` returns "" when a line has no marker either way; `parse(line, section, lang)` and
+  `parse_lines(text, lang)` take the interface's language as the fallback (shopping list additions from routes and the
+  assistant pass it); `qty_text`, `food_text`, `line_text` take `ui` and write a line in its own detected language, else
+  the interface's, else the stored one. `views.scaled` / `ingredient_view`, `model.grouped`, the Markdown and plain
+  exports and the assistant's shopping list pass the interface's language. Stored rows need no migration: their
+  language is detected again from the original line when shown. French pages are unchanged ("200 g farine" is still
+  "200 g de farine"); a French line keeps its "de" on an English page.
+
 ## 1.3.0
 - Needs core API 1.11 (Oustal 0.5.7): layouts switch on the page's width (`@container main`): the recipes become a strip
   above the week below 960 px of page, the week goes four days then three below 1320 px (a day keeps 140 px) and by

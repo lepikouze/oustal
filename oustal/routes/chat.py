@@ -10,12 +10,13 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
-from .. import web
-from ..ai import markdown, store
+from .. import integrations, web
+from ..ai import files as files_mod, markdown, store, websearch
 from ..ai import prompts as prompts_mod
 from ..ai.service import AIUnavailable
 from ..auth import Redirect, core_of, signed_in
@@ -23,6 +24,7 @@ from ..db import one
 
 router = APIRouter()
 MAX_TEXT = 20000
+MAX_AUDIO_BYTES = 10 * 1024 * 1024        # a dictation (the page stops recording after two minutes)
 
 
 async def _json(request):
@@ -113,9 +115,12 @@ def _page(request, user, conv=None, temporary=False, ask_text=""):
     if current not in [m["value"] for m in models]:
         current = default
     label = next((m["label"] for m in models if m["value"] == current), "")
+    with core.db.tx() as conn:
+        offered = integrations.enabled(core, conn)
     return web.render(core, request, "pages/chat.html", user, t=t, active="chat" if conv is None else f"chat:{conv['id']}",
                       conv=conv, msgs=msgs, models=models, groups=model_groups(models, t), model=current, model_label=label,
-                      turn=turn,
+                      turn=turn, web_mode=websearch.mode_of(conv, offered["search"]), max_files=files_mod.MAX_FILES,
+                      max_file_mb=files_mod.MAX_FILE_BYTES // (1024 * 1024),
                       temporary=bool(temporary or (conv or {}).get("temporary")), ask_text=ask_text[:2000], md=markdown.render)
 
 
@@ -152,11 +157,7 @@ async def chat_rename_form(request: Request, conv_id: int, user=Depends(signed_i
 async def chat_delete_form(request: Request, conv_id: int, user=Depends(signed_in)):
     core = core_of(request)
     data = await web.form(request)
-    try:
-        with core.db.tx() as conn:
-            store.delete(conn, user["id"], conv_id)
-    except store.NotFound:
-        raise HTTPException(404)
+    _delete_chat(core, user, conv_id)
     web.flash(request, "chat.flash.deleted")
     back = str(data.get("back") or "/chat")
     if back.startswith(f"/chat/{conv_id}"):
@@ -164,7 +165,51 @@ async def chat_delete_form(request: Request, conv_id: int, user=Depends(signed_i
     raise Redirect(back if back.startswith("/") and not back.startswith("//") else "/chat")
 
 
+def _delete_chat(core, user, conv_id):
+    """Delete a conversation and the files attached to it. Raises 404."""
+    try:
+        with core.db.tx() as conn:
+            store.get(conn, user["id"], conv_id)
+            paths = files_mod.paths_of_conversation(conn, conv_id)
+            store.delete(conn, user["id"], conv_id)
+    except store.NotFound:
+        raise HTTPException(404)
+    files_mod.unlink(core, paths)
+
+
 # --- Sending -----------------------------------------------------------------------------------------------------------
+
+def _file_ids(data):
+    raw = data.get("files") or []
+    if not isinstance(raw, list):
+        raise HTTPException(422, "invalid files")
+    try:
+        return [int(x) for x in raw]
+    except (TypeError, ValueError):
+        raise HTTPException(422, "invalid files")
+
+
+def _check_files(core, user, t, ids, model_ref):
+    """The pending files of a message (at most MAX_FILES), and whether the model reads its pictures. Returns (rows,
+    error response)."""
+    if len(ids) > files_mod.MAX_FILES:
+        return [], JSONResponse({"error": t("chat.files.err.too_many", n=files_mod.MAX_FILES), "code": "chat.files.err.too_many"},
+                                status_code=422)
+    with core.db.tx() as conn:
+        rows = files_mod.pending(conn, user["id"], ids)
+    if len(rows) != len(set(ids)):
+        return [], JSONResponse({"error": t("chat.files.err.gone"), "code": "chat.files.err.gone"}, status_code=422)
+    if any(r["kind"] == "image" for r in rows):
+        try:
+            target = core.ai.resolve(user, model_ref)
+        except AIUnavailable as exc:
+            return [], _err(t, exc.args[0], 409)
+        if not target.vision:
+            name = t("chat.model.hermes") if target.kind == "hermes" else target.label
+            return [], JSONResponse({"error": t("chat.files.err.no_vision", model=name), "code": "chat.files.err.no_vision"},
+                                    status_code=422)
+    return rows, None
+
 
 @router.post("/api/chat/send")
 async def api_send(request: Request, user=Depends(signed_in)):
@@ -173,12 +218,21 @@ async def api_send(request: Request, user=Depends(signed_in)):
     t = _t(core, request, user)
     data = await _json(request)
     text = str(data.get("text") or "").strip()
-    if not text:
+    ids = _file_ids(data)
+    if not text and not ids:
         return JSONResponse({"error": "empty"}, status_code=422)
     text = text[:MAX_TEXT]
     conv_id = data.get("conversation_id")
     models, default = _models(core, user, t)
     wanted = _want(core, data, models)
+    if ids:
+        ref = wanted
+        if not ref and conv_id:
+            ref = _conv(core, user, int(conv_id) if str(conv_id).isdigit() else 0)["model"]
+        rows, error = _check_files(core, user, t, ids, ref or default)
+        if error is not None:
+            return error
+    mode = str(data.get("web") or "")
     with core.db.tx() as conn:
         if conv_id:
             try:
@@ -189,13 +243,16 @@ async def api_send(request: Request, user=Depends(signed_in)):
                 conn.execute("UPDATE conversations SET model = ? WHERE id = ?", (wanted, conv["id"]))
         else:
             cid = store.create(conn, user["id"], "chat", model=wanted or default, temporary=bool(data.get("temporary")),
-                               title=store.provisional_title(text))
+                               title=store.provisional_title(text or (rows[0]["name"] if ids else "")))
+            if mode in websearch.MODES:
+                store.set_web_mode(conn, user["id"], cid, mode)
             conv = store.get(conn, user["id"], cid)
     if core.ai.active_turn(conv["id"]):
         return _err(t, "chat.err.busy")
-    command = core.aitasks.match_phrase(user, text, t) if hasattr(core, "aitasks") else None
+    command = core.aitasks.match_phrase(user, text, t) if hasattr(core, "aitasks") and text and not ids else None
     with core.db.tx() as conn:
-        store.add_message(conn, conv["id"], "user", text)
+        mid = store.add_message(conn, conv["id"], "user", text)
+        files_mod.attach(conn, ids, conv["id"], mid)
     if command is not None:
         result = core.aitasks.run_from_chat(user, command, text, conv["id"], t)
         return {"conversation_id": conv["id"], "turn_id": None, "url": f"/chat/{conv['id']}", "command": result}
@@ -288,11 +345,7 @@ async def api_delete(request: Request, conv_id: int, user=Depends(signed_in)):
     core = core_of(request)
     web.check_csrf_header(request)
     turn = core.ai.active_turn(conv_id)
-    try:
-        with core.db.tx() as conn:
-            store.delete(conn, user["id"], conv_id)
-    except store.NotFound:
-        raise HTTPException(404, "not found")
+    _delete_chat(core, user, conv_id)
     if turn is not None:
         turn.stop()
     return {"ok": True}
@@ -303,10 +356,13 @@ async def api_leave(request: Request, conv_id: int, user=Depends(signed_in)):
     """A temporary chat is deleted when its page is left (``navigator.sendBeacon``, decision 17)."""
     core = core_of(request)
     data = await web.form(request) if not request.headers.get("content-type", "").startswith("application/json") else await _json(request)
+    paths = []
     with core.db.tx() as conn:
         row = one(conn, "SELECT temporary FROM conversations WHERE id = ? AND user_id = ?", conv_id, user["id"])
         if row and row["temporary"]:
+            paths = files_mod.paths_of_conversation(conn, conv_id)
             store.delete(conn, user["id"], conv_id)
+    files_mod.unlink(core, paths)
     turn = core.ai.active_turn(conv_id)
     if turn is not None and row and row["temporary"]:
         turn.stop()
@@ -346,9 +402,131 @@ def api_conversation(request: Request, conv_id: int, user=Depends(signed_in)):
     turn = core.ai.active_turn(conv_id)
     return {"id": conv["id"], "title": conv["title"], "model": conv["model"], "kind": conv["kind"],
             "turn_id": turn.id if turn else None,
+            "web_mode": conv["web_mode"] or "",
             "messages": [{"id": m["id"], "role": m["role"], "content": m["content"], "status": m["status"],
-                          "tools": [{k: r.get(k) for k in ("name", "label", "status", "summary", "error")} for r in m["tools"]]}
+                          "tools": [{k: r.get(k) for k in ("name", "label", "status", "summary", "error")} for r in m["tools"]],
+                          "files": [files_mod.public(f) for f in m["files"]], "sources": m["sources"]}
                          for m in msgs]}
+
+
+@router.post("/api/chat/{conv_id}/web")
+async def api_web_mode(request: Request, conv_id: int, user=Depends(signed_in)):
+    """``{"mode": "off" | "auto" | "always"}``: web search for this conversation."""
+    core = core_of(request)
+    data = await _json(request)
+    mode = str(data.get("mode") or "")
+    if mode not in websearch.MODES:
+        return JSONResponse({"error": "unknown mode"}, status_code=422)
+    try:
+        with core.db.tx() as conn:
+            store.set_web_mode(conn, user["id"], conv_id, mode)
+    except store.NotFound:
+        raise HTTPException(404, "not found")
+    return {"mode": mode}
+
+
+# --- Attached files and dictation -----------------------------------------------------------------------------------------
+
+def _too_big(request, limit):
+    """Refuse a body larger than ``limit`` (plus the form's own bytes) before reading it."""
+    length = request.headers.get("content-length", "")
+    if not length.isdigit():
+        raise HTTPException(411, "length required")
+    if int(length) > limit + 64 * 1024:
+        return True
+    return False
+
+
+async def _upload(request, field, limit):
+    """(name, bytes, content type) of the one file of a multipart body; None when it is larger than ``limit``."""
+    form = await request.form(max_files=1, max_fields=4)
+    item = form.get(field)
+    if item is None or not hasattr(item, "read"):
+        raise HTTPException(422, "no file")
+    data = await item.read(limit + 1)
+    await form.close()
+    if len(data) > limit:
+        return None
+    return item.filename or "", data, item.content_type or ""
+
+
+@router.post("/api/chat/files")
+async def api_file_upload(request: Request, user=Depends(signed_in)):
+    """A file for the next message (multipart, field ``file``) → ``{"id", "name", "kind", "size", "truncated",
+    "empty"}``. Its text is read now: an error is shown on its chip at once."""
+    core = core_of(request)
+    t = _t(core, request, user)
+    web.check_csrf_header(request)
+    mb = files_mod.MAX_FILE_BYTES // (1024 * 1024)
+    if _too_big(request, files_mod.MAX_FILE_BYTES):
+        return JSONResponse({"error": t("chat.files.err.too_big_any", mb=mb), "code": "chat.files.err.too_big"},
+                            status_code=413)
+    got = await _upload(request, "file", files_mod.MAX_FILE_BYTES)
+    if got is None:
+        return JSONResponse({"error": t("chat.files.err.too_big_any", mb=mb), "code": "chat.files.err.too_big"},
+                            status_code=413)
+    name, data, mime = got
+    try:
+        return await asyncio.to_thread(files_mod.save_upload, core, user, name, data, mime)
+    except files_mod.FileError as exc:
+        kw = dict(exc.kw)
+        if "why" in kw:
+            kw["why"] = t(kw["why"])
+        return JSONResponse({"error": t(exc.key, **kw), "code": exc.key}, status_code=422)
+
+
+@router.delete("/api/chat/files/{file_id}")
+async def api_file_remove(request: Request, file_id: int, user=Depends(signed_in)):
+    """Take back a file not sent yet (its chip's ✕)."""
+    core = core_of(request)
+    web.check_csrf_header(request)
+    if not files_mod.remove_pending(core, user, file_id):
+        raise HTTPException(404, "not found")
+    return {"ok": True}
+
+
+@router.get("/api/chat/files/{file_id}")
+def api_file_get(request: Request, file_id: int, user=Depends(signed_in)):
+    """One of the person's files: pictures shown in the page, other files downloaded."""
+    core = core_of(request)
+    with core.db.tx() as conn:
+        row = files_mod.get(conn, user["id"], file_id)
+    if row is None:
+        raise HTTPException(404, "not found")
+    path = (files_mod.root(core) / row["path"]).resolve()
+    if files_mod.root(core).resolve() not in path.parents or not path.is_file():
+        raise HTTPException(404, "not found")
+    if row["kind"] == "image":
+        return FileResponse(path, media_type=row["mime"], headers={"Cache-Control": "private, max-age=3600"})
+    return FileResponse(path, media_type="application/octet-stream",
+                        headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(row["name"]),
+                                 "Cache-Control": "private, no-store"})
+
+
+@router.post("/api/transcribe")
+async def api_transcribe(request: Request, user=Depends(signed_in)):
+    """Dictation: a short recording (multipart, field ``audio``) → ``{"text"}``, said in the person's language and read
+    by the Whisper server of Settings → Assistant. The text is only put in the message box, never sent."""
+    core = core_of(request)
+    t = _t(core, request, user)
+    web.check_csrf_header(request)
+    if not integrations.enabled(core)["whisper"]:
+        raise HTTPException(404, "not found")
+    if _too_big(request, MAX_AUDIO_BYTES):
+        return JSONResponse({"error": t("dictation.err.too_long")}, status_code=413)
+    got = await _upload(request, "audio", MAX_AUDIO_BYTES)
+    if got is None:
+        return JSONResponse({"error": t("dictation.err.too_long")}, status_code=413)
+    _, data, mime = got
+    if not data:
+        return JSONResponse({"error": t("dictation.err.empty")}, status_code=422)
+    if not mime.startswith(("audio/", "video/webm")):
+        return JSONResponse({"error": t("dictation.err.format")}, status_code=422)
+    try:
+        text = await asyncio.to_thread(integrations.transcribe, core, data, mime.replace("video/", "audio/"), t.lang)
+    except integrations.IntegrationError as exc:
+        return JSONResponse({"error": t("dictation.err.failed", why=t(exc.args[0]))}, status_code=502)
+    return {"text": text[:MAX_TEXT]}
 
 
 # --- Messages ----------------------------------------------------------------------------------------------------------
@@ -388,16 +566,19 @@ async def api_edit(request: Request, mid: int, user=Depends(signed_in)):
     t = _t(core, request, user)
     data = await _json(request)
     text = str(data.get("text") or "").strip()[:MAX_TEXT]
-    if not text:
-        return JSONResponse({"error": "empty"}, status_code=422)
     msg = _message(core, user, mid)
+    if not text and not msg.get("files"):
+        return JSONResponse({"error": "empty"}, status_code=422)
     if msg["role"] != "user":
         return JSONResponse({"error": "not a question"}, status_code=422)
     if core.ai.active_turn(msg["conversation_id"]):
         return _err(t, "chat.err.busy")
     with core.db.tx() as conn:
+        kept = [f["id"] for f in msg["files"]]             # the files stay with the edited question
+        conn.execute("UPDATE chat_files SET message_id = NULL WHERE message_id = ?", (mid,))
         store.delete_from(conn, msg["conversation_id"], mid)
-        store.add_message(conn, msg["conversation_id"], "user", text)
+        new = store.add_message(conn, msg["conversation_id"], "user", text)
+        files_mod.attach(conn, kept, msg["conversation_id"], new)
     return _start(core, request, user, msg["conversation_id"], t=t)
 
 

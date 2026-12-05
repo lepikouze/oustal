@@ -24,9 +24,10 @@ from test_lot1_journey import open_palette, sign_in
 from test_lot2_journey import create_user, login_as
 from test_lot3_journey import set_theme
 from test_lot5_journey import ensure_added, ensure_installed
+from oustal_sdk.testing import password_for
 
 APP = "/apps/daily"
-CLAIRE = ("camille", "Camille", "Camille-pass-1234!")
+CLAIRE = ("camille", "Camille", password_for("camille"))
 
 HOMELAB = [
     ("proxmox-92", "Proxmox VE 9.2 sort avec un nouveau gestionnaire de stockage", "La version 9.2 revoit le stockage et accélère les sauvegardes."),

@@ -30,6 +30,8 @@
         <button type="button" class="o-menu-row" role="menuitem" data-dialog="dm-photo">{{ icon('camera', 16) }}{{ t('domus.item.photo_set') }}</button>
         <a class="o-menu-row" role="menuitem" href="{{ app_base }}/p/{{ place.id }}/care?add=1&item={{ it.id }}">{{ icon('wrench', 16) }}{{ t('domus.care.add') }}</a>
         <a class="o-menu-row" role="menuitem" href="{{ app_base }}/p/{{ place.id }}/care?repair=1&item={{ it.id }}">{{ icon('hammer', 16) }}{{ t('domus.care.repair') }}</a>
+        {% if it.pos_x is not none %}<form method="post" action="{{ app_base }}/p/{{ place.id }}/i/{{ it.id }}/pos" data-fetch>{{ csrf_field() }}<input type="hidden" name="auto" value="1"><input type="hidden" name="reload" value="1">
+          <button class="o-menu-row" role="menuitem" type="submit" data-testid="pin-auto">{{ icon('locate-fixed', 16) }}{{ t('domus.plan.pin_auto_long') }}</button></form>{% endif %}
         <div class="o-menu-sep"></div>
         <form method="post" action="{{ app_base }}/p/{{ place.id }}/i/{{ it.id }}" data-fetch>{{ csrf_field() }}<input type="hidden" name="delete" value="1"><input type="hidden" name="next" value="/p/{{ place.id }}/items">
           <button class="o-menu-row dm-danger" role="menuitem" type="submit" data-testid="item-delete">{{ icon('trash-2', 16) }}{{ t('domus.delete') }}</button></form>

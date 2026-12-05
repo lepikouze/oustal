@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 LANGS = {"fr": "Français", "en": "English"}
+FALLBACK = "fr"          # when nothing else gives a language (no account choice, no browser hint, no instance setting)
 DIR = Path(__file__).parent / "locales"
 _core: dict[str, dict] = {}
 
@@ -29,15 +30,21 @@ def load_catalogues(folder: Path) -> dict[str, dict]:
     return out
 
 
-def pick(user, accept_language: str = "", default: str = "fr") -> str:
-    """Language of a request: the account's choice, else the browser's, else the default."""
-    if user and user.get("lang") in LANGS:
-        return user["lang"]
+def from_browser(accept_language: str) -> str:
+    """The first supported language of an ``Accept-Language`` header, or ``""``."""
     for part in (accept_language or "").split(","):
         code = part.split(";")[0].strip().lower()[:2]
         if code in LANGS:
             return code
-    return default if default in LANGS else "fr"
+    return ""
+
+
+def pick(user, accept_language: str = "", default: str = FALLBACK) -> str:
+    """Language of a request: the account's choice, else the browser's, else the instance's default. Background work
+    (no request) passes no ``accept_language``: the account's language (stored at the first sign-in), else the default."""
+    if user and user.get("lang") in LANGS:
+        return user["lang"]
+    return from_browser(accept_language) or (default if default in LANGS else FALLBACK)
 
 
 class Translator:

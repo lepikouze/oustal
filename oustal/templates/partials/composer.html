@@ -1,10 +1,46 @@
-{# The message box at the bottom of the chat page and of the Ask AI panel. #}
+{#- The message box at the bottom of the chat page and of the Ask AI panel. On the chat page (composer_full), a "+"
+    button opens the menu of attachments, dictation and web search; the microphone shows wherever dictation is set up
+    (extras: oustal.integrations.enabled, Settings → Assistant). -#}
+{% set dictation = (extras or {}).get('whisper') %}
+{% set web_search = composer_full and (extras or {}).get('search') %}
 <form class="o-composer" data-composer autocomplete="off">
   <div class="o-slash" data-slash hidden role="listbox" aria-label="{{ t('chat.slash.title') }}"></div>
   <div class="o-composer-box">
+    {% if composer_full %}
+    <div class="o-attach-list" data-attachments hidden aria-label="{{ t('chat.files.list') }}" role="list"></div>
+    <div class="o-composer-drop" data-drop hidden>{{ icon('paperclip', 16) }}<span>{{ t('chat.files.drop') }}</span></div>
+    <button type="button" class="o-composer-tool o-plus" popovertarget="o-plus-menu" aria-expanded="false" aria-haspopup="menu"
+      title="{{ t('chat.plus') }}" aria-label="{{ t('chat.plus') }}" data-plus-btn>{{ icon('plus', 18) }}</button>
+    <input type="file" multiple hidden data-file-input tabindex="-1" aria-hidden="true">
+    {% endif %}
     <textarea name="text" rows="1" maxlength="20000" placeholder="{{ placeholder or t('chat.placeholder') }}" aria-label="{{ placeholder or t('chat.placeholder') }}" data-input></textarea>
+    {% if dictation %}
+    <button type="button" class="o-composer-tool o-mic" data-mic aria-pressed="false" title="{{ t('dictation.start') }}" aria-label="{{ t('dictation.start') }}"
+      data-label-start="{{ t('dictation.start') }}" data-label-stop="{{ t('dictation.stop') }}"><span class="o-mic-on">{{ icon('mic', 18) }}</span><span class="o-mic-off">{{ icon('square', 14) }}</span></button>
+    {% endif %}
     <button type="submit" class="o-send" data-send title="{{ t('chat.send.help') }}" aria-label="{{ t('chat.send') }}">{{ icon('arrow-up', 18) }}</button>
     <button type="button" class="o-send o-send--stop" data-stop hidden title="{{ t('chat.stop') }}" aria-label="{{ t('chat.stop') }}">{{ icon('square', 14) }}</button>
   </div>
-  <p class="o-composer-foot"><span data-status aria-live="polite"></span><span class="o-composer-hint">{{ t('chat.hint') }}</span></p>
+  {% if composer_full %}
+  <div id="o-plus-menu" popover class="o-menu o-plus-menu" data-placement="top-start" role="menu" aria-label="{{ t('chat.plus') }}">
+    <div data-plus-main>
+      <button type="button" class="o-menu-row" role="menuitem" data-plus="attach">{{ icon('paperclip', 16) }}<span class="o-grow">{{ t('chat.files.attach') }}<span class="o-menu-sub">{{ t('chat.files.limits', n=max_files, mb=max_file_mb) }}</span></span></button>
+      {% if dictation %}<button type="button" class="o-menu-row" role="menuitem" data-plus="dictate">{{ icon('mic', 16) }}<span class="o-grow">{{ t('dictation.menu') }}</span></button>{% endif %}
+      {% if web_search %}
+      <div class="o-menu-sep"></div>
+      <button type="button" class="o-menu-row" role="menuitem" aria-haspopup="menu" data-plus="web">{{ icon('globe', 16) }}<span class="o-grow">{{ t('chat.web.title') }}</span><span class="o-menu-value" data-web-label>{{ t('chat.web.mode.' ~ web_mode) }}</span>{{ icon('chevron-right', 14) }}</button>
+      {% endif %}
+    </div>
+    {% if web_search %}
+    <div data-plus-web hidden role="group" aria-label="{{ t('chat.web.title') }}">
+      <button type="button" class="o-menu-row o-menu-back" data-plus="back">{{ icon('chevron-left', 16) }}<span class="o-grow">{{ t('chat.web.title') }}</span></button>
+      <div class="o-menu-sep"></div>
+      {% for m, ic in (('off', 'circle-slash'), ('auto', 'sparkles'), ('always', 'globe')) %}
+      <button type="button" class="o-menu-row o-web-row{% if m == web_mode %} is-current{% endif %}" role="menuitemradio" aria-checked="{{ 'true' if m == web_mode else 'false' }}" data-web-mode="{{ m }}" data-web-text="{{ t('chat.web.mode.' ~ m) }}">{{ icon(ic, 16) }}<span class="o-grow">{{ t('chat.web.mode.' ~ m) }}<span class="o-menu-sub">{{ t('chat.web.mode.' ~ m ~ '.desc') }}</span></span>{{ icon('check', 14, 'o-model-check') }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+  <p class="o-composer-foot">{% if web_search %}<button type="button" class="o-web-status{% if web_mode == 'off' %} is-off{% endif %}" data-web-status popovertarget="o-plus-menu" data-tpl="{{ t('chat.web.status', mode='__M__') }}">{{ icon('globe', 12) }}<span>{{ t('chat.web.status', mode=t('chat.web.mode.' ~ web_mode)) }}</span></button>{% endif %}<span data-status aria-live="polite"></span><span class="o-composer-hint">{{ t('chat.hint') }}</span></p>
 </form>

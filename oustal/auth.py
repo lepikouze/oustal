@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 from fastapi import HTTPException, Request
 
-from . import accounts
+from . import accounts, i18n
 
 
 class Redirect(Exception):
@@ -63,5 +63,12 @@ def sign_in(core, request, user, via="local"):
     if csrf:
         request.session["csrf"] = csrf
     request.session.update(uid=user["id"], at=time.time(), via=via)
+    changes = {"last_login_at": time.time(), "last_seen_at": time.time()}
+    if not user.get("lang"):
+        # The first sign-in keeps the browser's language with the account: work done without a request (morning
+        # summary, notifications, AI tasks) then speaks the person's language.
+        browser = i18n.from_browser(request.headers.get("accept-language", ""))
+        if browser:
+            changes["lang"] = browser
     with core.db.tx() as conn:
-        accounts.update(conn, user["id"], last_login_at=time.time(), last_seen_at=time.time())
+        accounts.update(conn, user["id"], **changes)

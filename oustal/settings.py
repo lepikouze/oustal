@@ -1,4 +1,4 @@
-"""Server settings edited by the administrator, grouped (llm, oidc, smtp, telegram, store…).
+"""Server settings edited by the administrator, grouped (llm, oidc, smtp, telegram, official registry…).
 
 Secret fields are encrypted before they are stored and never sent back to a page: a form leaves a secret unchanged
 when its field is empty.
@@ -15,10 +15,14 @@ DEFAULTS = {
     "smtp": {"host": "", "port": 587, "username": "", "password": "", "from_addr": "", "from_name": "Oustal",
              "starttls": True},
     "telegram": {"bot_token": ""},
-    "store": {"kind": "forgejo", "url": "", "owner": "", "token": "", "dir": ""},
+    "official_registry": {"token": ""},          # optional read token of the official registry (private repository)
+    # Optional services of the assistant (Settings → Assistant, oustal.integrations): each is off until switched on.
+    "searxng": {"enabled": False, "url": ""},
+    "docling": {"enabled": False, "url": "", "api_key": ""},
+    "whisper": {"enabled": False, "url": "", "model": "", "api_key": ""},
 }
 SECRETS = {"llm": {"api_key"}, "oidc": {"client_secret"}, "smtp": {"password"}, "telegram": {"bot_token"},
-           "store": {"token"}}
+           "official_registry": {"token"}, "docling": {"api_key"}, "whisper": {"api_key"}}
 
 
 class Settings:

@@ -17,6 +17,7 @@ from playwright.sync_api import expect
 from test_journey import MOBILE, Journey
 from test_lot1_journey import open_palette, sign_in
 from test_lot2_journey import create_user, login_as
+from oustal_sdk.testing import password_for
 
 
 def app_version(app):
@@ -26,8 +27,8 @@ def app_version(app):
     return re.search(r'^version = "([^"]+)"', text, re.M).group(1)
 
 APP = "/apps/notes"
-ZOE = ("zoe", "Zoé", "Zoe-pass-1234!")
-THEO = ("theo", "Théo", "Theo-pass-1234!")
+ZOE = ("zoe", "Zoé", password_for("zoe"))
+THEO = ("theo", "Théo", password_for("theo"))
 
 
 def card(page, title):

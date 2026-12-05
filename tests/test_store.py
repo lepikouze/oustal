@@ -239,11 +239,15 @@ def test_store_json_api(client):
     assert bad.status_code == 400 and bad.json()["error"] == "store.err.no_previous"
 
 
-def test_store_without_registry(make_app):
+def test_store_with_only_the_official_registry(make_app, tmp_path):
+    """The official registry is always there: no added registry is no error; an unreachable official registry is an
+    error of that registry only."""
     app = make_app(store_dir="")
-    with pytest.raises(StoreError) as exc:
-        app.state.core.store.catalogue(refresh=True)
-    assert exc.value.key == "store.err.not_configured"
+    core = app.state.core
+    assert core.store.catalogue(refresh=True) == {} and core.store.entries("fr", refresh=True)[1] == {}
+    app2 = make_app(data=tmp_path / "d2", store_dir="", official_registry=f"local:{tmp_path / 'missing'}")
+    entries, errors = app2.state.core.store.entries("fr", refresh=True)
+    assert entries == [] and list(errors) == ["official"] and errors["official"].key == "store.err.unreachable"
 
 
 def test_forgejo_registry_through_its_http_api(make_app, registry):
@@ -256,13 +260,13 @@ def test_forgejo_registry_through_its_http_api(make_app, registry):
     def handler(request: httpx.Request):
         seen.append((request.method, request.url.path, request.headers.get("authorization")))
         path = request.url.path
-        if path == "/api/v1/packages/louis":
+        if path == "/api/v1/packages/lepikouze":
             if request.url.params.get("page") != "1":
                 return httpx.Response(200, json=[])
             return httpx.Response(200, json=[{"name": "oustal-hello", "version": "1.0.0", "type": "generic"},
                                              {"name": "oustal-hello", "version": "1.2.0", "type": "generic"},
                                              {"name": "unrelated", "version": "9.9.9", "type": "generic"}])
-        prefix = "/api/packages/louis/generic/"
+        prefix = "/api/packages/lepikouze/generic/"
         if path.startswith(prefix):
             name, version, filename = path[len(prefix):].split("/")
             f = registry / name / version / filename
@@ -270,10 +274,12 @@ def test_forgejo_registry_through_its_http_api(make_app, registry):
         return httpx.Response(404)
 
     core.http_transport = httpx.MockTransport(handler)
-    core.settings.save("store", {"kind": "forgejo", "url": "https://git.example.org", "owner": "louis", "token": "s3cret"})
+    source = core.store.registries.add("forgejo", "https://git.example.org/lepikouze", "s3cret")
     cat = core.store.catalogue(refresh=True)
+    assert cat["hello"]["source"] == source
     assert cat["hello"]["versions"] == ["1.2.0", "1.0.0"] and "unrelated" not in cat
     result = core.store.install("hello", actor=admin_user(core))
     assert result["version"] == "1.2.0"
     assert all(auth == "token s3cret" for _, _, auth in seen)
-    assert ("GET", "/api/packages/louis/generic/oustal-hello/1.2.0/hello-1.2.0.tar.gz", "token s3cret") in seen
+    assert ("GET", "/api/packages/lepikouze/generic/oustal-hello/1.2.0/hello-1.2.0.tar.gz", "token s3cret") in seen
+    assert core.store.installed()["hello"]["source"] == source

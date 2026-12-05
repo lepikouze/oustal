@@ -250,6 +250,49 @@ def test_undo_brings_a_deleted_room_back_with_what_it_held(dm):
     assert dm.post(r.json()["undo"].removeprefix(APP), {}).status_code == 400              # once only
 
 
+def test_levels_merge_and_rooms_change_level(dm):
+    h = house(dm)
+    pid, lid = h["pid"], h["lid"]
+    # "RDC" is the ground floor already there: no second level, the answer says so and leads to it.
+    r = dm.post(f"/p/{pid}/levels", {"name": "RDC"})
+    assert r.status_code == 200 and f"level={lid}" in r.json()["redirect"] and "Rez-de-chaussée" in r.json()["message"]
+    assert len(dm.load(pid)["levels"]) == 1
+    # A level made before 1.2.0 ("RDC" next to "Rez-de-chaussée"), holding the drawn rooms with their items and spots.
+    conn = dm.conn()
+    with conn:
+        dup = conn.execute("INSERT INTO levels(place_id, name, position) VALUES (?, 'RDC', 1)", (pid,)).lastrowid
+        conn.execute("UPDATE rooms SET level_id = ? WHERE id IN (?, ?)", (dup, h["cuisine"], h["cave"]))
+    conn.close()
+    page = text_of(dm, f"/p/{pid}/plan?level={dup}&edit=1")
+    assert 'data-testid="level-merge"' in page and 'data-testid="ed-side"' in page and "Pièces de cet étage" in page
+    assert dm.post(f"/p/{pid}/levels/{dup}", {"merge_into": str(dup)}).status_code == 400            # not into itself
+    assert dm.post(f"/p/{pid}/levels/{dup}", {"name": "Rez de chaussée"}).status_code == 400          # renamed as the other one
+    before = dm.load(pid)["room_by_id"][h["cuisine"]]["pts"]
+    r = dm.post(f"/p/{pid}/levels/{dup}", {"merge_into": str(lid), "edit": "1"})
+    assert r.status_code == 200 and r.json()["redirect"].endswith(f"level={lid}&edit=1") and r.json()["undo"]
+    data = dm.load(pid)
+    assert [lv["id"] for lv in data["levels"]] == [lid]
+    assert {data["room_by_id"][x]["level_id"] for x in (h["cuisine"], h["cave"], h["sejour"])} == {lid}
+    assert data["room_by_id"][h["cuisine"]]["pts"] == before                                         # shapes kept
+    assert data["item_by_id"][h["lave"]]["room_id"] == h["cuisine"] and data["spot_by_id"][h["box"]]["room_id"] == h["cave"]
+    assert dm.post(r.json()["undo"].removeprefix(APP), {}).status_code == 200
+    data = dm.load(pid)
+    assert len(data["levels"]) == 2 and data["room_by_id"][h["cuisine"]]["level_id"] == dup
+    # One room to another level (the room's form, or "Changer d'étage" in the editor): its shape and items go along.
+    r = dm.post_json(f"/p/{pid}/r/{h['cuisine']}", {"level_id": lid})
+    assert r.status_code == 200 and "Rez-de-chaussée" in r.json()["message"] and r.json()["undo"]
+    data = dm.load(pid)
+    assert data["room_by_id"][h["cuisine"]]["level_id"] == lid and data["room_by_id"][h["cuisine"]]["pts"] == before
+    assert data["item_by_id"][h["lave"]]["room_id"] == h["cuisine"]
+    # Merging keeps the imported plan when the level that takes the rooms has none.
+    dm.post(f"/p/{pid}/levels/{dup}/background", {}, files={"file": ("plan.png", png(900, 600), "image/png")})
+    dm.post(f"/p/{pid}/levels/{dup}", {"merge_into": str(lid)})
+    assert dm.load(pid)["level_by_id"][lid]["bg_paper_id"]
+    # The room's name and level from the editor's side list (JSON).
+    r = dm.post_json(f"/p/{pid}/r/{h['cave']}", {"name": "Cellier"})
+    assert r.status_code == 200 and dm.load(pid)["room_by_id"][h["cave"]]["name"] == "Cellier"
+
+
 # --- Papers and files ---------------------------------------------------------------------------------------------------------
 
 def test_papers_types_headers_and_access(dm):
@@ -394,3 +437,53 @@ def test_plain_forms_without_javascript(dm):
     r = dm.form(f"/p/{pid}/items", {"name": ""})
     assert r.status_code == 303
     assert "Il faut un nom" in dm.client.get(r.headers["location"]).text
+
+
+def test_markers_moved_on_the_plan(dm):
+    marie, mc = dm.add_user("marie")
+    h = house(dm)
+    pid, lid, lave = h["pid"], h["lid"], h["lave"]
+    four = dm.item(pid, name="Four", category="appliances", spot_id=f"r{h['cuisine']}")
+    spot = dm.spot(pid, h["cuisine"], "Placard")
+    tv = dm.item(pid, name="Téléviseur", category="electronics", spot_id=str(spot))
+    editor = text_of(dm, f"/p/{pid}/plan?edit=1")
+    assert f'"id": {lave}' in editor and '"kept": false' in editor and "ed-pin-auto" in editor
+    # Within its room: the position is kept, the room does not change.
+    r = dm.post_json(f"/p/{pid}/i/{lave}/pos", {"x": 700, "y": 250, "level": lid})
+    assert r.status_code == 200 and r.json()["moved"] is False and r.json()["undo"], r.text
+    it = dm.load(pid)["item_by_id"][lave]
+    assert (it["pos_x"], it["pos_y"], it["room_id"]) == (700.0, 250.0, h["cuisine"])
+    assert 'cx="700.0" cy="250.0"' in text_of(dm, f"/p/{pid}/plan")
+    # Into another room: the item moves there (out of its spot), with Undo.
+    r = dm.post_json(f"/p/{pid}/i/{tv}/pos", {"x": 120, "y": 90, "level": lid})
+    assert r.json()["moved"] is True and "Téléviseur" in r.json()["message"] and "Séjour" in r.json()["message"]
+    it = dm.load(pid)["item_by_id"][tv]
+    assert (it["room_id"], it["spot_id"], it["pos_x"]) == (h["sejour"], None, 120.0)
+    assert dm.post(r.json()["undo"].removeprefix(APP), {}).status_code == 200
+    it = dm.load(pid)["item_by_id"][tv]
+    assert (it["room_id"], it["spot_id"], it["pos_x"]) == (h["cuisine"], spot, None)
+    # Outside every room, or a level of another place: refused, nothing changes.
+    r = dm.post_json(f"/p/{pid}/i/{four}/pos", {"x": 2000, "y": 2000, "level": lid})
+    assert r.status_code == 400 and "pièce" in r.json()["message"]
+    assert dm.load(pid)["item_by_id"][four]["pos_x"] is None
+    other = dm.place("Autre maison")
+    assert dm.post_json(f"/p/{other}/i/{four}/pos", {"x": 700, "y": 250, "level": lid}).status_code == 404
+    # The room reshaped so that the marker is left outside: placed automatically again; back to automatic on demand.
+    dm.post_json(f"/p/{pid}/plan/{lid}", {"shapes": [{"id": h["cuisine"], "points": [[500, 0], [650, 0], [650, 300], [500, 300]]}]})
+    assert 'cx="700.0"' not in text_of(dm, f"/p/{pid}/plan")
+    page = text_of(dm, f"/p/{pid}/i/{lave}")
+    assert 'data-testid="pin-auto"' in page and 'data-testid="pin-auto"' not in text_of(dm, f"/p/{pid}/i/{four}")
+    r = dm.post(f"/p/{pid}/i/{lave}/pos", {"auto": "1", "reload": "1"})
+    assert r.status_code == 200 and r.json()["reload"] and dm.load(pid)["item_by_id"][lave]["pos_x"] is None
+    r = dm.post_json(f"/p/{pid}/i/{four}/pos", {"auto": 1})
+    assert isinstance(r.json()["x"], float)
+    # The editor's save moves saved markers with their room.
+    dm.post_json(f"/p/{pid}/i/{lave}/pos", {"x": 600, "y": 100, "level": lid})
+    dm.post_json(f"/p/{pid}/plan/{lid}", {"shapes": [{"id": h["cuisine"], "points": [[600, 0], [750, 0], [750, 300], [600, 300]]}],
+                                         "pins": [{"id": lave, "x": 700, "y": 100}]})
+    assert dm.load(pid)["item_by_id"][lave]["pos_x"] == 700.0
+    # Read only: refused.
+    dm.post(f"/p/{pid}/sharing", {f"role_{marie['id']}": "read"})
+    r = dm.post_json(f"/p/{pid}/i/{lave}/pos", {"x": 650, "y": 100, "level": lid}, client=mc)
+    assert r.status_code == 400 and dm.load(pid)["item_by_id"][lave]["pos_x"] == 700.0
+

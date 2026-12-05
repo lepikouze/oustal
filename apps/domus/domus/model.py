@@ -13,7 +13,7 @@ import secrets
 import time
 from datetime import date
 
-from . import logic
+from . import logic, names
 from .text import block, fold, line
 
 NOW = None                    # tests: a fixed timestamp
@@ -334,10 +334,15 @@ def delete_place(conn, uid, pid) -> str:
 # --- Levels ----------------------------------------------------------------------------------------------------------------
 
 def add_level(conn, uid, pid, name) -> tuple[int, str]:
+    """A new level. A name standing for a level already there ("RDC" next to "Rez-de-chaussée") gives that level's id
+    and no undo token: Domus never makes the same floor twice."""
     place_for(conn, uid, pid, write=True)
     name = line(name, 60)
     if not name:
         raise ValueError("name")
+    same = level_by_name(conn, pid, name)
+    if same is not None:
+        return same, ""
     with Change(conn, uid, pid, "level_added", ("levels",)) as ch:
         with conn:
             pos = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM levels WHERE place_id = ?", (pid,)).fetchone()[0]
@@ -358,6 +363,9 @@ def update_level(conn, uid, pid, lid, data) -> str:
     fields = {}
     if "name" in data:
         fields["name"] = line(data.get("name"), 60) or lv["name"]
+        same = level_by_name(conn, pid, fields["name"])
+        if same is not None and same != lv["id"]:
+            raise ValueError("level_exists")
     if "position" in data:
         fields["position"] = _int(data.get("position"), lv["position"])
     for k in ("bg_paper_id", "bg_w", "bg_h"):
@@ -386,6 +394,24 @@ def delete_level(conn, uid, pid, lid) -> str:
     with Change(conn, uid, pid, "level_deleted", ("levels", "rooms")) as ch:
         with conn:
             conn.execute("UPDATE rooms SET level_id = NULL WHERE level_id = ?", (lv["id"],))
+            conn.execute("DELETE FROM levels WHERE id = ?", (lv["id"],))
+    return ch.token
+
+
+def merge_level(conn, uid, pid, lid, into) -> str:
+    """"Fusionner avec…": the rooms of level ``lid`` (their shapes, and so their items, spots and markers) go to level
+    ``into``, then ``lid`` is deleted. Its plan picture goes along when ``into`` has none."""
+    place_for(conn, uid, pid, write=True)
+    lv, to = _level(conn, pid, lid), _level(conn, pid, into)
+    if lv["id"] == to["id"]:
+        raise ValueError("same")
+    with Change(conn, uid, pid, "level_merged", ("levels", "rooms")) as ch:
+        with conn:
+            pos = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM rooms WHERE place_id = ?", (pid,)).fetchone()[0]
+            conn.execute("UPDATE rooms SET level_id = ?, position = position + ? WHERE level_id = ?", (to["id"], pos, lv["id"]))
+            if lv["bg_paper_id"] and not to["bg_paper_id"]:
+                conn.execute("UPDATE levels SET bg_paper_id = ?, bg_w = ?, bg_h = ?, bg_scale = ?, bg_x = ?, bg_y = ? WHERE id = ?",
+                             (lv["bg_paper_id"], lv["bg_w"], lv["bg_h"], lv["bg_scale"], lv["bg_x"], lv["bg_y"], to["id"]))
             conn.execute("DELETE FROM levels WHERE id = ?", (lv["id"],))
     return ch.token
 
@@ -438,10 +464,11 @@ def add_rooms(conn, uid, pid, rooms: list, kind="rooms_added") -> tuple[list[int
 
 
 def level_by_name(conn, pid, name, create=False):
-    want = fold(name).strip()
-    for r in conn.execute("SELECT id, name FROM levels WHERE place_id = ?", (pid,)):
-        if fold(r["name"]).strip() == want:
-            return r["id"]
+    """The level ``name`` stands for (same name, or the same floor written otherwise: "RDC", "Rez-de-chaussée",
+    "Ground floor"…, ``names.level_key``), created when asked and missing."""
+    found = names.find_level([dict(r) for r in conn.execute("SELECT id, name FROM levels WHERE place_id = ? ORDER BY position, id", (pid,))], name)
+    if found is not None:
+        return found["id"]
     if not create:
         return None
     pos = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM levels WHERE place_id = ?", (pid,)).fetchone()[0]
@@ -499,6 +526,43 @@ def save_plan(conn, uid, pid, lid, shapes: list, pins: list | None = None) -> st
                     continue
                 conn.execute("UPDATE items SET pos_x = ?, pos_y = ? WHERE id = ? AND place_id = ?", (x, y, iid, pid))
     return ch.token
+
+
+def place_item(conn, uid, pid, iid, x=None, y=None, level_id=None) -> tuple[dict | None, bool, str]:
+    """An item's marker put down on the plan at (x, y) cm of level ``level_id``: the room under it (the one drawn last
+    when shapes overlap) becomes the item's room (its spot is left when the room changes). x None: back to the automatic
+    place in its room. Returns (room, moved to another room, undo). Raises ValueError("outside") when no room of that
+    level is under the point."""
+    place_for(conn, uid, pid, write=True)
+    it = _item(conn, pid, iid)
+    if x is None:
+        with Change(conn, uid, pid, "pin_auto", ("items",)) as ch:
+            with conn:
+                conn.execute("UPDATE items SET pos_x = NULL, pos_y = NULL, updated_at = ? WHERE id = ?", (ts(), it["id"]))
+        return None, False, ch.token
+    try:
+        x, y = round(float(x), 1), round(float(y), 1)
+    except (TypeError, ValueError):
+        raise ValueError("outside")
+    if not (abs(x) < 1e6 and abs(y) < 1e6):
+        raise ValueError("outside")
+    lv = _level(conn, pid, level_id)
+    room = None
+    for r in conn.execute("SELECT * FROM rooms WHERE place_id = ? AND level_id = ? ORDER BY position, id", (pid, lv["id"])):
+        pts = logic.points(r["points"])
+        if len(pts) >= 3 and logic.inside((x, y), pts):
+            room = dict(r)
+    if room is None:
+        raise ValueError("outside")
+    moved = room["id"] != it["room_id"]
+    with Change(conn, uid, pid, "item_moved" if moved else "pin_moved", ("items",)) as ch:
+        with conn:
+            if moved:
+                conn.execute("UPDATE items SET room_id = ?, spot_id = NULL, pos_x = ?, pos_y = ?, updated_at = ? WHERE id = ?",
+                             (room["id"], x, y, ts(), it["id"]))
+            else:
+                conn.execute("UPDATE items SET pos_x = ?, pos_y = ?, updated_at = ? WHERE id = ?", (x, y, ts(), it["id"]))
+    return room, moved, ch.token
 
 
 def delete_room(conn, uid, pid, rid) -> str:

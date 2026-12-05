@@ -136,7 +136,7 @@ async def my_app_move(request: Request, app_id: str, user=Depends(signed_in)):
 def store_page(request: Request, refresh: int = 0, user=Depends(signed_in)):
     core = core_of(request)
     t = web.translator_for(core, request, user)
-    entries, error = core.store.entries(t.lang, refresh=bool(refresh) and user["is_admin"])
+    entries, errors = core.store.entries(t.lang, refresh=bool(refresh) and user["is_admin"])
     with core.db.tx() as conn:
         mine = {r["app_id"] for r in all_(conn, "SELECT app_id FROM user_apps WHERE user_id = ?", user["id"])}
     for e in entries:
@@ -144,8 +144,9 @@ def store_page(request: Request, refresh: int = 0, user=Depends(signed_in)):
         e["history"] = core.store.history(e["id"], 5) if user["is_admin"] and (e["installed"] or e["state"]) else []
     if not user["is_admin"]:
         entries = [e for e in entries if e["installed"]]
+    store_errors = [{"source": core.store.source_info(source), "error": exc} for source, exc in errors.items()]
     return web.render(core, request, "apps/store.html", user, t=t, active="apps", entries=entries,
-                      store_error=error, configured=core.store.registry() is not None or core.store.bundled_registry() is not None)
+                      store_errors=store_errors)
 
 
 def _store_action(request, fn, ok_key, **kw):
@@ -168,7 +169,9 @@ async def store_install(request: Request, app_id: str, user=Depends(admin)):
     core = core_of(request)
     data = await web.form(request)
     version = str(data.get("version") or "").strip() or None
-    _store_action(request, core.store.install, "store.flash.installed", app_id=app_id, version=version, actor=user)
+    source = str(data.get("source") or "").strip() or None
+    _store_action(request, core.store.install, "store.flash.installed", app_id=app_id, version=version, actor=user,
+                  source=source)
     raise Redirect("/apps/store")
 
 
@@ -198,8 +201,8 @@ async def store_refresh(request: Request, user=Depends(admin)):
 @router.get("/api/store")
 def api_store(request: Request, user=Depends(admin)):
     core = core_of(request)
-    entries, error = core.store.entries("en", refresh=True)
-    return {"apps": entries, "error": error.key if error else None}
+    entries, errors = core.store.entries("en", refresh=True)
+    return {"apps": entries, "errors": {source: exc.key for source, exc in errors.items()}}
 
 
 @router.post("/api/store/{app_id}/{action}")
@@ -211,7 +214,7 @@ async def api_store_action(request: Request, app_id: str, action: str, user=Depe
         body = await request.json()
     try:
         if action == "install":
-            result = core.store.install(app_id, body.get("version"), actor=user)
+            result = core.store.install(app_id, body.get("version"), actor=user, source=body.get("source"))
         elif action == "rollback":
             result = core.store.rollback(app_id, actor=user)
         elif action == "remove":

@@ -52,16 +52,17 @@ def slot_label(ctx, slot) -> str:
     return ctx.t(f"meals.slot.{slot}")
 
 
-def ingredient_view(i: ing_mod.Ingredient) -> dict:
-    """An ingredient split for the page: the quantity (bold), the food with its connector, the note (muted)."""
+def ingredient_view(i: ing_mod.Ingredient, ui: str = "") -> dict:
+    """An ingredient split for the page: the quantity (bold), the food with its connector, the note (muted). ``ui``: the
+    interface's language, for the lines that do not say which language they are in."""
     if i.qty is None and not i.unit:
         return {"qty": "", "food": i.food if i.food != i.original or not i.note else i.food, "note": i.note, "section": i.section,
-                "original": i.original, "text": ing_mod.line_text(i)}
-    return {"qty": ing_mod.qty_text(i), "food": ing_mod.food_text(i), "note": i.note, "section": i.section, "original": i.original,
-            "text": ing_mod.line_text(i)}
+                "original": i.original, "text": ing_mod.line_text(i, ui=ui)}
+    return {"qty": ing_mod.qty_text(i, ui=ui), "food": ing_mod.food_text(i, ui=ui), "note": i.note, "section": i.section,
+            "original": i.original, "text": ing_mod.line_text(i, ui=ui)}
 
 
-def scaled(recipe: dict, servings=None) -> dict:
+def scaled(recipe: dict, servings=None, ui: str = "") -> dict:
     """The recipe for ``servings`` people: ingredients scaled (nice fractions), grouped by section."""
     base = recipe["servings"] or 1
     s = model._int(servings, base, 1, 100)
@@ -72,7 +73,7 @@ def scaled(recipe: dict, servings=None) -> dict:
         if current is None or current["section"] != i.section:
             current = {"section": i.section, "items": []}
             groups.append(current)
-        current["items"].append(ingredient_view(i))
+        current["items"].append(ingredient_view(i, ui))
     steps, sec = [], None
     for n, st in enumerate(recipe["steps"], 1):
         steps.append({"n": n, "text": st["text"], "section": st["section"] if st["section"] != sec else "", "any_section": st["section"]})
@@ -104,7 +105,7 @@ def week(ctx, conn, start: date) -> dict:
 
 
 def shopping(ctx, conn) -> dict:
-    groups = model.grouped(conn)
+    groups = model.grouped(conn, lang(ctx))
     for g in groups:
         g["label"] = ctx.t(f"meals.aisle.{g['aisle']}")
     items = [i for g in groups for i in g["items"]]

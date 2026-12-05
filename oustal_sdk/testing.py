@@ -14,12 +14,27 @@ CI); the app itself still only imports ``oustal_sdk``.
 """
 from __future__ import annotations
 
+import hashlib
+import os
 import re
+import secrets
 from contextlib import contextmanager
 from pathlib import Path
 
+_RUN_SEED = secrets.token_urlsafe(18)     # drawn once per test run: no fixed credential lives in the tree
+
+
+def password_for(tag: str = "") -> str:
+    """A throw-away password for the tests, random per run and stable within the run: the same ``tag`` (usually the
+    user name) always gives the same value, two tags give two different values. It follows the core's password rules
+    (at least 10 characters, a digit, a symbol)."""
+    digest = hashlib.sha256(f"{_RUN_SEED}/{tag}".encode()).hexdigest()[:20]
+    return f"T{digest}-9a"
+
+
+SECRET_KEY = secrets.token_hex(32)       # the core's master key for the run (never a fixed value)
 USERNAME = "tester"
-PASSWORD = "Test-pass-1234!"
+PASSWORD = password_for(USERNAME)
 
 
 class AppHarness:
@@ -30,8 +45,12 @@ class AppHarness:
         from oustal.config import Config
         from oustal.main import create_app
 
+        official = Path(data_dir) / "official-registry"         # empty: the harness never reaches GitHub
+        official.mkdir(parents=True, exist_ok=True)
         self.app = create_app(Config.from_env(data=Path(data_dir), reminders_loop=False,
-                                              bootstrap_admin=f"{USERNAME}:{PASSWORD}"))
+                                              bootstrap_admin=f"{USERNAME}:{PASSWORD}",
+                                              secret_key=os.environ.get("OUSTAL_SECRET_KEY") or SECRET_KEY,
+                                              official_registry=f"local:{official}"))
         self.core = self.app.state.core
         self.core.sync_notifications = True
         with self.core.db.tx() as conn:

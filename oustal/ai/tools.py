@@ -5,6 +5,9 @@
 - :func:`specs` gives the OpenAI ``tools`` list of a person (``<app>__<action>`` names, only the apps on their page);
 - :func:`needs_confirmation` says whether a call must be confirmed first (destructive or bulk, see below);
 - :func:`run` executes one call and returns a record for the conversation (status, short summary, result).
+
+The chat adds the core's own reading tools to these (web search, ``oustal.ai.websearch``): records of the same shape
+with a ``run`` function, a ``label_key`` and a ``summary`` function.
 """
 from __future__ import annotations
 
@@ -90,9 +93,10 @@ def summary(result) -> str:
 def run(core, user, tool, args) -> dict:
     """Run a call. Returns ``{"status": "done"|"error", "result", "error", "summary"}``, never raises."""
     try:
-        result = core.host.run_ai_action(user, tool["name"], args)
+        # the core's own tools (web search) carry their function; the apps' actions go through the host
+        result = tool["run"](args) if tool.get("run") else core.host.run_ai_action(user, tool["name"], args)
         json.dumps(result, default=str)
-        return {"status": "done", "result": result, "error": "", "summary": summary(result)}
+        return {"status": "done", "result": result, "error": "", "summary": (tool.get("summary") or summary)(result)}
     except KeyError:
         return {"status": "error", "result": None, "error": "unknown tool", "summary": ""}
     except ValueError as exc:

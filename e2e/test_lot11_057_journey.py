@@ -28,9 +28,10 @@ from test_lot2_journey import create_user, login_as
 from test_lot3_journey import set_theme
 from test_lot5_journey import ensure_added, ensure_installed
 from test_lot6_daily_journey import Feeds, refresh_and_wait
+from oustal_sdk.testing import password_for
 
 APPS = ("tasks", "notes", "calendar", "daily", "meals")
-CAMILLE = ("camille", "Camille", "Camille-pass-1234!")
+CAMILLE = ("camille", "Camille", password_for("camille"))
 WIDTHS = (1024, 1260, 1280, 1440)
 MAIN_MIN = 720
 
@@ -194,7 +195,7 @@ def run_journey(browser, server, folder, fake_llm, feeds):
     with page.expect_navigation():
         about.click()
     settle(page)
-    expect(page.locator("[data-about-version]")).to_have_text(re.compile(r"^0\.5\.\d+$"))      # the current version, whatever it is
+    expect(page.locator("[data-about-version]")).to_have_text(re.compile(r"^\d+\.\d+\.\d+$"))      # the current version, whatever it is
     expect(page.locator("[data-core-news-dot]")).to_have_count(0)
     shot(folder, "31-about-opened-light-desktop", page)
     go(page, url + "/today")

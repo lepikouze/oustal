@@ -1,5 +1,15 @@
 # Daily — changelog
 
+## 1.1.2
+- Starter pack (`daily/starter.py`) made general. Topic `homelab` replaced by `selfhosting` ("Auto-hébergement" /
+  "Self-hosting"): selfh.st, Noted (noted.lol), selfhosted@lemmy.world, homelab@lemmy.ml, Hacker News 150+; the GitHub /
+  Codeberg release feeds of specific tools (Authentik, Outline, Traefik, Beszel, Open WebUI, llama.cpp, Home
+  Assistant, NetBird, CrowdSec, Forgejo) and proxmox@lemmy.world are dropped. Keywords made general for AI (no model or
+  tool names), 3D printing (no printer brand; bambulab@lemmy.world dropped) and Games (satisfactory@lemmy.world replaced
+  by games@lemmy.world). r/selfhosted is not offered: reddit.com addresses are refused since Reddit stopped serving RSS.
+- No migration: the starter is copied into a person's own topics and sources only when they ask for it on an empty
+  profile, and no topic key is stored, so existing profiles are untouched.
+
 ## 1.1.1
 - Needs core API 1.11 (Oustal 0.5.7). Layouts switch on the page's width (`@container main`) instead of the window's:
   topics in a menu below 1040 px of page, the reader as a sheet below 780 px (kept left of the Ask AI panel with

@@ -53,7 +53,7 @@
       <form method="post" action="/admin/providers/{{ p.id }}" class="o-pick" data-pick>
         {{ csrf_field() }}<input type="hidden" name="action" value="models">
         <div class="o-dialog-head"><div><div class="o-dialog-title" id="o-models-{{ p.id }}-t">{{ t('providers.choose.title') }}</div>
-          <p class="o-dialog-desc">{{ t('providers.choose.desc', n=p.n_catalogue, name=p.name) }}</p></div>
+          <p class="o-dialog-desc">{{ t('providers.choose.desc', n=p.n_catalogue, name=p.name) }} {{ t('providers.vision.desc') }}</p></div>
           <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
         <div class="o-dialog-body">
           <div class="o-pick-tools">
@@ -64,9 +64,10 @@
           <ul class="o-pick-list">
             {% for m in p.catalogue|sort(attribute='name') %}
             {% set on = p.selected is none or m.id in p.selected %}
-            <li data-pick-row data-text="{{ (m.id ~ ' ' ~ m.name)|lower }}"><label class="o-pick-row"><input type="checkbox" name="models" value="{{ m.id }}"{% if on %} checked{% endif %}>
+            <li data-pick-row data-text="{{ (m.id ~ ' ' ~ m.name)|lower }}" class="o-pick-item"><label class="o-pick-row"><input type="checkbox" name="models" value="{{ m.id }}"{% if on %} checked{% endif %}>
               <span class="o-grow-min"><span class="o-pick-name">{{ m.name }}</span><span class="o-pick-id o-mono">{{ m.id }}</span></span>
-              {% if m.context %}<span class="o-pick-ctx">{{ (m.context / 1000)|round|int }}k ctx</span>{% endif %}</label></li>
+              {% if m.context %}<span class="o-pick-ctx">{{ (m.context / 1000)|round|int }}k ctx</span>{% endif %}</label>
+              <label class="o-pick-vision" title="{{ t('providers.vision.help') }}"><input type="checkbox" name="vision" value="{{ m.id }}"{% if p.vision.get(m.id) %} checked{% endif %}>{{ icon('image', 14) }}<span>{{ t('providers.vision') }}</span></label></li>
             {% endfor %}
           </ul>
         </div>

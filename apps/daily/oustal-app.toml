@@ -2,7 +2,7 @@
 # stories ranked by code for each person, "À la une" twice a day with AI summaries made from the text read, a dense
 # list with a reader panel, Today card, morning summary headlines, palette, AI actions, "urgent" notifications.
 id = "daily"
-version = "1.1.1"
+version = "1.1.2"
 core_api = ">=1.11,<2"
 name = { fr = "Daily", en = "Daily" }
 tagline = { fr = "Votre veille : l'essentiel du jour, résumé", en = "Your news: the day's essentials, summarised" }

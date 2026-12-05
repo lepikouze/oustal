@@ -1,4 +1,4 @@
-/* Oustal v3 — the assistant: the chat page, the "Ask AI" panel of every page, and the sidebar's recent chats.
+/* Oustal — the assistant: the chat page, the "Ask AI" panel of every page, and the sidebar's recent chats.
    Answers stream from the server as Server-Sent Events; their Markdown is rendered and cleaned ON THE SERVER, so this
    file only inserts server HTML (never text of the model as HTML) and builds the rest with textContent.
    Strict CSP: no inline script or style. */
@@ -40,6 +40,8 @@
     this.slash = this.form.querySelector("[data-slash]");
     this.turn = null;
     this.es = null;
+    this.files = this.form.querySelector("[data-attachments]") ? new Attachments(this) : null;
+    this.dictation = this.form.querySelector("[data-mic]") ? new Dictation(this) : null;
 
     this.form.addEventListener("submit", function (e) { e.preventDefault(); self.submit(); });
     this.input.addEventListener("keydown", function (e) {
@@ -91,13 +93,21 @@
   };
   Conversation.prototype.submit = function () {
     var text = this.input.value.trim();
-    if (!text || this.turn) { return; }
+    var withFiles = this.files && this.files.count() > 0;
+    if ((!text && !withFiles) || this.turn) { return; }
     if (this.slashOpen()) { return; }
     this.send(text);
   };
-  Conversation.prototype.userBubble = function (text) {
+  Conversation.prototype.userBubble = function (text, files) {
     var el = clone("o-tpl-user");
-    el.querySelector(".o-msg-bubble").textContent = text;
+    var bubble = el.querySelector(".o-msg-bubble");
+    bubble.textContent = text;
+    bubble.hidden = !text;
+    var list = el.querySelector(".o-msg-files");
+    if (list && files && files.length) {
+      list.hidden = false;
+      files.forEach(function (f) { list.appendChild(fileChip(f, false)); });
+    }
     this.log.appendChild(el);
     if (this.empty) { this.empty.hidden = true; }
     this.down(true);
@@ -106,16 +116,27 @@
   Conversation.prototype.send = function (text) {
     var self = this;
     if (this.turn) { return; }
+    var files = [];
+    if (this.files) {
+      if (this.files.busy()) { toast(texts.fileWait, { error: true }); return; }
+      files = this.files.ready();
+      var refused = this.opts.checkFiles ? this.opts.checkFiles(files) : "";
+      if (refused) { toast(refused, { error: true }); return; }
+    }
+    if (this.dictation) { this.dictation.cancel(); }
     this.input.value = ""; this.grow(); this.slashClose();
-    var bubble = this.userBubble(text);
+    var bubble = this.userBubble(text, files);
+    if (this.files) { this.files.hide(true); }
     this.busy(true);
-    this.opts.send(text).then(function (res) {
+    this.opts.send(text, files.map(function (f) { return f.id; })).then(function (res) {
+      if (self.files) { self.files.clear(); }
       if (res.command) { self.busy(false); self.reload(); return; }
       self.opts.started && self.opts.started(res);
       self.follow(res.turn_id, 0);
     }).catch(function (err) {
       self.busy(false);
       bubble.remove();
+      if (self.files) { self.files.hide(false); }
       self.input.value = text; self.grow();
       if (self.empty && !self.log.children.length) { self.empty.hidden = false; }
       toast((err && err.error) || texts.err, { error: true });
@@ -349,6 +370,205 @@
     if (it.confirm) { askConfirm(fmt(texts.confirmRun, "").replace("{name}", it.name), function () { run(true); }); } else { run(false); }
   };
 
+  /* ---- Attached files (chat page): the "+" menu, drag and drop, pasted pictures ---- */
+  function sizeText(bytes) { return fmt(texts.fileKb, Math.max(1, Math.ceil((bytes || 0) / 1024))); }
+  function fileChip(f, removable) {
+    var li = doc.createElement("li");
+    li.className = "o-msg-file" + (f.kind === "image" ? " o-msg-file--image" : "");
+    li.setAttribute("role", "listitem");
+    if (f.kind === "image" && f.id) {
+      var img = doc.createElement("img"); img.src = "/api/chat/files/" + f.id; img.alt = f.name; li.appendChild(img);
+    } else {
+      li.appendChild(iconNode(f.state === "uploading" ? "file-loading" : "file-text"));
+      var name = doc.createElement("span"); name.className = "o-msg-file-name"; name.textContent = f.name; li.appendChild(name);
+      var meta = doc.createElement("span"); meta.className = "o-msg-file-meta";
+      meta.textContent = f.state === "uploading" ? texts.fileUploading : sizeText(f.size) + (f.truncated ? " · " + texts.fileCut : f.empty ? " · " + texts.fileNoText : "");
+      li.appendChild(meta);
+    }
+    li.title = f.name;
+    if (removable) {
+      var x = doc.createElement("button"); x.type = "button"; x.className = "o-file-x";
+      x.setAttribute("aria-label", String(texts.fileRemove || "").replace("{name}", f.name)); x.title = x.getAttribute("aria-label");
+      x.setAttribute("data-file-remove", ""); x.appendChild(iconNode("file-x")); li.appendChild(x);
+    }
+    if (f.state === "uploading") { li.classList.add("is-uploading"); }
+    return li;
+  }
+
+  function Attachments(conv) {
+    var self = this;
+    this.conv = conv;
+    this.list = conv.form.querySelector("[data-attachments]");
+    this.drop = conv.form.querySelector("[data-drop]");
+    this.input = conv.form.querySelector("[data-file-input]");
+    this.items = [];
+    var root = conv.root;
+    this.max = parseInt(root.getAttribute("data-max-files"), 10) || 5;
+    this.maxMb = parseInt(root.getAttribute("data-max-file-mb"), 10) || 20;
+    this.input.addEventListener("change", function () { self.add(self.input.files); self.input.value = ""; });
+    /* Drag and drop anywhere on the chat; pasted pictures in the message box. */
+    var depth = 0;
+    var hasFiles = function (e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; };
+    root.addEventListener("dragenter", function (e) { if (!hasFiles(e)) { return; } e.preventDefault(); depth += 1; self.drop.hidden = false; conv.form.classList.add("is-dropping"); });
+    root.addEventListener("dragover", function (e) { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+    root.addEventListener("dragleave", function (e) { if (!hasFiles(e)) { return; } depth = Math.max(0, depth - 1); if (!depth) { self.drop.hidden = true; conv.form.classList.remove("is-dropping"); } });
+    root.addEventListener("drop", function (e) {
+      if (!hasFiles(e)) { return; }
+      e.preventDefault(); depth = 0; self.drop.hidden = true; conv.form.classList.remove("is-dropping");
+      self.add(e.dataTransfer.files);
+    });
+    conv.input.addEventListener("paste", function (e) {
+      var files = e.clipboardData && e.clipboardData.files;
+      if (files && files.length) { e.preventDefault(); self.add(files); }
+    });
+    this.list.addEventListener("click", function (e) {
+      var x = e.target.closest("[data-file-remove]");
+      if (!x) { return; }
+      var li = x.closest("li");
+      var item = self.items.filter(function (it) { return it.el === li; })[0];
+      if (item) { self.remove(item); }
+    });
+  }
+  Attachments.prototype.count = function () { return this.items.length; };
+  Attachments.prototype.busy = function () { return this.items.some(function (it) { return it.state === "uploading"; }); };
+  Attachments.prototype.ready = function () { return this.items.filter(function (it) { return it.state === "ready"; }); };
+  Attachments.prototype.open = function () { this.input.click(); };
+  Attachments.prototype.sync = function () { this.list.hidden = !this.items.length; };
+  Attachments.prototype.hide = function (on) { this.list.hidden = on || !this.items.length; };
+  Attachments.prototype.draw = function (item) {
+    var li = fileChip(item, true);
+    if (item.el) { item.el.replaceWith(li); } else { this.list.appendChild(li); }
+    item.el = li;
+    this.sync();
+  };
+  Attachments.prototype.add = function (fileList) {
+    var self = this;
+    Array.prototype.forEach.call(fileList || [], function (file) {
+      if (self.items.length >= self.max) { toast(fmt(texts.fileTooMany, self.max).replace("{n}", self.max), { error: true }); return; }
+      if (file.size > self.maxMb * 1024 * 1024) {
+        toast(String(texts.fileTooBig || "").replace("{name}", file.name).replace("{mb}", self.maxMb), { error: true }); return;
+      }
+      var item = { name: file.name || "image.png", size: file.size, kind: "text", state: "uploading" };   /* a spinner until the server says */
+      self.items.push(item);
+      self.draw(item);
+      var fd = new FormData();
+      fd.append("file", file, item.name);
+      fetch("/api/chat/files", { method: "POST", credentials: "same-origin", body: fd,
+        headers: { "X-CSRF-Token": csrf, "X-Requested-With": "fetch" } }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (body) { if (!r.ok) { throw body; } return body; });
+      }).then(function (d) {
+        if (self.items.indexOf(item) < 0) {                      /* removed while it was uploading */
+          api("DELETE", "/api/chat/files/" + d.id).catch(function () {}); return;
+        }
+        item.id = d.id; item.kind = d.kind; item.size = d.size; item.truncated = d.truncated; item.empty = d.empty; item.state = "ready";
+        self.draw(item);
+      }).catch(function (err) {
+        self.items = self.items.filter(function (it) { return it !== item; });
+        if (item.el) { item.el.remove(); }
+        self.sync();
+        toast((err && err.error) || texts.err, { error: true });
+      });
+    });
+  };
+  Attachments.prototype.remove = function (item) {
+    this.items = this.items.filter(function (it) { return it !== item; });
+    if (item.el) { item.el.remove(); }
+    this.sync();
+    if (item.id) { api("DELETE", "/api/chat/files/" + item.id).catch(function () {}); }
+    this.conv.input.focus();
+  };
+  Attachments.prototype.clear = function () {
+    this.items = []; this.list.textContent = ""; this.sync();
+  };
+
+  /* ---- Dictation: the microphone records (MediaRecorder), the Whisper server of Settings → Assistant writes the
+     text, which goes in the message box for the person to read before sending (never sent by itself). ---- */
+  var DICTATION_SECONDS = 120;
+  function Dictation(conv) {
+    var self = this;
+    this.conv = conv;
+    this.btn = conv.form.querySelector("[data-mic]");
+    this.rec = null; this.stream = null; this.chunks = []; this.timer = null; this.discard = false;
+    this.btn.addEventListener("click", function () { if (self.rec) { self.stop(); } else { self.start(); } });
+    conv.input.addEventListener("keydown", function (e) { if (e.key === "Escape" && self.rec) { e.preventDefault(); self.cancel(); } });
+  }
+  Dictation.prototype.state = function (name) {
+    var b = this.btn;
+    b.classList.toggle("is-recording", name === "recording");
+    b.classList.toggle("is-working", name === "working");
+    b.setAttribute("aria-pressed", name === "recording" ? "true" : "false");
+    var label = b.getAttribute(name === "recording" ? "data-label-stop" : "data-label-start");
+    b.title = label; b.setAttribute("aria-label", label);
+    b.disabled = name === "working";
+    this.conv.form.classList.toggle("is-recording", name === "recording");
+  };
+  Dictation.prototype.say = function (text) { this.conv.status.textContent = text || ""; };
+  Dictation.prototype.start = function () {
+    var self = this;
+    if (this.rec || this.btn.disabled) { return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast(texts.micUnsupported, { error: true }); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].filter(function (t) {
+        try { return MediaRecorder.isTypeSupported(t); } catch (err) { return false; }
+      })[0];
+      var rec;
+      try { rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); }
+      catch (err) { stream.getTracks().forEach(function (t) { t.stop(); }); toast(texts.micUnsupported, { error: true }); return; }
+      self.stream = stream; self.rec = rec; self.chunks = []; self.discard = false;
+      rec.addEventListener("dataavailable", function (e) { if (e.data && e.data.size) { self.chunks.push(e.data); } });
+      rec.addEventListener("stop", function () { self.done(rec.mimeType || type || "audio/webm"); });
+      rec.start(1000);
+      var started = Date.now();
+      self.state("recording");
+      var show = function () {
+        var s = Math.floor((Date.now() - started) / 1000);
+        self.say(texts.listening + " " + Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2));
+        if (s >= DICTATION_SECONDS) { toast(texts.dictationLimit); self.stop(); }
+      };
+      show();
+      self.timer = setInterval(show, 500);
+    }).catch(function (err) {
+      var name = err && err.name;
+      toast(name === "NotAllowedError" || name === "SecurityError" ? texts.micDenied : name === "NotFoundError" ? texts.micNone : texts.micUnsupported, { error: true });
+    });
+  };
+  Dictation.prototype.release = function () {
+    clearInterval(this.timer); this.timer = null;
+    if (this.stream) { this.stream.getTracks().forEach(function (t) { t.stop(); }); }
+    this.stream = null;
+  };
+  Dictation.prototype.stop = function () {
+    if (!this.rec) { return; }
+    try { this.rec.stop(); } catch (err) { this.done(""); }
+  };
+  Dictation.prototype.cancel = function () {
+    if (!this.rec) { return; }
+    this.discard = true; this.stop();
+  };
+  Dictation.prototype.done = function (type) {
+    var self = this;
+    var blob = new Blob(this.chunks, { type: (type || "audio/webm").split(";")[0] });
+    this.rec = null; this.chunks = [];
+    this.release();
+    if (this.discard || !blob.size) { this.state("idle"); this.say(""); return; }
+    this.state("working");
+    this.say(texts.transcribing);
+    var fd = new FormData();
+    fd.append("audio", blob, "dictation." + (/ogg/.test(blob.type) ? "ogg" : /mp4/.test(blob.type) ? "m4a" : "webm"));
+    fetch("/api/transcribe", { method: "POST", credentials: "same-origin", body: fd,
+      headers: { "X-CSRF-Token": csrf, "X-Requested-With": "fetch" } }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (body) { if (!r.ok) { throw body; } return body; });
+    }).then(function (d) {
+      var said = String(d.text || "").trim();
+      if (!said) { toast(texts.dictationEmpty); return; }
+      var input = self.conv.input, before = input.value;
+      input.value = before + (before && !/\s$/.test(before) ? " " : "") + said;
+      self.conv.grow(); input.focus();
+      try { input.setSelectionRange(input.value.length, input.value.length); } catch (err) {}
+    }).catch(function (err) { toast((err && err.error) || texts.err, { error: true }); })
+      .then(function () { self.state("idle"); self.say(""); });
+  };
+
   function askConfirm(question, ok) {
     var dlg = doc.getElementById("o-confirm");
     if (!dlg) { if (window.confirm(question)) { ok(); } return; }
@@ -369,9 +589,17 @@
     var model = chatRoot.getAttribute("data-model") || "";
     var temporary = chatRoot.getAttribute("data-temporary") === "1";
     var titleEl = chatRoot.querySelector("[data-title]");
+    var webMode = chatRoot.getAttribute("data-web-mode") || "";
     var chat = new Conversation(chatRoot, {
-      send: function (text) {
-        return api("POST", "/api/chat/send", { conversation_id: convId || null, text: text, model: model, temporary: temporary });
+      send: function (text, files) {
+        return api("POST", "/api/chat/send", { conversation_id: convId || null, text: text, model: model, temporary: temporary,
+          files: files || [], web: webMode || undefined });
+      },
+      /* A picture only goes to a model that reads pictures (Settings → Models → Choose models). */
+      checkFiles: function (files) {
+        var pictures = files.some(function (f) { return f.kind === "image"; });
+        if (!pictures || chatRoot.getAttribute("data-model-vision") === "1") { return ""; }
+        return String(texts.noVision || "").replace("{model}", chatRoot.querySelector("[data-model-label]").textContent.trim());
       },
       started: function (res) {
         if (!convId && res.conversation_id) {
@@ -399,6 +627,7 @@
         var apply = function () {
           model = value;
           chatRoot.setAttribute("data-model", value);
+          chatRoot.setAttribute("data-model-vision", row.getAttribute("data-model-vision") || "");
           chatRoot.querySelector("[data-model-label]").textContent = row.getAttribute("data-model-text");
           doc.querySelectorAll("[data-model-value]").forEach(function (r) {
             var on = r === row; r.classList.toggle("is-current", on); r.setAttribute("aria-checked", on ? "true" : "false");
@@ -416,6 +645,57 @@
         if (dlg) { dlg.showModal(); var i = dlg.querySelector("input"); i.focus(); i.select(); }
       });
     });
+    /* The "+" menu: attach files, dictate, web search (Off / Auto / Always, kept per conversation). */
+    var plus = doc.getElementById("o-plus-menu");
+    if (plus) {
+      var plusMain = plus.querySelector("[data-plus-main]"), plusWeb = plus.querySelector("[data-plus-web]");
+      var plusBtn = chatRoot.querySelector("[data-plus-btn]");
+      var view = function (web) {
+        plusMain.hidden = !!web; if (plusWeb) { plusWeb.hidden = !web; }
+        /* the menu opens upwards: keep its bottom above the button when its height changes */
+        var r = plusBtn.getBoundingClientRect();
+        plus.style.top = Math.max(8, r.top - plus.offsetHeight - 6) + "px";
+        var first = plus.querySelector(web ? "[data-plus-web] [aria-checked=true]" : "[data-plus-main] .o-menu-row");
+        if (first) { first.focus(); }
+      };
+      plus.addEventListener("toggle", function (e) {
+        if (e.newState !== "open") { return; }
+        var opener = plus._opener;
+        if (opener && opener.hasAttribute("data-web-status") && plusWeb) { setTimeout(function () { view(true); plus.style.left = Math.max(8, plusBtn.getBoundingClientRect().left) + "px"; }, 0); }
+        else { plusMain.hidden = false; if (plusWeb) { plusWeb.hidden = true; } }
+      });
+      plus.addEventListener("click", function (e) {
+        var row = e.target.closest("[data-plus]");
+        var modeRow = e.target.closest("[data-web-mode]");
+        if (row) {
+          var what = row.getAttribute("data-plus");
+          if (what === "web") { view(true); return; }
+          if (what === "back") { view(false); return; }
+          try { plus.hidePopover(); } catch (err) {}
+          if (what === "attach" && chat.files) { chat.files.open(); }
+          if (what === "dictate" && chat.dictation) { chat.dictation.start(); }
+          return;
+        }
+        if (modeRow) {
+          var mode = modeRow.getAttribute("data-web-mode");
+          var apply = function () {
+            webMode = mode;
+            chatRoot.setAttribute("data-web-mode", mode);
+            plus.querySelectorAll("[data-web-mode]").forEach(function (r) {
+              var on = r === modeRow; r.classList.toggle("is-current", on); r.setAttribute("aria-checked", on ? "true" : "false");
+            });
+            var text = modeRow.getAttribute("data-web-text");
+            var label = plus.querySelector("[data-web-label]"); if (label) { label.textContent = text; }
+            var status = chatRoot.querySelector("[data-web-status]");
+            if (status) { status.querySelector("span").textContent = status.getAttribute("data-tpl").replace("__M__", text); status.classList.toggle("is-off", mode === "off"); }
+            try { plus.hidePopover(); } catch (err) {}
+          };
+          if (convId) { api("POST", "/api/chat/" + convId + "/web", { mode: mode }).then(apply).catch(function () { toast(texts.err, { error: true }); }); }
+          else { apply(); }
+        }
+      });
+    }
+
     var keep = chatRoot.querySelector("[data-keep]");
     if (keep) {
       keep.addEventListener("click", function () {

@@ -26,11 +26,12 @@ from conftest import free_port
 from test_journey import MOBILE, Journey
 from test_lot3_journey import set_theme
 from test_lot4_journey import dav, editor, grid_event, save, server_event
+from oustal_sdk.testing import password_for
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = "/apps/calendar"
 PARIS = ZoneInfo("Europe/Paris")
-ADMIN = {"username": "louis", "display_name": "Louis", "email": "louis@example.org", "password": "Sup3r-secret!"}
+ADMIN = {"username": "louis", "display_name": "Louis", "email": "louis@example.org", "password": password_for("louis")}
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +44,7 @@ def fresh052(tmp_path_factory):
     port = free_port()
     url = f"http://127.0.0.1:{port}"
     env = {**os.environ, "OUSTAL_DATA": str(data), "OUSTAL_BUNDLED_DIR": str(bundled), "PUBLIC_URL": url,
-           "OUSTAL_LANG": "fr", "OUSTAL_REMINDERS_LOOP": "0", "PYTHONPATH": str(ROOT)}
+           "OUSTAL_REMINDERS_LOOP": "0", "PYTHONPATH": str(ROOT)}
     for name in ("OUSTAL_BOOTSTRAP_ADMIN", "OUSTAL_STORE_DIR", "OUSTAL_STORE_URL"):
         env.pop(name, None)
     log = open(base / "server.log", "w")

@@ -383,7 +383,7 @@ class AITasks:
     # --- Scheduler ---------------------------------------------------------------------------------------------------------
     def recover(self):
         """At start: a run that was going when the process stopped is failed, never replayed (no doubled effects)."""
-        t = i18n.Translator(self.core.config.default_lang)
+        t = i18n.Translator(self.core.default_lang)
         with self.core.db.tx() as conn:
             conn.execute("UPDATE ai_task_runs SET status = 'failed', error = ?, finished_at = ? WHERE status = 'running'",
                          (t("aitask.err.interrupted"), _now()))
@@ -440,7 +440,7 @@ class AITasks:
                 user = accounts.get(conn, task["user_id"]) if task else None
             if not claimed or not task or not user:
                 return
-            t = i18n.Translator(i18n.pick(user, "", self.core.config.default_lang))
+            t = i18n.Translator(i18n.pick(user, "", self.core.default_lang))
             status, output, error, records, usage, model = self._run_task(task, user, t)
             title = derive_title(output) if status in ("success", "warning") else ""
             with self.core.db.tx() as conn:

@@ -220,20 +220,40 @@ def test_prefill_rooms_from_a_plan(dma):
     lid = dm.load(pid)["levels"][0]["id"]
     dm.rooms(pid, ["Cuisine"], level_id=str(lid))
     dm.post(f"/p/{pid}/levels/{lid}/background", {}, files={"file": ("plan.png", png(900, 600), "image/png")})
-    dm.fake.script.append({"chunks": ['[{"name": "Séjour", "level": "", "area": 24.5}, {"name": "Cuisine", "area": 9}, '
-                                      '{"name": "Chambre 1", "level": "Étage", "area": null}]']})
+    # One floor written on the plan ("RDC"), or none: every room goes on the level shown, never on a new "RDC".
+    dm.fake.script.append({"chunks": ['[{"name": "SEJOUR", "level": "RDC", "area": 24.5}, {"name": "CUISINE", "level": "RDC", "area": 9}, '
+                                      '{"name": "SALLE DE BAINS", "level": "RDC", "area": 4.2}, {"name": "BAINS", "level": "RDC", "area": null}, '
+                                      '{"name": "Chambre 1", "level": "", "area": null}]']})
     r = dm.post(f"/p/{pid}/levels/{lid}/ai-rooms", {})
     assert r.status_code == 200, r.text
     rooms = r.json()["rooms"]
-    assert [x["name"] for x in rooms] == ["Séjour", "Chambre 1"]                      # a room already there is left out
-    assert rooms[0]["level"] == "Rez-de-chaussée" and rooms[0]["area"] == 24.5
+    assert [x["name"] for x in rooms] == ["Séjour", "Salle de bains", "Bains", "Chambre 1"]   # tidied; the kitchen is already there
+    assert {x["level"] for x in rooms} == {"Rez-de-chaussée"} and {x["level_id"] for x in rooms} == {lid}
+    assert rooms[0]["area"] == 24.5
+    assert rooms[2]["dup_of"] == "Salle de bains" and "dup_of" not in rooms[1]               # read twice: the one with an area kept
     assert dm.fake.requests[-1]["pictures"] == 1
     assert len(dm.load(pid)["rooms"]) == 1                                             # nothing saved before the person ticks
-    r = dm.post_json(f"/p/{pid}/rooms", {"rooms": rooms})
+    r = dm.post_json(f"/p/{pid}/rooms", {"rooms": [x for x in rooms if not x.get("dup_of")]})
     data = dm.load(pid)
-    assert {r_["name"] for r_ in data["rooms"]} == {"Cuisine", "Séjour", "Chambre 1"}
+    assert {r_["name"] for r_ in data["rooms"]} == {"Cuisine", "Séjour", "Salle de bains", "Chambre 1"}
     assert all(not r_["pts"] for r_ in data["rooms"])                                  # shapes are not guessed
-    assert {lv["name"] for lv in data["levels"]} == {"Rez-de-chaussée", "Étage"}
+    assert [lv["name"] for lv in data["levels"]] == ["Rez-de-chaussée"]
+    # Two floors on the plan: "RDC" is the ground floor already there, "R+1" a new level; "Douche" is the "Salle d'eau"
+    # already there upstairs once added, and is not proposed again.
+    dm.fake.script.append({"chunks": ['[{"name": "Salon", "level": "RDC", "area": null}, {"name": "Chambre 2", "level": "R+1", "area": 11}, '
+                                      '{"name": "Salle d\'eau", "level": "1er étage", "area": 3}]']})
+    rooms = dm.post(f"/p/{pid}/levels/{lid}/ai-rooms", {}).json()["rooms"]
+    assert [(x["name"], x["level"], x.get("level_id")) for x in rooms] == [("Chambre 2", "R+1", None), ("Salle d'eau", "R+1", None)]   # Salon = Séjour
+    dm.post_json(f"/p/{pid}/rooms", {"rooms": rooms})
+    data = dm.load(pid)
+    assert [lv["name"] for lv in data["levels"]] == ["Rez-de-chaussée", "R+1"]
+    dm.fake.script.append({"chunks": ['[{"name": "DOUCHE", "level": "Premier étage"}, {"name": "Cellier", "level": "Rez de chaussée"}]']})
+    rooms = dm.post(f"/p/{pid}/levels/{lid}/ai-rooms", {}).json()["rooms"]
+    up = next(lv["id"] for lv in data["levels"] if lv["name"] == "R+1")
+    assert [(x["name"], x["level_id"]) for x in rooms] == [("Cellier", lid)]
+    dm.post_json(f"/p/{pid}/rooms", {"rooms": [{"name": "Grenier", "level": "1er étage"}]})       # by name: the same floor
+    assert {lv["name"] for lv in dm.load(pid)["levels"]} == {"Rez-de-chaussée", "R+1"}
+    assert next(r_ for r_ in dm.load(pid)["rooms"] if r_["name"] == "Grenier")["level_id"] == up
 
 
 def test_photo_of_a_box(dma):
@@ -282,3 +302,30 @@ def test_upkeep_in_the_calendar_and_a_task(dmx):
     assert r.status_code == 200, r.text
     tasks = dm.call("tasks__find_tasks", query="ramoneur")["tasks"]
     assert len(tasks) == 1 and tasks[0]["title"] == "Appeler le ramoneur"
+
+
+def test_a_file_is_not_attached_twice(dma):
+    dm = dma
+    pid = dm.place()
+    invoice = pdf(["FACTURE du 01.12.2025", "Aspirateur balai", "Total 199,00 EUR", "Garantie Reparation jusqu'au 01.12.2027"])
+    dm.fake.script.append({"chunks": [json.dumps({"name": "Aspirateur", "bought_on": "2025-12-01", "price": 199, "paper": "invoice"})]})
+    r = dm.post(f"/p/{pid}/ai/read", {}, files={"file": ("facture.pdf", invoice, "application/pdf")})
+    got = r.json()
+    assert got["fields"]["warranty_end"] == "2027-12-01" and "4 champs" in got["message"]        # read by code: the model said nothing
+    # The same file chosen again in "Joindre": kept once.
+    r = dm.post(f"/p/{pid}/items", {"name": "Aspirateur", "papers[]": str(got["paper_id"]), "stay": "1"},
+                files=[("paper", ("facture.pdf", invoice, "application/pdf")), ("paper", ("notice.pdf", pdf(["Notice"]), "application/pdf"))])
+    assert r.status_code == 200 and "Déjà joint" in r.json()["message"] and "facture.pdf" in r.json()["message"]
+    iid = r.json()["id"]
+    papers = [p for p in dm.load(pid)["papers"] if p["item_id"] == iid]
+    assert sorted(p["orig_name"] for p in papers) == ["facture.pdf", "notice.pdf"]
+    # "Joindre un papier" on the item's page: the same file again is refused; twice in one go, kept once.
+    r = dm.post(f"/p/{pid}/papers", {"attach": f"i{iid}"}, files={"paper": ("copie.pdf", invoice, "application/pdf")})
+    assert r.status_code == 400 and "déjà joint" in r.json()["message"]
+    other = pdf(["Garantie"])
+    r = dm.post(f"/p/{pid}/papers", {"attach": f"i{iid}"}, files=[("paper", ("g.pdf", other, "application/pdf")), ("paper", ("g2.pdf", other, "application/pdf"))])
+    assert r.status_code == 200 and "Déjà joint" in r.json()["message"]
+    assert len([p for p in dm.load(pid)["papers"] if p["item_id"] == iid]) == 3
+    # The same file for another item is fine.
+    r = dm.post(f"/p/{pid}/items", {"name": "Autre", "stay": "1"}, files={"paper": ("facture.pdf", invoice, "application/pdf")})
+    assert r.status_code == 200 and "Déjà" not in r.json()["message"]

@@ -1,0 +1,74 @@
+{% extends "admin/_layout.html" %}
+{#- Settings → Assistant: three optional services, each with its switch. Off, its fields are not shown here and the
+    chat offers nothing of it (oustal.integrations). -#}
+{% macro switch(name, on) -%}
+<form method="post" action="/admin/assistant/{{ name }}" class="o-prov-toggle">{{ csrf_field() }}<input type="hidden" name="action" value="toggle">
+  <label class="o-check o-small"><span>{{ t('providers.enabled') if on else t('providers.disabled') }}</span><input type="checkbox" class="o-switch o-switch--sm" role="switch" name="enabled" value="1" data-autosubmit data-integration-switch="{{ name }}" aria-label="{{ t('integrations.' ~ name ~ '.title') }}"{% if on %} checked{% endif %}></label>
+</form>
+{%- endmacro %}
+{% macro status(s) -%}
+{% if s.enabled and s.url %}<span class="o-chip o-chip--ok">{{ t('integrations.on') }}</span>{% elif s.enabled %}<span class="o-chip">{{ t('integrations.no_url') }}</span>{% endif %}
+{%- endmacro %}
+{% block admin_content %}
+<p class="o-help">{{ t('integrations.help') }} <a href="{{ docs_url }}" target="_blank" rel="noopener noreferrer">{{ t('integrations.docs') }}</a></p>
+
+<section class="o-panel" data-integration="searxng">
+  <div class="o-panel-head">{{ icon('globe', 16) }}{{ t('integrations.searxng.title') }}{{ status(searxng) }}<span class="o-spacer"></span>{{ switch('searxng', searxng.enabled) }}</div>
+  {% if searxng.enabled %}
+  <form method="post" action="/admin/assistant/searxng">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <p class="o-help">{{ t('integrations.searxng.help') }}</p>
+      <label class="o-field"><span class="o-label">{{ t('integrations.url') }}</span><input class="o-input o-mono" name="url" value="{{ searxng.url }}" placeholder="http://searxng:8080" inputmode="url" required></label>
+    </div>
+    <div class="o-panel-foot">
+      <button class="o-btn o-btn--sm" type="submit" name="action" value="test" data-integration-test>{{ icon('zap', 14) }}{{ t('integrations.test') }}</button>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" name="action" value="save">{{ t('action.save') }}</button>
+    </div>
+  </form>
+  {% else %}<div class="o-panel-body"><p class="o-help">{{ t('integrations.searxng.off') }}</p></div>{% endif %}
+</section>
+
+<section class="o-panel" data-integration="docling">
+  <div class="o-panel-head">{{ icon('file-text', 16) }}{{ t('integrations.docling.title') }}{{ status(docling) }}<span class="o-spacer"></span>{{ switch('docling', docling.enabled) }}</div>
+  {% if docling.enabled %}
+  <form method="post" action="/admin/assistant/docling">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <p class="o-help">{{ t('integrations.docling.help') }}</p>
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('integrations.url') }}</span><input class="o-input o-mono" name="url" value="{{ docling.url }}" placeholder="http://docling:5001" inputmode="url" required></label>
+        <label class="o-field"><span class="o-label">{{ t('integrations.api_key') }}</span><input class="o-input" type="password" name="api_key" autocomplete="off" placeholder="{{ t('field.secret_kept') if docling.has_api_key else t('integrations.optional') }}"></label>
+      </div>
+      {% if docling.has_api_key %}<label class="o-check o-small"><input type="checkbox" name="clear_key" value="1"><span>{{ t('integrations.clear_key') }}</span></label>{% endif %}
+    </div>
+    <div class="o-panel-foot">
+      <button class="o-btn o-btn--sm" type="submit" name="action" value="test" data-integration-test>{{ icon('zap', 14) }}{{ t('integrations.test') }}</button>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" name="action" value="save">{{ t('action.save') }}</button>
+    </div>
+  </form>
+  {% else %}<div class="o-panel-body"><p class="o-help">{{ t('integrations.docling.off') }}</p></div>{% endif %}
+</section>
+
+<section class="o-panel" data-integration="whisper">
+  <div class="o-panel-head">{{ icon('mic', 16) }}{{ t('integrations.whisper.title') }}{{ status(whisper) }}<span class="o-spacer"></span>{{ switch('whisper', whisper.enabled) }}</div>
+  {% if whisper.enabled %}
+  <form method="post" action="/admin/assistant/whisper">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <p class="o-help">{{ t('integrations.whisper.help') }}</p>
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('integrations.url') }}</span><input class="o-input o-mono" name="url" value="{{ whisper.url }}" placeholder="http://whisper:8000" inputmode="url" required></label>
+        <label class="o-field"><span class="o-label">{{ t('integrations.whisper.model') }}</span><input class="o-input o-mono" name="model" value="{{ whisper.model }}" placeholder="Systran/faster-whisper-small" autocomplete="off"></label>
+        <label class="o-field"><span class="o-label">{{ t('integrations.api_key') }}</span><input class="o-input" type="password" name="api_key" autocomplete="off" placeholder="{{ t('field.secret_kept') if whisper.has_api_key else t('integrations.optional') }}"></label>
+      </div>
+      {% if whisper.has_api_key %}<label class="o-check o-small"><input type="checkbox" name="clear_key" value="1"><span>{{ t('integrations.clear_key') }}</span></label>{% endif %}
+    </div>
+    <div class="o-panel-foot">
+      <button class="o-btn o-btn--sm" type="submit" name="action" value="test" data-integration-test>{{ icon('zap', 14) }}{{ t('integrations.test') }}</button>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" name="action" value="save">{{ t('action.save') }}</button>
+    </div>
+  </form>
+  {% else %}<div class="o-panel-body"><p class="o-help">{{ t('integrations.whisper.off') }}</p></div>{% endif %}
+</section>
+{% endblock %}

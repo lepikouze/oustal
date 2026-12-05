@@ -7,8 +7,22 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import ADMIN, ROOT, admin_user, login, make_member, token
+import importlib.util as _ilu
+import sys as _sys
+from pathlib import Path as _Path
+
+# The core tests' conftest, by path: run from an app's folder (``pytest apps/daily``, as CI does), the module named
+# "conftest" is the repository root's one (the run's key and registry), not this folder's.
+_kit = _sys.modules.get("oustal_tests_conftest")
+if _kit is None:
+    _spec = _ilu.spec_from_file_location("oustal_tests_conftest", _Path(__file__).with_name("conftest.py"))
+    _kit = _ilu.module_from_spec(_spec)
+    _sys.modules["oustal_tests_conftest"] = _kit
+    _spec.loader.exec_module(_kit)
+ADMIN, ROOT, admin_user, login, make_member, token = (_kit.ADMIN, _kit.ROOT, _kit.admin_user, _kit.login,
+                                                     _kit.make_member, _kit.token)
 from fake_llm import FakeLLM
+from oustal_sdk.testing import password_for
 
 APPS = ("tasks", "notes", "calendar")
 
@@ -72,7 +86,7 @@ def ai(make_app, llm_server):
     c = TestClient(app)
     assert login(c, *ADMIN).status_code == 303
     m = TestClient(app)
-    assert login(m, "claire", "Membre-pass-1!").status_code == 303
+    assert login(m, "claire", password_for("member")).status_code == 303
     return type("AI", (), {"app": app, "core": core, "client": c, "member": m, "fake": llm_server, "admin": admin, "claire": claire})
 
 

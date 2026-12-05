@@ -1,4 +1,4 @@
-/* Oustal v3 — the little JavaScript the shell needs. Every page works without it (forms post normally); this file
+/* Oustal — the little JavaScript the shell needs. Every page works without it (forms post normally); this file
    adds positioning of native popovers, the sidebar toggle without reload, dialogs, the Ctrl K search, drag and drop
    on the Apps page and toast dismissal. No inline script anywhere (strict CSP). */
 (function () {

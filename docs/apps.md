@@ -1,5 +1,8 @@
 # Oustal apps
 
+> New here? Start with [create-an-app.md](create-an-app.md); this page is the full reference. Writing your app
+> with an AI assistant? Give it [AGENTS-app.md](AGENTS-app.md).
+
 An Oustal app is a small Python package shipped as a versioned archive. The core downloads it from a package registry,
 checks it, gives it its own SQLite database and loads it **in the running process** under `/apps/<id>`. Updating an
 app restarts nothing and touches no other app; a one-click rollback brings back the previous code and data.
@@ -61,7 +64,8 @@ raises its `core_api` minimum to that release's API version.
 ## Manifest
 
 ```toml
-id = "hello"                       # 2–31 lowercase letters/digits/_ ; also the package name
+id = "hello"                       # 2–31 lowercase letters/digits/_, starting with a letter, not a reserved
+                                   # name (store, api, static, admin…); also the package name
 version = "1.2.0"                  # semver x.y.z; a published version is immutable
 core_api = ">=1.1,<2"              # SDK versions this app works with (oustal_sdk.API_VERSION, now 1.12.0)
 name = { fr = "Bonjour", en = "Hello" }
@@ -440,7 +444,8 @@ en = ["When you change the servings, things you count are rounded up: “2 garli
   `version` without writing the news stops the release.
 - Packaging copies the file into the archive and puts the parsed releases (40 at most) in the `oustal-app.json`
   published next to it, under `"news"`. The store already reads that file for its catalogue, so the news cost no extra
-  request (Forgejo registry, local folder or the archives in the image alike); older cores ignore the key.
+  request (Forgejo registry, local folder or the archives in the image alike; a GitHub registry has them in its
+  `apps.json`); older cores ignore the key.
 - An app installed from an archive made before it had a `news.toml` shows the news published with that same version
   (the archive in the image, else the registry), so a rewrite of the history reaches people without a new version.
 - The core keeps its own news in `oustal/news.toml`, shown in "À propos" (account menu) with Oustal's version and the
@@ -459,24 +464,69 @@ Never edit a published migration: add a new one.
 
 ```sh
 python tools/oustal_apps.py check apps/hello                     # manifest, migrations, locales, news.toml for this version
-python tools/oustal_apps.py package apps/hello -o dist/          # hello-1.1.0.tar.gz + .sha256 + oustal-app.json (with "news")
+python tools/oustal_apps.py package apps/hello -o dist/          # hello-1.2.0.tar.gz + .sha256 + oustal-app.json (with "news")
 python tools/oustal_apps.py publish apps/hello --registry-dir /path/to/registry
-REGISTRY_USER=… REGISTRY_TOKEN=… python tools/oustal_apps.py publish apps/hello --forgejo https://git.example.org --owner louis
+REGISTRY_USER=… REGISTRY_TOKEN=… python tools/oustal_apps.py publish apps/hello --forgejo https://git.example.org/lepikouze
+python tools/oustal_apps.py github-registry apps/tasks apps/notes --repo lepikouze/oustal --tag v0.6.0 \
+    -o dist/github --previous apps.json                           # the assets of a GitHub registry release
 ```
 
 Archives are reproducible (sorted entries, fixed times). On Forgejo they go to the generic package registry:
 `/api/packages/<owner>/generic/oustal-<id>/<version>/<file>`. The CI workflow `.forgejo/workflows/apps.yml` runs on
-pushes to `main` and to `v3` (until it replaces `main`): it finds the apps whose folder changed
+pushes to `main`: it finds the apps whose folder changed
 (`tools/oustal_apps.py changed --base <before>`), checks them (a version without news fails here), runs their tests
 and publishes them; a version already in the registry is skipped, so bump the version (and write its news) to ship.
 It authenticates with the user-level secrets `REGISTRY_USER` /
 `REGISTRY_TOKEN` (the ones `ci.yml` uses to push the image, with package write); an `OUSTAL_PACKAGES_TOKEN` secret, when set,
 is used instead (not `FORGEJO_TOKEN`: in Forgejo Actions that is the automatic job token, which cannot write packages).
 
+### Publishing to a GitHub registry
+
+A GitHub repository is a registry through its releases. The store reads one file, `apps.json`, attached to the
+**latest release** (`https://github.com/<owner>/<repo>/releases/latest/download/apps.json`: plain HTTPS, no token and
+no API call for a public repository). The index is cumulative: it lists every published version of every app, with the
+URL of its archive (an asset of whichever release holds it), its SHA-256 and its manifest (with its news):
+
+```json
+{"format": 1, "repo": "lepikouze/oustal", "tag": "v0.6.0",
+ "apps": {"tasks": {"versions": {"1.5.0": {
+     "url": "https://github.com/lepikouze/oustal/releases/download/v0.6.0/tasks-1.5.0.tar.gz",
+     "sha256": "…", "manifest": {"id": "tasks", "version": "1.5.0", "news": […], …}}}}}}
+```
+
+To publish, build the release's files, then attach every file of the folder to the new release by hand (or with your
+own script); the tool calls no service:
+
+```sh
+curl -LO https://github.com/lepikouze/oustal/releases/latest/download/apps.json      # the index so far (skip the first time)
+python tools/oustal_apps.py github-registry apps/tasks apps/notes apps/calendar apps/daily apps/meals apps/trips apps/domus \
+    --repo lepikouze/oustal --tag v0.6.0 -o dist/github --previous apps.json
+```
+
+`dist/github` then holds the new archives (`<id>-<version>.tar.gz` and `.sha256`) and the new `apps.json`. A version
+already in the previous index is kept as it is (its archive stays on its release); the same version with a different
+archive is refused: bump the version. The archive URLs must point at the repository's own releases. A private
+repository works with a read token (Settings → Apps), read through the GitHub API. A folder holding these files
+(`apps.json` and the archives) is also a registry: add it as a local folder to test a release before publishing it.
+
 ## Store life cycle
 
-Settings → Apps sets the registry (Forgejo URL, owner and a read token, or a local folder). In **Get apps**, an
-administrator can:
+**Registries.** The store reads the **official registry** (the GitHub releases of `lepikouze/oustal`), always present:
+it cannot be removed, and when it cannot be reached it is shown as unavailable while everything else keeps working.
+Settings → Apps → Registries adds others: a **Forgejo/Gitea** generic package registry (one address, the package owner
+last: `https://git.example.org/lepikouze`), another **GitHub repository** (`owner/repo`), or a **local folder**, each
+with an optional read token (sealed with the master key) and **Test** / **Remove** buttons. Adding one shows a warning,
+to confirm with a checkbox: the apps of a registry run inside Oustal with access to their data, so add only a registry
+whose author you trust. `OUSTAL_STORE_URL` (+ `OUSTAL_STORE_TOKEN`) and `OUSTAL_STORE_DIR` still add a registry for
+automated installs; it is read-only while the variable is set.
+
+**Provenance.** Each installed app remains tied to the registry it came from, shown on its card. Updates are looked for
+there only (plus the archives shipped in the image; the image and the official registry count as one first-party
+source). An app with the same id in another registry is shown as "same id, other source": it never replaces the
+installed one, and installing it means uninstalling the other first (its data is kept and picked up). Removing a
+registry leaves its apps installed, without updates.
+
+In **Get apps**, an administrator can:
 
 - **Install / Update**: download → SHA-256 check → safe extraction (no links, no absolute or `..` paths, size limits) →
   manifest and `core_api` check → smoke test (isolated import) → database backup → migrations → hot switch. The
@@ -491,8 +541,8 @@ Each person then chooses the installed apps on their Apps page (add / remove, or
 an app from one's page never touches data.
 
 **Apps shipped in the image.** The core image carries the archives of Tasks, Notes, Calendar, Daily and Meals (`OUSTAL_BUNDLED_DIR`):
-a fresh install installs them at start, and the store treats them as a second source (a bundled version newer than the
-installed one is offered as an update, never applied on its own). See the README.
+a fresh install installs them at start, and the store adds them to the app's own source (a bundled version newer than the
+installed one is offered as an update, never applied on its own). See README-dev.md.
 
 If an app fails to import at start it is marked "error" and the rest of Oustal starts. Restarting the process (same
 image) reloads every app from `/data` — the fallback if a hot switch ever misbehaves.
@@ -506,7 +556,8 @@ def test_home(tmp_path):
     h = AppHarness("apps/hello", tmp_path)        # a throw-away core with only this app, signed in
     assert h.client.get("/apps/hello/").status_code == 200
     with h.context() as ctx:                     # the AppContext of the test user
-        assert h.core.host.loaded["hello"].spec.today(ctx).count == 0
+        assert h.core.host.loaded["hello"].spec.badge(ctx) is None
+        assert ctx.db.execute("SELECT COUNT(*) FROM greetings").fetchone()[0] == 0
 ```
 
 The harness installs the folder through the same checks as an archive, so a green test means the app would install.

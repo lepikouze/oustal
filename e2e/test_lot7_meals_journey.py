@@ -26,9 +26,10 @@ from test_lot1_journey import sign_in
 from test_lot2_journey import create_user, login_as
 from test_lot3_journey import set_theme
 from test_lot5_journey import ensure_added, ensure_installed
+from oustal_sdk.testing import password_for
 
 APP = "/apps/meals"
-LEA = ("lea", "Léa", "Lea-pass-1234!")
+LEA = ("lea", "Léa", password_for("lea"))
 
 
 def food_photo(base=(214, 160, 92), plate=(246, 242, 234), dots=((176, 72, 40), (96, 128, 58)), size=(1200, 800)) -> bytes:

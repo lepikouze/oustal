@@ -53,10 +53,12 @@
         <span class="dm-muted dm-small" data-ai-status aria-live="polite">{{ t('domus.ai.read_hint') }}</span>
       </div>
       {% endif %}
-      <div data-papers></div>
+      <div class="dm-chips" data-papers data-t-already="{{ t('domus.ai.already') }}" data-t-remove="{{ t('domus.ai.remove_paper') }}"
+           data-t-same="{{ t('domus.ai.same_file') }}"></div>
       {{ item_fields(None, data, categories, prefill=prefill, room_id=add_room, spot_id=add_spot) }}
       <label class="o-field"><span class="o-label">{{ t('domus.item.attach') }}</span>
-        <input class="o-input" type="file" name="paper" accept="application/pdf,image/*,.heic" multiple data-plain-paper></label>
+        <input class="o-input" type="file" name="paper" accept="application/pdf,image/*,.heic" multiple data-plain-paper data-testid="item-paper"></label>
+      <p class="dm-hint dm-warn-text" data-plain-msg role="status" hidden></p>
     </div>
     <div class="o-dialog-foot">
       <label class="o-check dm-small dm-grow"><input type="checkbox" name="stay" value="1">{{ t('domus.item.stay') }}</label>

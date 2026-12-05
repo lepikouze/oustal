@@ -782,12 +782,12 @@ def item_ingredient(row) -> ing_mod.Ingredient:
     return ing_mod.Ingredient(row["food"], row["qty"], None, row["unit"], row["food"], row["note"], key=row["food_key"], lang=row["lang"])
 
 
-def grouped(conn) -> list[dict]:
+def grouped(conn, ui: str = "") -> list[dict]:
     """The list by aisle, in shop order: ``[{"aisle", "items": [row + "text"]}]``; ticked items last in each aisle."""
     groups: dict[str, list] = {}
     for row in shopping(conn):
-        row["qty_text"] = ing_mod.qty_text(item_ingredient(row))
-        row["text"] = ing_mod.line_text(item_ingredient(row))
+        row["qty_text"] = ing_mod.qty_text(item_ingredient(row), ui=ui)
+        row["text"] = ing_mod.line_text(item_ingredient(row), ui=ui)
         groups.setdefault(row["aisle"] if row["aisle"] in aisles_mod.AISLES else "other", []).append(row)
     return [{"aisle": a, "items": sorted(groups[a], key=lambda r: (r["checked"], ing_mod.fold(r["food"])))}
             for a in aisles_mod.AISLES if a in groups]

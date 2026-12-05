@@ -85,6 +85,29 @@ def test_ingredient_lines(line, qty, qty2, unit, food, note):
     assert i.original == line.lstrip("- ")
 
 
+def test_language_per_line_and_interface():
+    # A short line with no marker says nothing either way: it follows the interface (1.3.1).
+    rice = I.parse("300 g arborio rice")
+    assert I.detect_lang("300 g arborio rice") == "" and (rice.qty, rice.unit, rice.food) == (300, "g", "arborio rice")
+    assert I.line_text(rice, ui="en") == "300 g arborio rice" and I.food_text(rice, ui="en") == "arborio rice"
+    assert "d'" not in I.line_text(I.parse("300 g arborio rice", lang="en"), ui="en")
+    assert I.parse("300 g arborio rice", lang="en").lang == "en"
+    assert I.line_text(I.parse("200 g farine"), ui="fr") == "200 g de farine"           # French page: as before
+    # A French line stays French, as before, on a French page (and keeps its own "de" on an English one).
+    riz = I.parse("300 g de riz arborio")
+    assert riz.lang == "fr" and I.detect_lang(riz.original) == "fr" and riz.food == "riz arborio"
+    assert I.line_text(riz, ui="fr") == I.line_text(riz) == "300 g de riz arborio"
+    assert I.line_text(I.parse("2 c. à soupe d'huile d'olive"), ui="fr") == "2 c. à soupe d'huile d'olive"
+    assert I.line_text(riz, ui="en") == "300 g de riz arborio"
+    # A clearly English line stays English on a French page.
+    garlic = I.parse("2 cloves garlic, minced")
+    assert I.line_text(garlic, ui="fr") == I.line_text(garlic, ui="en") == "2 cloves garlic (minced)"
+    # Stored rows from before (lang "fr" for every unmarked line) are written back in the interface's language.
+    old = I.Ingredient("300 g arborio rice", 300, None, "g", "arborio rice", lang="fr")
+    assert I.line_text(old, ui="en") == "300 g arborio rice" and I.line_text(old, ui="fr") == "300 g d'arborio rice"
+    assert I.line_text(old) == "300 g d'arborio rice"                                    # no interface given: as stored
+
+
 def test_original_kept_and_language_and_keys():
     assert I.parse("2 cloves garlic, minced").lang == "en"
     assert I.parse("2 gousses d'ail").lang == "fr"

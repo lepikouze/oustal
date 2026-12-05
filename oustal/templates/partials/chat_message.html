@@ -21,10 +21,29 @@
 </details>
 {%- endmacro %}
 
+{% macro file_chips(files, t, icon) -%}
+<ul class="o-msg-files">
+  {% for f in files %}
+  {% if f.kind == 'image' %}<li class="o-msg-file o-msg-file--image"><a href="/api/chat/files/{{ f.id }}" target="_blank" rel="noopener" title="{{ f.name }}"><img src="/api/chat/files/{{ f.id }}" alt="{{ f.name }}" loading="lazy"></a></li>
+  {% else %}<li class="o-msg-file"><a href="/api/chat/files/{{ f.id }}" download title="{{ f.name }}">{{ icon('file-text', 16) }}<span class="o-msg-file-name">{{ f.name }}</span><span class="o-msg-file-meta">{{ t('chat.files.kb', n=(f.size / 1024)|round(0, 'ceil')|int) }}{% if f.truncated %} · {{ t('chat.files.cut') }}{% elif not f.text %} · {{ t('chat.files.no_text') }}{% endif %}</span></a></li>{% endif %}
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro sources_list(sources, t, icon) -%}
+<div class="o-sources" data-sources>
+  <div class="o-sources-title">{{ icon('globe', 14) }}{{ t('chat.sources') }}</div>
+  <ol class="o-sources-list">
+    {% for s in sources %}<li><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer nofollow" title="{{ s.url }}"><span class="o-source-n">{{ s.n }}</span><span class="o-source-title">{{ s.title }}</span><span class="o-source-host">{{ s.host }}</span></a></li>{% endfor %}
+  </ol>
+</div>
+{%- endmacro %}
+
 {% macro message(m, t, icon, md) -%}
 {% if m.role == 'user' %}
 <article class="o-msg o-msg--user" data-msg="{{ m.id }}" data-role="user">
-  <div class="o-msg-bubble">{{ m.content }}</div>
+  {% if m.files %}{{ file_chips(m.files, t, icon) }}{% endif %}
+  {% if m.content %}<div class="o-msg-bubble">{{ m.content }}</div>{% endif %}
   <template data-raw>{{ m.content }}</template>
   <div class="o-msg-actions">
     <button type="button" class="o-msg-act" data-act="copy" title="{{ t('chat.copy.help') }}">{{ icon('copy', 14) }}<span>{{ t('chat.copy') }}</span></button>
@@ -37,6 +56,7 @@
   <div class="o-msg-head"><span class="o-msg-avatar">{{ icon('sparkles', 14) }}</span><span class="o-msg-name">Oustal</span>{% if m.model %}<span class="o-msg-model">{{ t('chat.model.hermes') if m.model == 'hermes' else m.model }}</span>{% endif %}</div>
   {% if m.tools %}{{ tools_card(m.tools, t, icon) }}{% endif %}
   <div class="o-md">{{ md(m.content)|safe }}</div>
+  {% if m.sources %}{{ sources_list(m.sources, t, icon) }}{% endif %}
   {% if m.status == 'error' %}<div class="o-msg-error" role="alert">{{ icon('circle-alert', 16) }}<span>{{ t(m.error or 'chat.err.failed') }}</span></div>
   {% elif m.status == 'stopped' %}<div class="o-msg-note">{{ icon('square', 12) }}{{ t('chat.stopped') }}</div>{% endif %}
   <template data-raw>{{ m.content }}</template>

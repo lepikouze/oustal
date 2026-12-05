@@ -19,6 +19,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from oustal_sdk.testing import password_for  # noqa: E402
 
 
 def free_port():
@@ -72,7 +73,7 @@ def oustal_server(base, apps=APPS):
     for app in apps:
         publish_local(ROOT / "apps" / app, registry)
     port = free_port()
-    env = {**os.environ, "OUSTAL_DATA": str(data), "OUSTAL_STORE_DIR": str(registry), "OUSTAL_LANG": "fr",
+    env = {**os.environ, "OUSTAL_DATA": str(data), "OUSTAL_STORE_DIR": str(registry),
            "OUSTAL_REMINDERS_LOOP": "0", "PYTHONPATH": str(ROOT)}
     env.pop("OUSTAL_BOOTSTRAP_ADMIN", None)
     log = open(base / "server.log", "w")
@@ -104,10 +105,10 @@ def server(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def caldav_server(tmp_path_factory):
-    """Radicale in a temporary folder: user alice (password alice-secret)."""
+    """Radicale in a temporary folder: user alice (a password drawn for the run)."""
     folder = tmp_path_factory.mktemp("radicale")
     port = free_port()
-    (folder / "users").write_text("alice:alice-secret\n")
+    (folder / "users").write_text(f"alice:{password_for('alice')}\n")
     (folder / "config").write_text(
         f"[server]\nhosts = 127.0.0.1:{port}\n[auth]\ntype = htpasswd\nhtpasswd_filename = {folder / 'users'}\n"
         f"htpasswd_encryption = plain\n[storage]\nfilesystem_folder = {folder / 'collections'}\n[rights]\ntype = owner_only\n"
@@ -124,7 +125,7 @@ def caldav_server(tmp_path_factory):
     else:
         proc.kill()
         raise RuntimeError("Radicale did not start")
-    yield {"url": url, "user": "alice", "password": "alice-secret"}
+    yield {"url": url, "user": "alice", "password": password_for("alice")}
     proc.terminate()
     proc.wait(10)
     log.close()

@@ -25,9 +25,9 @@ from datetime import datetime
 
 from contextlib import contextmanager
 
-from .. import accounts, i18n, llm
+from .. import accounts, i18n, integrations, llm
 from ..db import one
-from . import markdown, protocols, providers, store, tools as tools_mod
+from . import files as files_mod, markdown, protocols, providers, store, tools as tools_mod, websearch
 from .client import CancelToken, Stopped, stream_chat
 from .queue import BACKGROUND, INTERACTIVE, Cancelled, InferenceQueue, QueueTimeout
 
@@ -328,7 +328,7 @@ class AIService:
         """Answer ``messages``, calling the tools when the model asks. ``emit(type, data)`` reports progress; ``confirm(
         record) -> bool`` is asked for destructive or bulk calls (None: refuse them). Returns a dict with ``content``,
         ``tools`` (records), ``usage``, ``status`` (done / stopped / error) and ``error`` (i18n key)."""
-        t = t or i18n.Translator(i18n.pick(user, "", self.core.config.default_lang))
+        t = t or i18n.Translator(i18n.pick(user, "", self.core.default_lang))
         by_name = {tl["name"]: tl for tl in tool_list}
         specs = tools_mod.specs(tool_list) if target.kind == "provider" and tool_list else None
         content, records = "", []
@@ -377,9 +377,10 @@ class AIService:
                                              "function": {"name": c["name"], "arguments": c["arguments"]},
                                              **({"signature": c["signature"]} if c.get("signature") else {})} for c in calls]})
                 for c in calls:
-                    rec = {"id": c["id"], "name": c["name"], "label": tools_mod.label(self.core, user, c["name"], t),
-                           "args": {}, "status": "running", "summary": "", "error": "", "writes": False, "undoable": False}
                     tool = by_name.get(c["name"])
+                    label = t(tool["label_key"]) if tool and tool.get("label_key") else tools_mod.label(self.core, user, c["name"], t)
+                    rec = {"id": c["id"], "name": c["name"], "label": label,
+                           "args": {}, "status": "running", "summary": "", "error": "", "writes": False, "undoable": False}
                     try:
                         rec["args"] = tools_mod.parse_args(c["arguments"])
                     except ValueError as exc:
@@ -467,16 +468,35 @@ class AIService:
             lines.append(extra)
         return "\n".join(lines)
 
-    def history(self, conv_id, upto=None):
+    def history(self, conv_id, upto=None, target=None):
+        """The last messages for the model. The documents attached to a question follow its text; its pictures are sent
+        when ``target`` reads pictures (the :data:`MAX_IMAGES` newest), else named in a note."""
         with self.core.db.tx() as conn:
             rows = store.messages(conn, conv_id, limit=200)
         if upto is not None:
             rows = [r for r in rows if r["id"] <= upto]
         out = []
-        for r in rows[-HISTORY:]:
+        pictures_left = MAX_IMAGES
+        for r in reversed(rows[-HISTORY:]):
             if r["role"] == "assistant" and not r["content"].strip():
                 continue
-            out.append({"role": r["role"], "content": r["content"]})
+            content = r["content"]
+            if r.get("files"):
+                docs = [files_mod.document_block(f) for f in r["files"] if f["kind"] == "text"]
+                images, notes = [], []
+                for f in (f for f in r["files"] if f["kind"] == "image"):
+                    pic = files_mod.image_for_model(self.core, f) if target is not None and target.vision and pictures_left > 0 else None
+                    if pic is not None:
+                        images.append(pic)
+                        pictures_left -= 1
+                    else:
+                        notes.append(f"[Picture attached: {f['name']} (not shown to you)]")
+                extra = "\n\n".join(docs + notes)
+                if extra:
+                    content = (content + "\n\n" if content else "") + ("Attached files:\n" if docs else "") + extra
+                content = user_content(content, images) if images else content
+            out.append({"role": r["role"], "content": content})
+        out.reverse()
         return out
 
     # --- Chat turns ------------------------------------------------------------------------------------------------------
@@ -518,21 +538,59 @@ class AIService:
                          name=f"oustal-turn-{turn.id}").start()
         return turn
 
+    def _web_search_first(self, turn, user, conv, t, sources):
+        """"Always" web search: one search with the person's message before the answer. Returns (record, context)."""
+        with self.core.db.tx() as conn:
+            last = one(conn, "SELECT content FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1",
+                       conv["id"])
+        query = ((last or {}).get("content") or "").strip()
+        if not query:
+            return None, ""
+        rec = {"id": "web-" + secrets.token_hex(4), "name": "web_search", "label": t("chat.web.tool.search"),
+               "args": {"query": query[:400]}, "status": "running", "summary": "", "error": "", "writes": False,
+               "undoable": False}
+        turn.emit("tool", **_public(rec))
+        try:
+            found = websearch.numbered(integrations.search(self.core, query, t.lang), sources)
+            rec.update(status="done", summary=str(len(found)))
+            context = websearch.context_block(query, found)
+        except integrations.IntegrationError as exc:
+            rec.update(status="error", error=t(exc.args[0]))
+            context = ""
+        turn.emit("tool", **_public(rec))
+        return rec, context
+
     def _run_turn(self, turn, user, conv, t, context, scope_app):
         try:
-            tool_list = tools_mod.tools_for(self.core, user) if turn.engine != "hermes" else []
-            system = self.system_prompt(user, t, context=context, tool_list=tool_list, engine=turn.engine, target=turn.target)
-            msgs = [{"role": "system", "content": system}] + self.history(conv["id"])
-            first = not any(m["role"] == "assistant" for m in msgs)
+            app_tools = tools_mod.tools_for(self.core, user) if turn.engine != "hermes" else []
+            tool_list = list(app_tools)
+            mode = websearch.mode_of(conv, integrations.enabled(self.core)["search"]) if conv["kind"] == "chat" else "off"
+            sources = websearch.Sources()
+            extra, before = "", []
             turn.emit("queue", position=0, engine=turn.engine)
+            if mode == "auto" and turn.engine != "hermes":
+                tool_list += websearch.tools(self.core, t.lang, sources)
+                extra = websearch.SYSTEM
+            elif mode == "always":
+                rec, extra = self._web_search_first(turn, user, conv, t, sources)
+                before = [rec] if rec else []
+            system = self.system_prompt(user, t, context=context, tool_list=app_tools, engine=turn.engine, target=turn.target,
+                                        extra=extra)
+            msgs = [{"role": "system", "content": system}] + self.history(conv["id"], target=turn.target)
+            first = not any(m["role"] == "assistant" for m in msgs)
             result = self.run_agent(user, turn.target, msgs, tool_list, turn.cancel,
                                     lambda kind, data: turn.emit(kind, **data), confirm=lambda rec: turn.ask(rec["id"]),
                                     label=f"chat:{user['id']}", holder=turn, t=t)
+            records = before + result["tools"]
+            for rec in records:
+                if rec["name"] in ("web_search", "read_web_page"):
+                    rec.pop("result", None)          # pages and results are not kept with the answer, its sources are
             with self.core.db.tx() as conn:
                 mid = store.add_message(conn, conv["id"], "assistant", result["content"], model=turn.model,
-                                        tools=result["tools"], status=result["status"], error=result["error"],
+                                        tools=records, status=result["status"], error=result["error"],
                                         prompt_tokens=result["usage"]["prompt_tokens"],
-                                        completion_tokens=result["usage"]["completion_tokens"])
+                                        completion_tokens=result["usage"]["completion_tokens"],
+                                        sources=sources.used(result["content"]) if result["content"] else [])
                 msg = store.message(conn, user["id"], mid)
             if result["status"] == "error":
                 turn.emit("fail", message=t(result["error"]))
@@ -600,6 +658,10 @@ class AIService:
     def tick(self, now=None):
         with self.core.db.tx() as conn:
             store.purge_expired(conn, now)
+        try:
+            files_mod.sweep(self.core)
+        except OSError:
+            log.warning("sweeping the chat files failed")
         self._prune()
 
 

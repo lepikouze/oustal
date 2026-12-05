@@ -2,11 +2,36 @@
 {% from "partials/ui.html" import empty, csrf_field with context %}
 {% from "@domus/_macros.html" import dialog, item_row with context %}
 {% block domus %}
+{#- A room in the editor's side list: a click finds it on the plan; "Placer" puts a room not drawn yet. -#}
+{% macro side_row(r) -%}
+<li class="dm-ed-row{% if not r.points %} is-unplaced{% endif %}" data-row="{{ r.id }}" data-testid="side-room">
+  <span class="dm-swatch dm-rc{{ r.color }}" data-row-swatch></span>
+  <button type="button" class="dm-ed-row-name" data-side="pick" data-row-name>{{ r.name }}</button>
+  <input class="o-input dm-sel-sm dm-ed-row-input" maxlength="60" value="{{ r.name }}" aria-label="{{ t('domus.room.name') }}" data-side-input hidden>
+  <span class="o-chip dm-ed-toplace">{{ t('domus.plan.to_place') }}</span>
+  <span class="dm-ed-row-acts">
+    <button type="button" class="o-btn o-btn--sm dm-ed-place" data-side="place" title="{{ t('domus.plan.place_hint') }}" data-testid="side-place">{{ icon('square-plus', 14) }}{{ t('domus.plan.place') }}</button>
+    <button type="button" class="o-btn o-btn--ghost o-btn--sm dm-ed-ico" data-side="rename" title="{{ t('domus.plan.rename') }}" aria-label="{{ t('domus.plan.rename') }}" data-testid="side-rename">{{ icon('pencil', 14) }}</button>
+    <button type="button" class="o-btn o-btn--ghost o-btn--sm dm-ed-ico dm-ed-unplace" data-side="unplace" title="{{ t('domus.plan.remove_shape_btn') }}" aria-label="{{ t('domus.plan.remove_shape_btn') }}" data-testid="side-unplace">{{ icon('eraser', 14) }}</button>
+    <button type="button" class="o-btn o-btn--ghost o-btn--sm dm-ed-ico dm-danger" data-side="delete" title="{{ t('domus.room.delete') }}" aria-label="{{ t('domus.room.delete') }}" data-testid="side-delete">{{ icon('trash-2', 14) }}</button>
+  </span>
+</li>
+{%- endmacro %}
 <div class="dm-page dm-page--wide">
   <div class="dm-headrow">
     {% if data.levels %}
     <nav class="dm-levels" aria-label="{{ t('domus.level.levels') }}">
       {% for lv in data.levels %}<a class="dm-level{% if level and lv.id == level.id %} is-current{% endif %}" href="?level={{ lv.id }}{% if edit %}&edit=1{% endif %}" data-testid="level-{{ loop.index }}">{{ lv.name }}</a>{% endfor %}
+      {% if place.can_edit and level %}
+      <button type="button" class="dm-level dm-level--add" popovertarget="dm-lvm" title="{{ t('domus.level.menu') }}" aria-label="{{ t('domus.level.menu') }} : {{ level.name }}" data-testid="level-menu">{{ icon('ellipsis', 14) }}</button>
+      <div id="dm-lvm" popover class="o-menu" data-placement="bottom-start" role="menu">
+        <button type="button" class="o-menu-row" role="menuitem" data-dialog="dm-level-rename">{{ icon('pencil', 16) }}{{ t('domus.level.rename') }}</button>
+        {% if data.levels|length > 1 %}<button type="button" class="o-menu-row" role="menuitem" data-dialog="dm-level-merge" data-testid="level-merge">{{ icon('merge', 16) }}{{ t('domus.level.merge') }}</button>{% endif %}
+        <div class="o-menu-sep"></div>
+        <form method="post" action="{{ app_base }}/p/{{ place.id }}/levels/{{ level.id }}" data-fetch>{{ csrf_field() }}<input type="hidden" name="delete" value="1">
+          <button class="o-menu-row dm-danger" role="menuitem" type="submit" data-confirm="{{ t('domus.level.delete_confirm') }}">{{ icon('trash-2', 16) }}{{ t('domus.level.delete') }}</button></form>
+      </div>
+      {% endif %}
       {% if place.can_edit %}<button type="button" class="dm-level dm-level--add" data-dialog="dm-level-add" title="{{ t('domus.level.add') }}" aria-label="{{ t('domus.level.add') }}">{{ icon('plus', 14) }}</button>{% endif %}
     </nav>
     {% endif %}
@@ -28,6 +53,10 @@
        data-t-saved="{{ t('domus.plan.saved') }}" data-t-saving="{{ t('domus.plan.saving') }}" data-t-name="{{ t('domus.plan.new_room_name') }}"
        data-t-measure="{{ t('domus.plan.measure_hint') }}" data-t-measure-ask="{{ t('domus.plan.measure_ask') }}" data-t-pick="{{ t('domus.plan.pick_hint') }}"
        data-t-scaled="{{ t('domus.plan.scaled') }}" data-t-remove-shape="{{ t('domus.plan.remove_shape') }}" data-t-min-points="{{ t('domus.plan.min_points') }}"
+       data-t-pin-outside="{{ t('domus.plan.pin_outside') }}" data-t-renamed="{{ t('domus.plan.renamed') }}" data-t-ctx-room="{{ t('domus.plan.ctx_room') }}"
+       data-t-rename="{{ t('domus.plan.rename') }}" data-t-add-vertex-here="{{ t('domus.plan.add_vertex_here') }}" data-t-remove-this-vertex="{{ t('domus.plan.remove_this_vertex') }}"
+       data-t-remove-shape-btn="{{ t('domus.plan.remove_shape_btn') }}" data-t-move-level="{{ t('domus.plan.move_level') }}" data-t-delete-room="{{ t('domus.room.delete') }}"
+       data-t-delete-confirm="{{ t('domus.room.delete_confirm') }}" data-t-open-item="{{ t('domus.plan.open_item') }}" data-t-pin-auto="{{ t('domus.plan.pin_auto') }}"
        data-scale-mode="{{ '1' if scale_mode else '' }}">
     <div class="dm-ed-tools" role="toolbar" aria-label="{{ t('domus.plan.tools') }}">
       <form class="dm-ed-rect" data-ed-rect>
@@ -50,6 +79,7 @@
       <button type="button" class="o-btn o-btn--sm" data-ed="vertex" disabled data-testid="ed-vertex" title="{{ t('domus.plan.add_vertex_hint') }}">{{ icon('spline', 14) }}{{ t('domus.plan.add_vertex') }}</button>
       <button type="button" class="o-btn o-btn--sm" data-ed="unvertex" disabled title="{{ t('domus.plan.remove_vertex') }}">{{ icon('minus', 14) }}{{ t('domus.plan.remove_vertex') }}</button>
       <button type="button" class="o-btn o-btn--sm" data-ed="remove" disabled>{{ icon('eraser', 14) }}{{ t('domus.plan.remove_shape_btn') }}</button>
+      <button type="button" class="o-btn o-btn--sm" data-ed="pinauto" disabled data-testid="ed-pin-auto" title="{{ t('domus.plan.pin_auto_hint') }}">{{ icon('locate-fixed', 14) }}{{ t('domus.plan.pin_auto') }}</button>
       <span class="dm-ed-sep"></span>
       <button type="button" class="o-btn o-btn--sm" data-dialog="dm-bg">{{ icon('image-up', 14) }}{{ t('domus.plan.bg_import') }}</button>
       {% if level.bg_paper_id %}
@@ -61,7 +91,18 @@
       <span class="dm-ed-status dm-muted dm-small" data-ed-status aria-live="polite"></span>
     </div>
     <p class="dm-hint dm-ed-hint" data-ed-hint>{{ icon('mouse-pointer-click', 14) }}{{ t('domus.plan.editor_hint') }}</p>
+    <div class="dm-ed-body">
     <div class="dm-ed-canvas" data-ed-canvas tabindex="0" aria-label="{{ t('domus.plan.canvas') }}"></div>
+    <aside class="dm-ed-side" aria-labelledby="dm-ed-side-title" data-testid="ed-side">
+      <h2 class="dm-h3" id="dm-ed-side-title">{{ icon('door-open', 15) }}{{ t('domus.plan.side_title') }}</h2>
+      <p class="dm-muted dm-small" data-ed-side-empty{% if editor.rooms %} hidden{% endif %}>{{ t('domus.plan.side_empty') }}</p>
+      <ul class="dm-ed-list" data-ed-list>
+        {% for r in editor.rooms %}{{ side_row(r) }}{% endfor %}
+      </ul>
+      <template data-ed-icons>{% for n in ('pencil', 'spline', 'minus', 'eraser', 'layers', 'trash-2', 'external-link', 'locate-fixed', 'chevron-right') %}<span data-icon="{{ n }}">{{ icon(n, 16) }}</span>{% endfor %}</template>
+      <template data-ed-row-tpl>{{ side_row({'id': 0, 'name': '', 'color': 0, 'points': []}) }}</template>
+    </aside>
+    </div>
     <noscript><p class="dm-alert">{{ t('domus.plan.needs_script') }}</p></noscript>
   </div>
 
@@ -77,7 +118,7 @@
       <div class="o-dialog-head"><div class="o-dialog-title" id="dm-ai-rooms-title">{{ t('domus.plan.ai_rooms') }}</div>
         <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
       <div class="o-dialog-body"><p class="dm-hint">{{ icon('sparkles', 14) }}{{ t('domus.plan.ai_rooms_hint') }}</p>
-        <ul class="dm-ticks" data-ai-rooms-list></ul></div>
+        <ul class="dm-ticks" data-ai-rooms-list data-t-dup="{{ t('domus.plan.dup_of') }}"></ul></div>
       <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
         <button class="o-btn o-btn--primary" type="submit" data-testid="ai-rooms-add">{{ t('domus.plan.ai_rooms_add') }}</button></div>
     </form>
@@ -155,6 +196,20 @@
   <label class="o-field"><span class="o-label">{{ t('domus.level.name') }}</span>
     <input class="o-input" name="name" maxlength="60" required placeholder="{{ t('domus.level.name_ph') }}"></label>
 {% endcall %}
+{% if level %}
+{% call dialog('dm-level-rename', t('domus.level.rename'), app_base ~ '/p/' ~ place.id ~ '/levels/' ~ level.id, t('domus.save')) %}
+  <label class="o-field"><span class="o-label">{{ t('domus.level.name') }}</span>
+    <input class="o-input" name="name" maxlength="60" required value="{{ level.name }}"></label>
+{% endcall %}
+{% if data.levels|length > 1 %}
+{% call dialog('dm-level-merge', t('domus.level.merge_title', name=level.name), app_base ~ '/p/' ~ place.id ~ '/levels/' ~ level.id, t('domus.level.merge_btn'), testid='level-merge-save') %}
+  <label class="o-field"><span class="o-label">{{ t('domus.level.merge_into') }}</span>
+    <select class="o-select" name="merge_into" data-testid="level-merge-into">{% for lv in data.levels if lv.id != level.id %}<option value="{{ lv.id }}">{{ lv.name }}</option>{% endfor %}</select></label>
+  {% if edit %}<input type="hidden" name="edit" value="1">{% endif %}
+  <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.level.merge_hint', name=level.name) }}</p>
+{% endcall %}
+{% endif %}
+{% endif %}
 {% if level and level.bg_paper_id %}<form id="dm-bg-clear-form" method="post" action="{{ app_base }}/p/{{ place.id }}/levels/{{ level.id }}" hidden>{{ csrf_field() }}<input type="hidden" name="clear_bg" value="1"></form>{% endif %}
 {% endif %}
 {% endblock %}

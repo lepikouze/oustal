@@ -17,6 +17,7 @@ import pytest
 APP_DIR = Path(__file__).resolve().parent.parent
 ROOT = APP_DIR.parent.parent
 sys.path.insert(0, str(ROOT))
+from oustal_sdk.testing import password_for  # noqa: E402
 sys.path.insert(0, str(ROOT / "tests"))
 APP = "/apps/domus"
 VERSION = re.search(r'^version = "([^"]+)"', (APP_DIR / "oustal-app.toml").read_text(), re.M).group(1)
@@ -59,7 +60,7 @@ class Domus:
         c = client or self.client
         return c.post(APP + path, data={"_csrf": self.token(c), **(data or {})}, follow_redirects=False)
 
-    def add_user(self, username, password="Membre-pass-1!", add_app=True, apps=()):
+    def add_user(self, username, password=password_for("member"), add_app=True, apps=()):
         from fastapi.testclient import TestClient
         from oustal import accounts
         with self.core.db.tx() as conn:
@@ -176,6 +177,34 @@ def pdf(lines=("Facture",), image=None):
     if image:
         body.append(b"<< /Type /XObject /Subtype /Image /Width 40 /Height 30 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n"
                     % len(image) + image + b"\nendstream")
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for i, b in enumerate(body, 1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % i + b + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(body) + 1))
+    for o in offsets:
+        out.write(b"%010d 00000 n \n" % o)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(body) + 1, xref))
+    return out.getvalue()
+
+
+def pdf_raw(content: bytes, fonts: dict[str, bytes], extra=(), compress=True, xobjects=None):
+    """A one-page PDF from hand-written parts, to test the text reader: ``content`` (the page's operators), ``fonts``
+    {resource name: font dictionary}, ``extra`` objects numbered after them (a font may point at them as "N 0 R":
+    objects 1–3 are the catalog, the pages and the page, 4 the content, then the fonts in order, then ``extra``);
+    ``xobjects`` {resource name: object number} are the page's XObjects (forms among ``extra``)."""
+    stream = zlib.compress(content) if compress else content
+    names = list(fonts)
+    res = " ".join(f"/{n} {5 + i} 0 R" for i, n in enumerate(names))
+    xo = (" /XObject << " + " ".join(f"/{n} {num} 0 R" for n, num in xobjects.items()) + " >>") if xobjects else ""
+    body = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << " + res.encode() + b" >>" + xo.encode() + b" >> >>",
+            b"<< /Length %d%s >>\nstream\n" % (len(stream), b" /Filter /FlateDecode" if compress else b"") + stream + b"\nendstream"]
+    body += [fonts[n] for n in names]
+    body += list(extra)
     out = io.BytesIO()
     out.write(b"%PDF-1.4\n")
     offsets = []

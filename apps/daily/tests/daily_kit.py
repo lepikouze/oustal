@@ -17,6 +17,7 @@ APP_DIR = Path(__file__).resolve().parent.parent
 ROOT = APP_DIR.parent.parent
 FIX = Path(__file__).resolve().parent / "fixtures"
 sys.path.insert(0, str(ROOT))
+from oustal_sdk.testing import password_for  # noqa: E402
 sys.path.insert(0, str(ROOT / "tests"))
 APP = "/apps/daily"
 T0 = 1796000000.0          # 2026-11-30 01:13 UTC, the tests' "now" unless they move it
@@ -97,7 +98,7 @@ class Daily:
     def post(self, path, data=None, client=None, **kw):
         return (client or self.client).post(APP + path, data=data or {}, headers=self.headers(client), **kw)
 
-    def add_user(self, username, password="Membre-pass-1!", add_app=True):
+    def add_user(self, username, password=password_for("member"), add_app=True):
         from fastapi.testclient import TestClient
         from oustal import accounts
         with self.core.db.tx() as conn:

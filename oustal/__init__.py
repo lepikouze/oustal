@@ -1,1 +1,1 @@
-"""Oustal v3 core."""
+"""Oustal core."""

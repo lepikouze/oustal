@@ -20,7 +20,7 @@ HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "same-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",      # the microphone: dictation
     "Cross-Origin-Opener-Policy": "same-origin",
 }
 
@@ -78,6 +78,14 @@ class Sealer:
             return self._f.decrypt(value.encode()).decode()
         except (InvalidToken, ValueError):
             return ""      # key changed: the secret has to be entered again
+
+    def opens(self, value: str) -> bool:
+        """Whether ``value`` was sealed with this key."""
+        try:
+            self._f.decrypt(value.encode())
+            return True
+        except (InvalidToken, ValueError):
+            return False
 
 
 def csrf_token(session) -> str:

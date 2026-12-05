@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from conftest import ADMIN, csrf_from, login, make_member, token
 from oustal import accounts, security
+from oustal_sdk.testing import password_for
 
 
 def test_first_run_setup_creates_the_admin_once(make_app):
@@ -47,7 +48,7 @@ def test_login_logout_and_wrong_password(app):
 def test_login_is_throttled(app):
     c = TestClient(app)
     for _ in range(8):
-        login(c, "louis", "wrong-password")
+        login(c, "louis", password_for("wrong"))
     assert login(c, *ADMIN).status_code == 429
 
 
@@ -79,28 +80,28 @@ def test_sign_out_everywhere_ends_every_session(app, client):
 def test_password_change_signs_out_other_devices_only(app, client):
     other = TestClient(app)
     login(other, *ADMIN)
-    bad = client.post("/account/password", data={"_csrf": token(client), "current": "wrong", "new": "N3w-password!",
-                                                 "confirm": "N3w-password!"})
+    bad = client.post("/account/password", data={"_csrf": token(client), "current": password_for("wrong"), "new": password_for("new"),
+                                                 "confirm": password_for("new")})
     assert bad.status_code == 400
     time.sleep(0.01)
-    r = client.post("/account/password", data={"_csrf": token(client), "current": ADMIN[1], "new": "N3w-password!",
-                                               "confirm": "N3w-password!"}, follow_redirects=False)
+    r = client.post("/account/password", data={"_csrf": token(client), "current": ADMIN[1], "new": password_for("new"),
+                                               "confirm": password_for("new")}, follow_redirects=False)
     assert r.status_code == 303
     assert client.get("/today").status_code == 200
     assert other.get("/today", follow_redirects=False).status_code == 303
     fresh = TestClient(app)
-    assert login(fresh, "louis", "N3w-password!").status_code == 303
+    assert login(fresh, "louis", password_for("new")).status_code == 303
 
 
 def test_must_change_password_is_enforced(app, core):
     with core.db.tx() as conn:
-        accounts.create(conn, "temp", "Temp-pass-123!", must_change=True)
+        accounts.create(conn, "temp", password_for("temp"), must_change=True)
     c = TestClient(app)
-    r = login(c, "temp", "Temp-pass-123!")
+    r = login(c, "temp", password_for("temp"))
     assert r.headers["location"] == "/account/password"
     assert c.get("/today", follow_redirects=False).headers["location"] == "/account/password"
-    c.post("/account/password", data={"_csrf": token(c), "current": "Temp-pass-123!", "new": "Mine-pass-456!",
-                                      "confirm": "Mine-pass-456!"})
+    c.post("/account/password", data={"_csrf": token(c), "current": password_for("temp"), "new": password_for("mine"),
+                                      "confirm": password_for("mine")})
     assert c.get("/today").status_code == 200
 
 
@@ -108,12 +109,12 @@ def test_password_rules():
     assert security.password_problems("short1!")
     assert "pw.rule.digit" in security.password_problems("NoDigitsHere!")
     assert "pw.rule.symbol" in security.password_problems("NoSymbol12345")
-    assert security.password_problems("Good-pass-123") == []
+    assert security.password_problems(password_for("good")) == []
 
 
 def test_admin_creates_edits_and_deletes_a_member(client, core):
     r = client.post("/admin/users/create", data={"_csrf": token(client), "username": "claire", "display_name": "Claire",
-                                                 "email": "claire@example.org", "password": "Claire-pass-1!", "role": "member",
+                                                 "email": "claire@example.org", "password": password_for("claire"), "role": "member",
                                                  "must_change": "1"}, follow_redirects=False)
     assert r.status_code == 303
     with core.db.tx() as conn:
@@ -142,7 +143,7 @@ def test_disabled_account_cannot_sign_in(app, core):
     member = make_member(core)
     with core.db.tx() as conn:
         accounts.update(conn, member["id"], active=0)
-    assert login(TestClient(app), "claire", "Membre-pass-1!").status_code == 401
+    assert login(TestClient(app), "claire", password_for("member")).status_code == 401
 
 
 PAGES = ["/today", "/apps", "/apps?edit=1", "/apps/store", "/account", "/account/password", "/notifications", "/chat",

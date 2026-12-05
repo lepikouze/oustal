@@ -1,0 +1,15 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<section class="o-panel">
+  <div class="o-panel-head">{{ icon('languages', 16) }}{{ t('admin.general.lang') }}</div>
+  <form method="post" action="/admin/general">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <p class="o-help">{{ t('admin.general.lang.help') }}</p>
+      <label class="o-field"><span class="o-label">{{ t('admin.general.lang.label') }}</span>
+        <select class="o-select" name="default_lang" data-default-lang>{% for code, name in langs.items() %}<option value="{{ code }}"{% if code == default_lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="o-panel-foot"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('action.save') }}</button></div>
+  </form>
+</section>
+{% endblock %}

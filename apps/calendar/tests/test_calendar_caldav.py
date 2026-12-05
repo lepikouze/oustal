@@ -13,6 +13,7 @@ import httpx
 from oustal import notify
 
 from cal_kit import APP, cal, pure, radicale  # noqa: F401
+from oustal_sdk.testing import password_for
 
 UTC = timezone.utc
 
@@ -27,7 +28,7 @@ def ics(uid, summary, start, end, extra="", last_modified=None, rrule=""):
 def connect(cal, radicale, name="Perso"):
     url = radicale.make_calendar(name)
     h = cal.headers()
-    r = cal.client.post(APP + "/accounts/caldav", data={"kind": "caldav", "url": radicale.url, "username": "alice", "password": "alice-secret"}, headers=h)
+    r = cal.client.post(APP + "/accounts/caldav", data={"kind": "caldav", "url": radicale.url, "username": "alice", "password": password_for("alice")}, headers=h)
     assert r.status_code == 200, r.text
     aid = r.json()["id"]
     assert name in [c["name"] for c in r.json()["calendars"]]
@@ -193,7 +194,7 @@ def test_etag_mismatch_on_write_is_never_a_blind_overwrite(cal, radicale):
         c.put(srv["href"], ics(uid, "Concurrent", "20261206T080000Z", "20261206T090000Z", last_modified=datetime.now(UTC) + timedelta(hours=1)), srv["etag"])
     cal.client.post(APP + f"/e/{eid}", data={"title": "Écrit ici", "start_date": "2026-12-06"}, headers=h)
     sync_mod = cal.mod("sync")
-    app_client = lambda: cal.mod("caldav").Client(radicale.url, "alice", "alice-secret")    # the app's own module (its errors)
+    app_client = lambda: cal.mod("caldav").Client(radicale.url, "alice", password_for("alice"))    # the app's own module (its errors)
     with cal.ctx() as ctx, app_client() as client:
         cal_row = dict(ctx.db.execute("SELECT * FROM calendars WHERE id = ?", (cid,)).fetchone())
         stats = {"conflicts": 0}
@@ -216,7 +217,7 @@ def test_calendar_deleted_on_the_server_keeps_the_events_here(cal, radicale):
     aid, cid, url = connect(cal, radicale)
     cal.create(title="À garder", calendar_id=str(cid), start_date="2026-12-07")
     sync(cal, aid)
-    httpx.request("DELETE", url, auth=("alice", "alice-secret"))
+    httpx.request("DELETE", url, auth=("alice", password_for("alice")))
     sync(cal, aid)
     with cal.ctx() as ctx:
         row = ctx.db.execute("SELECT * FROM calendars WHERE id = ?", (cid,)).fetchone()
@@ -239,7 +240,7 @@ def test_refused_password_stops_the_account_and_says_so(cal, radicale):
     aid, cid, url = connect(cal, radicale, "Pro")
     cal.create(title="Avant", calendar_id=str(cid), start_date="2026-12-09")
     sync(cal, aid)
-    r = cal.client.post(APP + f"/accounts/{aid}/password", data={"password": "changed-elsewhere"}, headers=h)
+    r = cal.client.post(APP + f"/accounts/{aid}/password", data={"password": password_for("changed-elsewhere")}, headers=h)
     assert r.json()["sync"]["auth"]
     with cal.ctx() as ctx:
         acc = ctx.db.execute("SELECT status, last_error FROM accounts WHERE id = ?", (aid,)).fetchone()
@@ -249,7 +250,7 @@ def test_refused_password_stops_the_account_and_says_so(cal, radicale):
     items, _ = notify.inbox(cal.core, cal.user["id"], limit=20)
     assert any(i["title"] == "La synchronisation de l'agenda échoue" for i in items)
     # Fixed → syncs again.
-    r = cal.client.post(APP + f"/accounts/{aid}/password", data={"password": "alice-secret"}, headers=h)
+    r = cal.client.post(APP + f"/accounts/{aid}/password", data={"password": password_for("alice")}, headers=h)
     assert not r.json()["sync"].get("error")
 
 
@@ -281,7 +282,7 @@ def test_server_without_sync_tokens_uses_ctag_and_etags_and_an_expired_token_res
 def test_icloud_goes_through_the_same_caldav_code(cal, radicale, monkeypatch):
     radicale.make_calendar("Domicile")
     monkeypatch.setattr(cal.mod("sync"), "ICLOUD_URL", radicale.url)
-    r = cal.client.post(APP + "/accounts/caldav", data={"kind": "icloud", "username": "alice", "password": "alice-secret"}, headers=cal.headers())
+    r = cal.client.post(APP + "/accounts/caldav", data={"kind": "icloud", "username": "alice", "password": password_for("alice")}, headers=cal.headers())
     assert r.status_code == 200, r.text
     with cal.ctx() as ctx:
         acc = ctx.db.execute("SELECT kind, name, url FROM accounts").fetchone()

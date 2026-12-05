@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from conftest import ADMIN, HELLO, HELLO_OLD, ROOT, admin_user, csrf_from, login, token
 from oustal.appsys.store import publish_local
+from oustal_sdk.testing import password_for
 
 
 def version_of(app):
@@ -72,7 +73,7 @@ def test_first_admin_from_the_setup_page_gets_the_apps(make_app, bundled):
     c = TestClient(app)
     page = c.get("/setup")
     r = c.post("/setup", data={"_csrf": csrf_from(page.text), "username": "louis", "display_name": "Louis", "email": "",
-                               "password": "Sup3r-secret!", "confirm": "Sup3r-secret!"}, follow_redirects=False)
+                               "password": password_for("louis"), "confirm": password_for("louis")}, follow_redirects=False)
     assert r.status_code == 303
     assert sorted(mine(core, admin_user(core)["id"])) == sorted(FIRST_PARTY)
 
@@ -112,23 +113,44 @@ def test_newer_bundled_version_is_offered_never_applied(make_app, tmp_path):
     assert installed(core2) == {"hello": "1.2.0"}
 
 
-def test_newer_registry_version_beats_the_bundled_one(make_app, tmp_path):
+def test_a_bundled_app_is_not_replaced_from_another_registry(make_app, tmp_path):
+    """0.6.0: an app installed from the image belongs to the first-party source (image + official registry). The same id
+    in an added registry is "same id, other source": shown, never installed over it until it is uninstalled."""
     images = tmp_path / "img-old"
     publish_local(HELLO_OLD, images)                             # the image ships hello 1.0.0
-    app = make_app(bundled_dir=str(images))                      # the registry (fixture) has 1.0.0 and 1.2.0
+    app = make_app(bundled_dir=str(images))                      # the added registry (fixture) has 1.0.0 and 1.2.0
     core = app.state.core
     assert installed(core) == {"hello": "1.0.0"}                 # fresh: installed from the image
+    cards = [e for e in core.store.entries("fr")[0] if e["id"] == "hello"]
+    mine_, other = [e for e in cards if not e["conflict"]], [e for e in cards if e["conflict"]]
+    assert len(mine_) == 1 and mine_[0]["source"]["id"] == "bundled" and not mine_[0]["can_update"]
+    assert len(other) == 1 and other[0]["latest"] == "1.2.0" and other[0]["source"]["kind"] == "local"
+    with pytest.raises(Exception) as exc:
+        core.store.install("hello", actor=admin_user(core), source=other[0]["source"]["id"])
+    assert exc.value.key == "store.err.other_source"
+    core.store.remove("hello", actor=admin_user(core))
+    core.store.install("hello", actor=admin_user(core), source=other[0]["source"]["id"])
+    assert installed(core) == {"hello": "1.2.0"} and core.store.installed()["hello"]["source"] == other[0]["source"]["id"]
+
+
+def test_newer_official_version_beats_the_bundled_one(make_app, tmp_path):
+    images, official = tmp_path / "img-old", tmp_path / "official"
+    publish_local(HELLO_OLD, images)                             # the image ships hello 1.0.0
+    publish_local(HELLO, official)                               # the official registry has 1.2.0
+    app = make_app(bundled_dir=str(images), store_dir="", official_registry=f"local:{official}")
+    core = app.state.core
+    assert installed(core) == {"hello": "1.0.0"}
     e = {e["id"]: e for e in core.store.entries("fr")[0]}["hello"]
-    assert e["can_update"] and e["latest"] == "1.2.0" and not e["bundled"]
-    core.store.install("hello", actor=admin_user(core))          # from the registry
-    assert installed(core) == {"hello": "1.2.0"}
+    assert e["can_update"] and e["latest"] == "1.2.0" and not e["bundled"] and not e["conflict"]
+    core.store.install("hello", actor=admin_user(core))          # from the official registry
+    assert installed(core) == {"hello": "1.2.0"} and core.store.installed()["hello"]["source"] == "official"
 
 
 def test_unreachable_registry_still_lists_the_bundled_apps(make_app, bundled, tmp_path):
     app = make_app(store_dir=str(tmp_path / "missing"), bundled_dir=str(bundled))
     core = app.state.core
     entries, error = core.store.entries("fr", refresh=True)
-    assert error is not None and {e["id"] for e in entries} >= set(FIRST_PARTY)
+    assert error and {e["id"] for e in entries} >= set(FIRST_PARTY)
 
 
 # --- Settings forced by environment variables ------------------------------------------------------------------------
@@ -154,35 +176,36 @@ def test_public_url_without_the_environment_stays_editable(client):
     assert 'name="public_url" value="https://home.example.org"' in page and "readonly" not in page.split('name="public_url"')[1][:120]
 
 
-def test_store_source_forced_by_the_environment(make_app):
-    app = make_app(store_url="https://git.example.org/", store_owner="louis", store_token="tok-123", store_dir="")
+def test_store_registry_given_by_the_environment_is_read_only(make_app):
+    app = make_app(store_url="https://git.example.org/", store_owner="lepikouze", store_token="tok-123", store_dir="")
     core = app.state.core
-    reg = core.store.registry()
-    assert (reg.kind, reg.url, reg.owner, reg.token) == ("forgejo", "https://git.example.org/", "louis", "tok-123") or \
-        (reg.kind, reg.url.rstrip("/"), reg.owner, reg.token) == ("forgejo", "https://git.example.org", "louis", "tok-123")
+    row = next(r for r in core.store.registries.rows() if r["env"])
+    assert (row["kind"], row["address"], row["env"], row["removable"]) == ("forgejo", "https://git.example.org/lepikouze", "OUSTAL_STORE_URL", False)
+    reg = core.store.registries.reader(row["id"])
+    assert (reg.url, reg.owner, reg.token) == ("https://git.example.org", "lepikouze", "tok-123")
     c = TestClient(app)
     login(c, *ADMIN)
     page = c.get("/admin?tab=apps").text
-    assert 'data-forced="OUSTAL_STORE_URL"' in page and 'data-forced="OUSTAL_STORE_OWNER"' in page
-    assert "Fixée par la variable OUSTAL_STORE_TOKEN" in page and "tok-123" not in page
-    assert 'value="save"' not in page                         # read-only: no Save button
-    r = c.post("/admin/apps", data={"_csrf": token(c), "action": "save", "kind": "local", "dir": "/tmp"}, follow_redirects=False)
+    assert 'data-forced="OUSTAL_STORE_URL"' in page and "Fixée par la variable OUSTAL_STORE_URL" in page and "tok-123" not in page
+    assert f'value="remove:{row["id"]}"' not in page
+    r = c.post("/admin/registries", data={"_csrf": token(c), "action": f"remove:{row['id']}"}, follow_redirects=False)
     assert r.status_code == 409
-    assert core.settings.get("store")["kind"] == "forgejo" and core.settings.get("store")["dir"] == ""
 
 
 def test_config_reads_the_store_variables(monkeypatch, tmp_path):
     from oustal.config import Config
     monkeypatch.setenv("OUSTAL_STORE_URL", "https://git.example.org/")
-    monkeypatch.setenv("OUSTAL_STORE_OWNER", "louis")
+    monkeypatch.setenv("OUSTAL_STORE_OWNER", "lepikouze")
     monkeypatch.setenv("OUSTAL_STORE_TOKEN", "t")
     monkeypatch.setenv("OUSTAL_BUNDLED_DIR", "/opt/oustal/bundled")
     monkeypatch.setenv("PUBLIC_URL", "https://h.example.org/")
     cfg = Config.from_env(data=tmp_path)
-    assert (cfg.store_url, cfg.store_owner, cfg.store_token, cfg.bundled_dir) == ("https://git.example.org", "louis", "t", "/opt/oustal/bundled")
-    forced = cfg.forced()
-    assert forced["public_url"] == ("PUBLIC_URL", "https://h.example.org") and forced["store.url"][0] == "OUSTAL_STORE_URL"
-    assert "store.token" in forced
+    assert (cfg.store_url, cfg.store_owner, cfg.store_token, cfg.bundled_dir) == ("https://git.example.org", "lepikouze", "t", "/opt/oustal/bundled")
+    assert cfg.env_store_address() == "https://git.example.org/lepikouze"
+    monkeypatch.delenv("OUSTAL_STORE_OWNER")
+    monkeypatch.setenv("OUSTAL_STORE_URL", "https://git.example.org/lepikouze")     # 0.6.0: one address
+    assert Config.from_env(data=tmp_path).env_store_address() == "https://git.example.org/lepikouze"
+    assert cfg.forced() == {"public_url": ("PUBLIC_URL", "https://h.example.org")}
 
 
 def test_every_switch_toggles_from_its_label():

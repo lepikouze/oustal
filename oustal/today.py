@@ -223,7 +223,7 @@ def discover(core, user, lang):
         info = loaded.info(lang)
         out.append({"id": app_id, "name": info["name"], "why": info["tagline"], "link": "/apps", "icon": info["icon"]})
     if user.get("role") == "admin":
-        for app_id, entry in sorted((core.store._catalogue or {}).items()):
+        for app_id, entry in sorted(core.store.cached().items()):
             latest = entry.get("latest") or {}
             if app_id in host.loaded or "today" not in (latest.get("provides") or []):
                 continue

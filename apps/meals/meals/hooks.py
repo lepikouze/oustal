@@ -96,7 +96,7 @@ def ai_context(ctx, path):
         return f"Recipe {r['id']} on screen:\n" + export.plain(r, None, views.lang(ctx))[:3000]
     if (path or "").startswith("/shopping"):
         lines = []
-        for g in model.grouped(conn):
+        for g in model.grouped(conn, views.lang(ctx)):
             lines.append(ctx.t(f"meals.aisle.{g['aisle']}") + ":")
             lines += [f"- [{i['id']}] {i['text']}{' (ticked)' if i['checked'] else ''}" for i in g["items"]]
         return "Shopping list on screen, by aisle:\n" + ("\n".join(lines[:120]) or "(empty)")
@@ -175,7 +175,7 @@ def shopping_run(ctx, text):
     if not items:
         return CommandResult(message="", link="/shopping")
     conn = model.db(ctx)
-    model.add_to_list(conn, ctx.user.id, [(ing_mod.parse(i), "") for i in items], manual=True)
+    model.add_to_list(conn, ctx.user.id, [(ing_mod.parse(i, lang=views.lang(ctx)), "") for i in items], manual=True)
     return CommandResult(message=ctx.t("meals.cmd.shop_done", n=len(items)), link="/shopping")
 
 
@@ -284,7 +284,7 @@ def ai_add_to_plan(ctx, date="", slot="dinner", recipe_id=None, title="", servin
 
 def ai_add_to_shopping(ctx, items=None, recipe_id=None, servings=None):
     conn = model.db(ctx)
-    batch = [(ing_mod.parse(str(i)), "") for i in (items or []) if str(i).strip()]
+    batch = [(ing_mod.parse(str(i), lang=views.lang(ctx)), "") for i in (items or []) if str(i).strip()]
     if recipe_id:
         try:
             batch += model.recipe_items(conn, recipe_id, servings)
@@ -364,7 +364,7 @@ def ai_shopping_list(ctx):
     conn = model.db(ctx)
     return {"aisles": [{"aisle": ctx.t(f"meals.aisle.{g['aisle']}"),
                         "items": [{"id": r["id"], "text": r["text"], "ticked": bool(r["checked"])} for r in g["items"]]}
-                       for g in model.grouped(conn)]}
+                       for g in model.grouped(conn, views.lang(ctx))]}
 
 
 def ai_clear_ticked(ctx):

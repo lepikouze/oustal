@@ -7,7 +7,7 @@ import time
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import accounts, oidc, security, web
+from .. import accounts, i18n, oidc, security, web
 from ..auth import Redirect, core_of, current_user, sign_in
 from ..db import log_event
 
@@ -46,7 +46,9 @@ async def setup_submit(request: Request):
     core = core_of(request)
     data = await web.form(request)
     t = web.translator_for(core, request, None)
-    values = {k: str(data.get(k, "")).strip() for k in ("username", "display_name", "email")}
+    values = {k: str(data.get(k, "")).strip() for k in ("username", "display_name", "email", "default_lang")}
+    if values["default_lang"] not in i18n.LANGS:
+        values["default_lang"] = t.lang
     password, confirm = str(data.get("password", "")), str(data.get("confirm", ""))
     error = None
     with core.db.tx() as conn:
@@ -58,8 +60,9 @@ async def setup_submit(request: Request):
             error = "account.err.password"
         else:
             try:
+                browser = i18n.from_browser(request.headers.get("accept-language", ""))
                 uid = accounts.create(conn, values["username"], password, role="admin", display_name=values["display_name"],
-                                      email=values["email"], lang=t.lang)
+                                      email=values["email"], lang=browser or values["default_lang"])
                 user = accounts.get(conn, uid)
                 log_event(conn, "account.created", user, request, detail="first-run setup")
                 core.store.add_bundled_for(conn, uid)
@@ -67,6 +70,7 @@ async def setup_submit(request: Request):
                 error = exc.args[0]
     if error:
         return web.render(core, request, "auth/setup.html", status=400, error=error, values=values)
+    core.set_default_lang(values["default_lang"])
     sign_in(core, request, user)
     raise Redirect("/today")
 

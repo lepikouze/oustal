@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA = [
-    # 1 — first v3 schema
+    # 1 — first schema
     """
     CREATE TABLE users (
         id INTEGER PRIMARY KEY,
@@ -309,6 +309,39 @@ SCHEMA = [
         seen_at REAL NOT NULL,
         PRIMARY KEY (user_id, app_id)
     );
+    """,
+    # 7 (0.6.0): several app registries, and the source of each installed app (``oustal.appsys.registries``)
+    """
+    CREATE TABLE registries (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('forgejo', 'github', 'local')),
+        address TEXT NOT NULL,
+        token TEXT NOT NULL DEFAULT '',
+        env TEXT NOT NULL DEFAULT '',
+        created_at REAL NOT NULL
+    );
+    ALTER TABLE apps ADD COLUMN source TEXT NOT NULL DEFAULT '';
+    """,
+    # 8 (0.6.1): files attached to chat messages (``oustal.ai.files``), web search per chat and the sources of an answer
+    """
+    CREATE TABLE chat_files (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        conversation_id INTEGER REFERENCES conversations(id) ON DELETE CASCADE,
+        message_id INTEGER REFERENCES messages(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        mime TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL CHECK (kind IN ('image', 'text')),
+        size INTEGER NOT NULL DEFAULT 0,
+        path TEXT NOT NULL,
+        text TEXT NOT NULL DEFAULT '',
+        truncated INTEGER NOT NULL DEFAULT 0,
+        created_at REAL NOT NULL
+    );
+    CREATE INDEX chat_files_message ON chat_files(message_id);
+    CREATE INDEX chat_files_user ON chat_files(user_id, conversation_id);
+    ALTER TABLE conversations ADD COLUMN web_mode TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN sources TEXT NOT NULL DEFAULT '[]';
     """,
 ]
 

@@ -18,15 +18,15 @@ Hermes keeps everything (memory, sessions, skills, settings) in a *profile*: run
 own API server port and key.
 
 ```sh
-hermes profile create louis
-cat >> ~/.hermes/profiles/louis/.env <<'EOF'
+hermes profile create lepikouze
+cat >> ~/.hermes/profiles/lepikouze/.env <<'EOF'
 API_SERVER_ENABLED=true
 API_SERVER_HOST=0.0.0.0          # reachable from Oustal (default 127.0.0.1)
 API_SERVER_PORT=8643
-API_SERVER_KEY=<a long random key for Louis>
-OUSTAL_MCP_TOKEN=<the token Louis creates in Oustal, step 3>
+API_SERVER_KEY=<a long random key for this person>
+OUSTAL_MCP_TOKEN=<the token this person creates in Oustal, step 3>
 EOF
-hermes -p louis gateway          # logs "[API Server] API server listening on http://0.0.0.0:8643"
+hermes -p lepikouze gateway      # logs "[API Server] API server listening on http://0.0.0.0:8643"
 ```
 
 Do the same for the second person with another port (8644) and key. One container per person (the official Docker
@@ -59,7 +59,7 @@ In Oustal, the person opens **Account → Hermes access** and clicks **Create a 
 personal: each one reaches exactly what its owner may see and change, never another person's unshared data. The list
 shows when each token was created and last used, and **Revoke** stops it at once.
 
-In the person's Hermes profile, `~/.hermes/profiles/louis/config.yaml`:
+In the person's Hermes profile, `~/.hermes/profiles/lepikouze/config.yaml`:
 
 ```yaml
 mcp_servers:

@@ -65,6 +65,7 @@ class Target:
     provider: dict = field(default_factory=dict)
     system: str = ""                  # a custom model's instructions
     local: bool = False
+    vision: bool = False              # reads pictures (see :func:`vision_of`)
 
     @property
     def family(self):
@@ -221,7 +222,8 @@ def fetch_models(core, provider) -> list[dict]:
                 data = _get(core, url + "/models", headers, params)
                 for m in data.get("data") or []:
                     if m.get("id"):
-                        out.append({"id": str(m["id"]), "name": str(m.get("display_name") or m["id"]), "context": 0})
+                        out.append({"id": str(m["id"]), "name": str(m.get("display_name") or m["id"]), "context": 0,
+                                    "vision": True})
                 if not data.get("has_more") or not data.get("last_id"):
                     break
                 after = data["last_id"]
@@ -238,7 +240,8 @@ def fetch_models(core, provider) -> list[dict]:
                     if "generateContent" not in methods or not name:
                         continue
                     mid = name.split("/", 1)[1] if name.startswith("models/") else name
-                    out.append({"id": mid, "name": str(m.get("displayName") or mid), "context": int(m.get("inputTokenLimit") or 0)})
+                    out.append({"id": mid, "name": str(m.get("displayName") or mid), "context": int(m.get("inputTokenLimit") or 0),
+                                "vision": True})
                 token = data.get("nextPageToken")
                 if not token:
                     break
@@ -248,7 +251,8 @@ def fetch_models(core, provider) -> list[dict]:
             for m in items or []:
                 if isinstance(m, dict) and m.get("id"):
                     out.append({"id": str(m["id"]), "name": str(m.get("name") or m["id"]),
-                                "context": int(m.get("context_length") or m.get("max_context_length") or 0)})
+                                "context": int(m.get("context_length") or m.get("max_context_length") or 0),
+                                "vision": _declared_vision(m)})
     except (KeyError, TypeError, AttributeError, ValueError):
         raise LLMError("llm.err.json")
     seen, uniq = set(), []
@@ -257,6 +261,46 @@ def fetch_models(core, provider) -> list[dict]:
             seen.add(m["id"])
             uniq.append(m)
     return sorted(uniq, key=lambda m: m["name"].lower())
+
+
+def _declared_vision(m) -> bool | None:
+    """Whether an OpenAI-style catalogue entry says the model reads pictures: OpenRouter's
+    ``architecture.input_modalities``, a ``capabilities`` list (Ollama, LM Studio…), ``modalities``; None when it says
+    nothing (most local servers)."""
+    arch = m.get("architecture") if isinstance(m.get("architecture"), dict) else {}
+    for value in (arch.get("input_modalities"), m.get("input_modalities"), m.get("capabilities"), m.get("modalities")):
+        if isinstance(value, dict):
+            value = value.get("input") or [k for k, v in value.items() if v]
+        if isinstance(value, (list, tuple)):
+            return any(str(x).lower() in ("image", "images", "vision") for x in value)
+    mod = arch.get("modality") or m.get("modality")
+    if isinstance(mod, str) and "->" in mod:
+        return "image" in mod.split("->")[0]
+    return None
+
+
+# --- Pictures (chat attachments) ------------------------------------------------------------------------------------
+
+def vision_overrides(conn) -> dict:
+    """What the administrator ticked in "Choose models": ``{"p<id>:<model>": bool}``."""
+    return get_setting(conn, "ai_vision", {}) or {}
+
+
+def set_vision(conn, pid, values: dict):
+    """Keep the administrator's choice for the models of a provider (``{model id: bool}``)."""
+    current = {k: v for k, v in vision_overrides(conn).items() if not k.startswith(f"p{pid}:")}
+    for model, on in values.items():
+        current[ref_for(pid, model)] = bool(on)
+    set_setting(conn, "ai_vision", current)
+
+
+def model_vision(conn, pid, entry, overrides=None) -> bool:
+    """A provider model reads pictures: the administrator's choice, else what the provider says (False when unknown)."""
+    overrides = vision_overrides(conn) if overrides is None else overrides
+    ref = ref_for(pid, entry["id"])
+    if ref in overrides:
+        return bool(overrides[ref])
+    return bool(entry.get("vision"))
 
 
 def refresh(core, pid) -> dict:
@@ -332,22 +376,26 @@ def choices(core, conn, user=None, with_hermes=True) -> list[dict]:
     together (``p<id>``), then "custom", then "hermes"."""
     out = []
     provs = [p for p in all_providers(core, conn) if p["enabled"]]
+    overrides = vision_overrides(conn)
     for p in provs:
         for m in p["chat_models"]:
             out.append({"value": ref_for(p["id"], m["id"]), "label": m["name"] or m["id"], "model": m["id"],
                         "kind": "local" if p["local"] else "cloud", "group": f"p{p['id']}", "group_label": p["name"],
-                        "local": p["local"]})
+                        "local": p["local"], "vision": model_vision(conn, p["id"], m, overrides)})
+    vision = {c["value"]: c["vision"] for c in out}
     valid = {c["value"] for c in out}
     for cm in custom_models(conn, enabled_only=True):
-        if _canonical(core, conn, cm["base"], provs) in valid:
+        base = _canonical(core, conn, cm["base"], provs)
+        if base in valid:
             out.append({"value": f"c{cm['id']}", "label": cm["name"], "model": cm["name"], "kind": "custom", "group": "custom",
-                        "group_label": "", "local": False, "description": cm.get("description") or ""})
+                        "group_label": "", "local": False, "description": cm.get("description") or "",
+                        "vision": vision.get(base, False)})
     if with_hermes and user is not None:
         from .. import accounts
         hermes = accounts.get_integration(conn, core.sealer, user["id"], "hermes")
         if hermes.get("url"):
             out.append({"value": "hermes", "label": "Hermes", "model": "hermes", "kind": "hermes", "group": "hermes",
-                        "group_label": "", "local": False})
+                        "group_label": "", "local": False, "vision": False})
     return out
 
 
@@ -401,7 +449,8 @@ def resolve(core, conn, ref, user=None) -> Target | None:
     m = next((m for m in p["chat_models"] if m["id"] == model), None)
     if m is None:
         return None
-    return Target(ref=ref, kind="provider", model=model, label=m["name"] or model, provider=p, local=p["local"])
+    return Target(ref=ref, kind="provider", model=model, label=m["name"] or model, provider=p, local=p["local"],
+                  vision=model_vision(conn, p["id"], m))
 
 
 def label_of(core, conn, ref) -> str:

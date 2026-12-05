@@ -72,7 +72,7 @@
   <label class="o-field"><span class="o-label">{{ t('domus.field.warranty_months') }}</span>
     <input class="o-input" type="number" min="0" max="120" name="warranty_months" value="{{ it.warranty_months or '' if it else '' }}" placeholder="24" data-f="warranty_months"></label>
   <label class="o-field"><span class="o-label">{{ t('domus.field.warranty_end') }}</span>
-    <input class="o-input" type="date" name="warranty_end" value="{{ it.warranty_end or '' if it else '' }}"></label>
+    <input class="o-input" type="date" name="warranty_end" value="{{ it.warranty_end or '' if it else '' }}" data-f="warranty_end"></label>
   <label class="o-field"><span class="o-label">{{ t('domus.field.state') }}</span>
     <select class="o-select" name="state">{% for s in states %}<option value="{{ s }}"{% if (it.state if it else 'in_use') == s %} selected{% endif %}>{{ t('domus.state.' ~ s) }}</option>{% endfor %}</select></label>
 </div>

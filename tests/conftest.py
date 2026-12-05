@@ -14,10 +14,11 @@ sys.path.insert(0, str(ROOT))
 from oustal.appsys.store import publish_local  # noqa: E402
 from oustal.config import Config  # noqa: E402
 from oustal.main import create_app  # noqa: E402
+from oustal_sdk.testing import password_for  # noqa: E402
 
 HELLO = ROOT / "apps" / "hello"
 HELLO_OLD = ROOT / "tests" / "fixtures" / "hello-1.0.0"
-ADMIN = ("louis", "Sup3r-secret!")
+ADMIN = ("louis", password_for("louis"))
 
 
 @pytest.fixture
@@ -85,7 +86,7 @@ def admin_user(core):
         return accounts.by_username(conn, ADMIN[0])
 
 
-def make_member(core, username="claire", password="Membre-pass-1!", email="claire@example.org"):
+def make_member(core, username="claire", password=password_for("member"), email="claire@example.org"):
     from oustal import accounts
     with core.db.tx() as conn:
         uid = accounts.create(conn, username, password, role="member", display_name=username.title(), email=email)
@@ -96,7 +97,7 @@ def make_member(core, username="claire", password="Membre-pass-1!", email="clair
 def member_client(app, core):
     make_member(core)
     c = TestClient(app)
-    assert login(c, "claire", "Membre-pass-1!").status_code == 303
+    assert login(c, "claire", password_for("member")).status_code == 303
     return c
 
 

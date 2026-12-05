@@ -12,6 +12,7 @@ import pytest
 APP_DIR = Path(__file__).resolve().parent.parent
 ROOT = APP_DIR.parent.parent
 sys.path.insert(0, str(ROOT))
+from oustal_sdk.testing import password_for  # noqa: E402
 sys.path.insert(0, str(APP_DIR))          # pure modules (quick, recur) are tested directly
 
 
@@ -29,7 +30,7 @@ class Tasks:
         token = re.search(r'<meta name="csrf" content="([^"]+)"', page.text).group(1)
         return {"X-CSRF-Token": token, "X-Requested-With": "fetch"}
 
-    def add_user(self, username, password="Membre-pass-1!", add_app=True):
+    def add_user(self, username, password=password_for("member"), add_app=True):
         """Another account, signed in in its own client, with the app on its Apps page."""
         from fastapi.testclient import TestClient
         from oustal import accounts

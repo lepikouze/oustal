@@ -46,7 +46,7 @@
   (after the Trash's 30 days). "Download my notes" is now a .zip with notes.json and the pictures.
 
 ## 1.1.0
-- Needs core API 1.5 (lot 5 of Oustal v3: the assistant).
+- Needs core API 1.5 (the assistant).
 - "Suggest a title" in the note's ⋯ menu (decision 19): the local model proposes 2–6 words through the core's queue
   (`ctx.ai`); nothing changes until "Use this", then Undo in the toast.
 - AI actions: a note created by the assistant (and ticks it changed) can be taken back with "Undo these changes".
@@ -54,7 +54,7 @@
 - Fix: opening a note's address directly (`/n/<id>`, a reload) could show an empty dialog.
 
 ## 1.0.0
-- First version, needs core API 1.3 (lot 3 of Oustal v3) (published by the apps workflow from the v3 branch).
+- First version, needs core API 1.3.
 - Notes and checklists on coloured cards (12 colours, light and dark), masonry grid or single list (saved per person),
   "Pinned" / "Others" sections, manual order by drag and drop, selection bar (pin, colour, archive, delete, restore).
 - Composer "Take a note…" kept in the page until it closes (an empty draft vanishes), note dialog at `/n/<id>` with

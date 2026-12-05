@@ -15,6 +15,7 @@ import pytest
 APP_DIR = Path(__file__).resolve().parent.parent
 ROOT = APP_DIR.parent.parent
 sys.path.insert(0, str(ROOT))
+from oustal_sdk.testing import password_for  # noqa: E402
 APP = "/apps/calendar"
 
 
@@ -37,7 +38,7 @@ class Cal:
         token = re.search(r'<meta name="csrf" content="([^"]+)"', page.text).group(1)
         return {"X-CSRF-Token": token, "X-Requested-With": "fetch"}
 
-    def add_user(self, username, password="Membre-pass-1!", add_app=True, apps=("calendar",)):
+    def add_user(self, username, password=password_for("member"), add_app=True, apps=("calendar",)):
         from fastapi.testclient import TestClient
         from oustal import accounts
         with self.core.db.tx() as conn:
@@ -125,7 +126,7 @@ class Radicale:
         folder.mkdir(parents=True, exist_ok=True)
         self.port = _free_port()
         self.url = f"http://127.0.0.1:{self.port}/"
-        (folder / "users").write_text("alice:alice-secret\nbob:bob-secret\n")
+        (folder / "users").write_text(f"alice:{password_for('alice')}\nbob:{password_for('bob')}\n")
         (folder / "config").write_text(
             f"[server]\nhosts = 127.0.0.1:{self.port}\n[auth]\ntype = htpasswd\nhtpasswd_filename = {folder / 'users'}\n"
             f"htpasswd_encryption = plain\n[storage]\nfilesystem_folder = {folder / 'collections'}\n[rights]\ntype = owner_only\n"
@@ -145,7 +146,7 @@ class Radicale:
 
     def client(self, user="alice", password=None):
         dav = pure("caldav")
-        return dav.Client(self.url, user, password or f"{user}-secret")
+        return dav.Client(self.url, user, password or password_for(user))
 
     def make_calendar(self, name, user="alice", color="#3FA66B"):
         url = f"{self.url}{user}/{name.lower()}/"

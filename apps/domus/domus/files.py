@@ -5,15 +5,17 @@ Files are written once and never changed; one whose row is gone is removed by th
 undo, a rollback may bring the row back).
 
 For the AI: a picture reduced to 1600 px (JPEG, no metadata), and for a PDF its text (a light reader of the text
-operators, enough for invoices made by software) and its first embedded JPEG (a scanned page)."""
+operators with each font's encoding, enough for invoices made by software, see ``pdftext``) and its first embedded JPEG (a scanned page)."""
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import re
 import secrets
 import time
-import zlib
+
+from . import pdftext
 
 MAX_BYTES = 25 * 1024 * 1024
 MAX_PIXELS = 80_000_000
@@ -61,8 +63,8 @@ def _heic_to_jpeg(data: bytes) -> bytes:
         raise BadFile("image")
 
 
-def save(folder, data: bytes, orig_name="") -> dict:
-    """Write an uploaded file. Returns {stored, mime, size, orig_name, ext}. Raises BadFile."""
+def prepare(data: bytes, orig_name="") -> tuple[bytes, str, str]:
+    """(bytes as kept, type, name) of an uploaded file: a HEIC photo becomes a JPEG. Raises BadFile."""
     if not data or len(data) > MAX_BYTES:
         raise BadFile("size")
     kind = sniff(data)
@@ -72,13 +74,36 @@ def save(folder, data: bytes, orig_name="") -> dict:
         orig_name = re.sub(r"\.hei[cf]$", ".jpg", str(orig_name or ""), flags=re.I)
     if kind not in MIME:
         raise BadFile("type")
+    return data, kind, str(orig_name or "")
+
+
+def save(folder, data: bytes, orig_name="") -> dict:
+    """Write an uploaded file. Returns {stored, mime, size, orig_name, ext}. Raises BadFile."""
+    data, kind, orig_name = prepare(data, orig_name)
     name = f"{secrets.token_hex(16)}.{kind}"
     path = os.path.join(str(folder), name)
     tmp = path + ".part"
     with open(tmp, "wb") as fh:
         fh.write(data)
     os.replace(tmp, path)
-    return {"stored": name, "mime": MIME[kind], "size": len(data), "orig_name": str(orig_name or "")[:200], "ext": kind}
+    return {"stored": name, "mime": MIME[kind], "size": len(data), "orig_name": orig_name[:200], "ext": kind}
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def digest_of(folder, stored: str) -> str:
+    """The SHA-256 of a kept file ("" when it is gone). Nothing is stored: two files are compared only when their sizes
+    are equal, so a file is read only then."""
+    h = hashlib.sha256()
+    try:
+        with open(path_of(folder, stored), "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+    except FileNotFoundError:
+        return ""
+    return h.hexdigest()
 
 
 def path_of(folder, stored: str):
@@ -162,74 +187,15 @@ def _streams(data: bytes):
         yield m.group(1), data[start:end].rstrip(b"\r\n")
 
 
-def _unescape(s: bytes) -> str:
-    out, i = bytearray(), 0
-    while i < len(s):
-        c = s[i]
-        if c == 0x5C and i + 1 < len(s):                         # backslash
-            n = s[i + 1]
-            table = {ord("n"): 10, ord("r"): 13, ord("t"): 9, ord("b"): 8, ord("f"): 12, ord("("): 40, ord(")"): 41, 0x5C: 0x5C}
-            if n in table:
-                out.append(table[n])
-                i += 2
-                continue
-            m = re.match(rb"[0-7]{1,3}", s[i + 1:i + 4])
-            if m:
-                out.append(int(m.group(0), 8) & 0xFF)
-                i += 1 + len(m.group(0))
-                continue
-            i += 2
-            continue
-        out.append(c)
-        i += 1
-    raw = bytes(out)
-    if raw.startswith(b"\xfe\xff"):
-        return raw[2:].decode("utf-16-be", "ignore")
-    return raw.decode("cp1252", "ignore")
-
-
-_TEXT_OPS = re.compile(rb"\((?:\\.|[^\\)])*\)\s*(?:Tj|'|\")|\[(?:\((?:\\.|[^\\)])*\)|[^\]])*\]\s*TJ|T\*|Td|TD|ET|Tm", re.S)
-_STR = re.compile(rb"\(((?:\\.|[^\\)])*)\)", re.S)
-
-
 def pdf_text(data: bytes, limit=12000) -> str:
-    """The text of a PDF made by software (invoices, receipts), read from its text operators; "" for a scanned one."""
+    """The text of a PDF made by software (invoices, receipts), read from its text operators with each font's encoding
+    (``pdftext``); "" for a scanned one."""
     if sniff(data) != "pdf":
         return ""
-    parts: list[str] = []
-    for head, raw in _streams(data):
-        if re.search(rb"/Subtype\s*/Image", head) or b"/Length1" in head:      # pictures, embedded fonts
-            continue
-        if b"/FlateDecode" in head:
-            try:
-                raw = zlib.decompress(raw)
-            except zlib.error:
-                try:
-                    raw = zlib.decompressobj().decompress(raw)
-                except zlib.error:
-                    continue
-        elif b"/Filter" in head:
-            continue
-        if b"BT" not in raw:
-            continue
-        line: list[str] = []
-        for op in _TEXT_OPS.finditer(raw):
-            tok = op.group(0)
-            if tok in (b"T*", b"Td", b"TD", b"ET", b"Tm") or tok.endswith((b"Td", b"TD")):
-                if line:
-                    parts.append("".join(line))
-                    line = []
-                continue
-            for s in _STR.finditer(tok):
-                line.append(_unescape(s.group(1)))
-            if tok.rstrip().endswith(b"TJ"):
-                line.append("")
-        if line:
-            parts.append("".join(line))
-        if sum(len(p) for p in parts) > limit:
-            break
-    text = "\n".join(" ".join(p.split()) for p in parts if p.strip())
-    return text[:limit]
+    try:
+        return pdftext.text_of(data, limit)
+    except Exception:                                        # a PDF the light reader cannot follow: no text, not an error
+        return ""
 
 
 def pdf_image(data: bytes) -> bytes:

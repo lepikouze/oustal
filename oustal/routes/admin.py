@@ -1,18 +1,22 @@
 """Admin settings (reduced, see the spec "Compte et Réglages" § 4.2): users, LLM connection, Hermes per account,
-single sign-on and public address, e-mail, notifications, app store, usage (placeholder)."""
+single sign-on and public address, e-mail, notifications, app registries, usage (placeholder); General holds
+the instance's default language."""
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from .. import accounts, llm, mailer, notify, oidc, web
+from .. import accounts, i18n, integrations, llm, mailer, notify, oidc, web
+from ..appsys.store import StoreError
 from ..auth import Redirect, admin, core_of
 from ..db import get_setting, log_event, set_setting
 
 router = APIRouter()
-TABS = [("users", "users"), ("models", "sliders-horizontal"), ("hermes", "bot"), ("signin", "key-round"),
+TABS = [("general", "settings"), ("users", "users"), ("models", "sliders-horizontal"), ("assistant", "sparkles"), ("hermes", "bot"),
+        ("signin", "key-round"),
         ("email", "mail"), ("notifications", "bell"), ("apps", "blocks"), ("usage", "chart-column")]
 
 
@@ -23,17 +27,26 @@ def _page(request, user, tab, **extra):
 
 
 @router.get("/admin")
-def admin_root(request: Request, tab: str = "users", sub: str = "connections", user=Depends(admin)):
+def admin_root(request: Request, tab: str = "general", sub: str = "connections", user=Depends(admin)):
     if tab not in dict(TABS):
         raise HTTPException(404)
     core = core_of(request)
     extra = {}
+    if tab == "apps":
+        extra["registries"] = core.store.registries.all()
+        extra["bundled"] = core.store.bundled_versions()
+    elif tab == "general":
+        extra["default_lang"] = core.default_lang
     with core.db.tx() as conn:
         if tab == "users":
             extra["people"] = accounts.everyone(conn)
         elif tab == "models":
             from .models_admin import page_data
             extra.update(page_data(core, conn, request, sub))
+        elif tab == "assistant":
+            for name in ("searxng", "docling", "whisper"):
+                extra[name] = core.settings.public(name, conn)
+            extra["docs_url"] = DOCS_URL
         elif tab == "hermes":
             extra["people"] = [{**u, "hermes": accounts.get_integration(conn, core.sealer, u["id"], "hermes")}
                                for u in accounts.everyone(conn)]
@@ -51,13 +64,6 @@ def admin_root(request: Request, tab: str = "users", sub: str = "connections", u
             extra["telegram"] = core.settings.public("telegram", conn)
             extra["people"] = [{**u, "tg": accounts.get_integration(conn, core.sealer, u["id"], "telegram")}
                                for u in accounts.everyone(conn)]
-        elif tab == "apps":
-            extra["store"] = core.settings.public("store", conn)
-            extra["env_dir"] = core.config.store_dir
-            if core.config.store_url and core.config.store_owner:
-                extra["store"].update(kind="forgejo", url=core.config.store_url, owner=core.config.store_owner,
-                                      has_token=bool(core.config.store_token))
-            extra["bundled"] = core.store.bundled_versions()
         elif tab == "usage":
             from ..db import all_
             extra["people"] = {u["id"]: u for u in accounts.everyone(conn)}
@@ -142,6 +148,55 @@ async def users_edit(request: Request, uid: int, user=Depends(admin)):
             raise Redirect("/admin?tab=users")
     web.flash(request, key)
     raise Redirect("/admin?tab=users")
+
+
+# --- Assistant: web search, document reading, dictation (oustal.integrations) ---------------------------------------
+
+DOCS_URL = "https://github.com/lepikouze/oustal/blob/main/docs/integrations.md"
+FIELDS = {"searxng": ("url",), "docling": ("url", "api_key"), "whisper": ("url", "model", "api_key")}
+
+
+@router.post("/admin/assistant/{name}")
+async def assistant_save(request: Request, name: str, user=Depends(admin)):
+    """``action``: toggle (the switch), save, test (saves, then reaches the service)."""
+    if name not in FIELDS:
+        raise HTTPException(404)
+    core = core_of(request)
+    data = await web.form(request)
+    action = str(data.get("action", "save"))
+    back = "/admin?tab=assistant"
+    if action == "toggle":
+        core.settings.save(name, {"enabled": data.get("enabled") == "1"})
+        web.flash(request, "flash.saved")
+        raise Redirect(back)
+    values = {}
+    for field in FIELDS[name]:
+        values[field] = str(data.get(field, "")).strip()[:500]
+    try:
+        values["url"] = integrations.normalise_url(values["url"])
+    except integrations.IntegrationError as exc:
+        web.flash(request, exc.args[0], "err")
+        raise Redirect(back)
+    core.settings.save(name, values, clear=("api_key",) if data.get("clear_key") else ())
+    if action != "test":
+        web.flash(request, "flash.saved")
+        raise Redirect(back)
+    current = core.settings.get(name)
+    try:
+        if name == "searxng":
+            n = await asyncio.to_thread(integrations.test_search, core, current["url"])
+            web.flash(request, "integrations.test.search_ok", n=n)
+        elif name == "docling":
+            await asyncio.to_thread(integrations.test_docling, core, current["url"], current["api_key"])
+            web.flash(request, "integrations.test.ok")
+        else:
+            listed = await asyncio.to_thread(integrations.test_whisper, core, current["url"], current["api_key"],
+                                                          current["model"])
+            web.flash(request, "integrations.test.ok" if listed else "integrations.test.no_model",
+                      "ok" if listed else "err", model=current["model"])
+    except integrations.IntegrationError as exc:
+        web.flash(request, exc.args[0], "err")
+    raise Redirect(back)
 
 
 # --- Hermes per account (decision 6) ----------------------------------------------------------------------------------
@@ -276,39 +331,75 @@ async def notifications_save(request: Request, user=Depends(admin)):
     raise Redirect("/admin?tab=notifications")
 
 
-# --- App store ------------------------------------------------------------------------------------------------------
+# --- General -------------------------------------------------------------------------------------------------------
 
-@router.post("/admin/apps")
-async def apps_save(request: Request, user=Depends(admin)):
+@router.post("/admin/general")
+async def general_save(request: Request, user=Depends(admin)):
     core = core_of(request)
     data = await web.form(request)
-    if core.config.store_url and core.config.store_owner and data.get("action") != "test":
-        raise HTTPException(409)                    # forced by OUSTAL_STORE_URL / _OWNER: read-only
-    if core.config.store_url and core.config.store_owner:
-        core.store.invalidate()
-        try:
-            n = len(core.store.catalogue(refresh=True))
-            web.flash(request, "store.flash.reachable", n=n)
-        except Exception as exc:
-            web.flash(request, getattr(exc, "key", "store.err.unreachable"), "err", detail=getattr(exc, "detail", ""))
-        raise Redirect("/admin?tab=apps")
-    kind = str(data.get("kind", "forgejo"))
-    if kind not in ("forgejo", "local"):
+    lang = str(data.get("default_lang", ""))
+    if lang not in i18n.LANGS:
         raise HTTPException(400)
-    url = str(data.get("url", "")).strip().rstrip("/")
-    if url and not re.match(r"^https?://", url):
-        web.flash(request, "llm.err.url", "err")
-        raise Redirect("/admin?tab=apps")
-    core.settings.save("store", {"kind": kind, "url": url, "owner": str(data.get("owner", "")).strip(),
-                                 "token": str(data.get("token", "")).strip(), "dir": str(data.get("dir", "")).strip()},
-                       clear=("token",) if data.get("clear_token") else ())
-    core.store.invalidate()
-    if data.get("action") == "test":
+    core.set_default_lang(lang)
+    web.flash(request, "flash.saved")
+    raise Redirect("/admin?tab=general")
+
+
+# --- App registries --------------------------------------------------------------------------------------------------
+
+def _test_registry(request, core, source):
+    try:
+        reader = core.store.registries.reader(source)
+        if reader is None:
+            raise StoreError("store.err.unknown_registry", source)
+        n = len(reader.packages())
+        web.flash(request, "store.flash.reachable", n=n)
+    except StoreError as exc:
+        web.flash(request, exc.key, "err", detail=exc.detail)
+    except Exception as exc:                            # a registry never breaks the page
+        web.flash(request, "store.err.unreachable", "err", detail=str(exc)[:200])
+
+
+@router.post("/admin/registries")
+async def registries_save(request: Request, user=Depends(admin)):
+    """Add a registry (with the trust confirmation), test or remove one, set the official registry's token."""
+    core = core_of(request)
+    data = await web.form(request)
+    action = str(data.get("action", ""))
+    regs = core.store.registries
+    if action == "add":
+        kind = str(data.get("kind", ""))
+        if kind not in ("forgejo", "github", "local"):
+            raise HTTPException(400)
+        if data.get("trust") != "1":
+            web.flash(request, "admin.registries.err.trust", "err")
+            raise Redirect("/admin?tab=apps")
         try:
-            n = len(core.store.catalogue(refresh=True))
-            web.flash(request, "store.flash.reachable", n=n)
-        except Exception as exc:
-            web.flash(request, getattr(exc, "key", "store.err.unreachable"), "err", detail=getattr(exc, "detail", ""))
-    else:
+            source = regs.add(kind, str(data.get("address", "")), str(data.get("token", "")))
+        except StoreError as exc:
+            web.flash(request, exc.key, "err", detail=exc.detail)
+            raise Redirect("/admin?tab=apps")
+        address = regs.get(source)["address"]
+        with core.db.tx() as conn:
+            log_event(conn, "registry.added", user, request, by_admin=True, detail=f"{kind} {address}")
+        core.store.invalidate()
+        web.flash(request, "admin.registries.flash.added")
+    elif action.startswith("test:"):
+        _test_registry(request, core, action[5:])
+    elif action.startswith("remove:"):
+        source = action[7:]
+        desc = regs.get(source)
+        if desc is None or not desc["removable"]:
+            raise HTTPException(409)                    # the official registry, or one set by a variable
+        regs.remove(source)
+        with core.db.tx() as conn:
+            log_event(conn, "registry.removed", user, request, by_admin=True, detail=f"{desc['kind']} {desc['address']}")
+        core.store.invalidate()
+        web.flash(request, "admin.registries.flash.removed")
+    elif action == "official_token":
+        regs.set_official_token(str(data.get("token", "")), clear=bool(data.get("clear_token")))
+        core.store.invalidate()
         web.flash(request, "flash.saved")
+    else:
+        raise HTTPException(400)
     raise Redirect("/admin?tab=apps")

@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from playwright.sync_api import expect
 
-from conftest import oustal_server
+from conftest import ROOT, oustal_server
 from test_journey import MOBILE, Journey
 from test_lot1_journey import sign_in
 from test_lot3_journey import set_theme
@@ -107,7 +107,9 @@ def test_055_journey(browser, server055, shots):
     # Meals is not installed: its recent history.
     meals_news = page.locator('article[data-app="meals"] [data-store-news]')
     expect(meals_news.locator("summary")).to_have_text("Nouveautés récentes")
-    expect(meals_news).to_contain_text("2 gousses d'ail")
+    meals_version = re.search(r'^version = "([^"]+)"', (ROOT / "apps" / "meals" / "oustal-app.toml").read_text(), re.M).group(1)
+    expect(meals_news.locator("[data-news-version]").first).to_have_attribute("data-news-version", meals_version)
+    expect(meals_news.locator("[data-news-version]")).to_have_count(3)          # the three latest versions
     shot(folder, "01-store-update-news-light-desktop", page)
     with page.expect_navigation():
         card.locator('[data-action="update"]').click()

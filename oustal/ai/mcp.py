@@ -91,7 +91,7 @@ def handle(core, user, message):
     is_notification = "id" not in message
     if is_notification:
         return None
-    t = i18n.Translator(i18n.pick(user, "", core.config.default_lang))
+    t = i18n.Translator(i18n.pick(user, "", core.default_lang))
     if method == "initialize":
         wanted = str(params.get("protocolVersion") or "")
         version = wanted if wanted in PROTOCOL_VERSIONS else LATEST

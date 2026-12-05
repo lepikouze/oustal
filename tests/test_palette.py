@@ -8,6 +8,7 @@ import pytest
 
 from conftest import admin_user, token, write_app
 from oustal_sdk.when import describe, fold, parse
+from oustal_sdk.testing import password_for
 
 SAT = date(2026, 11, 28)          # a Saturday
 
@@ -163,7 +164,7 @@ def test_a_member_cannot_run_commands_of_apps_they_do_not_have(app, core):
     install_hello(core)
     make_member(core)
     claire = TestClient(app)
-    login(claire, "claire", "Membre-pass-1!")
+    login(claire, "claire", password_for("member"))
     r = claire.post("/api/palette/run", json={"command": "hello:new_greeting", "text": "x"}, headers={"X-CSRF-Token": token(claire)})
     assert r.status_code == 404
 
@@ -200,7 +201,7 @@ def test_settings_are_not_offered_to_members(app, core):
     from conftest import login, make_member
     make_member(core)
     claire = TestClient(app)
-    login(claire, "claire", "Membre-pass-1!")
+    login(claire, "claire", password_for("member"))
     assert pal(claire, "réglages")["sections"] == []
     assert links(pal(claire, "compte")) == ["/account"]
 

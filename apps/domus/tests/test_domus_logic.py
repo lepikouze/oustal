@@ -16,6 +16,7 @@ model = pure("model")
 vision = pure("vision")
 files = pure("files")
 views = pure("views")
+names = pure("names")
 
 TODAY = date(2026, 12, 4)
 
@@ -44,6 +45,8 @@ def test_pins_stay_inside_the_room():
     pins = logic.pins(room, items)
     assert pins[9] == (50.0, 60.0)
     assert all(logic.inside(pins[i], room["pts"]) for i in range(1, 6))
+    left = logic.pins(room, [{"id": 7, "pos_x": 900.0, "pos_y": 60.0}])      # a saved position the room no longer covers
+    assert logic.inside(left[7], room["pts"])
 
 
 def test_next_due():
@@ -125,6 +128,65 @@ def test_rooms_and_things_checks():
     assert vision.parse_json("rien") is None
 
 
+def test_level_names_that_stand_for_the_same_floor():
+    groups = [("RDC", "Rez-de-chaussée", "Rez de chaussée", "rez-de-chaussee", "Ground floor", "GF", "0", "Niveau 0", "NIVEAU : RDC", "R+0"),
+              ("R+1", "1er étage", "1ER ETAGE", "Premier étage", "Étage", "First floor", "1st floor", "1", "Niveau 1"),
+              ("R+2", "2e étage", "2ème étage", "Deuxième étage", "Second floor", "2nd floor", "2"),
+              ("Sous-sol", "sous sol", "SS", "Cave", "Basement", "-1", "R-1", "Niveau -1"),
+              ("Combles", "Grenier", "Attic")]
+    keys = []
+    for g in groups:
+        assert len({names.level_key(n) for n in g}) == 1, (g, [names.level_key(n) for n in g])
+        keys.append(names.level_key(g[0]))
+    assert len(set(keys)) == len(groups)
+    assert names.level_key("Mezzanine") not in keys and names.same_level("Mezzanine", "mezzanine")
+    levels = [{"id": 1, "name": "Rez-de-chaussée"}, {"id": 2, "name": "Étage"}]
+    assert names.find_level(levels, "RDC")["id"] == 1 and names.find_level(levels, "R+1")["id"] == 2
+    assert names.find_level(levels, "Sous-sol") is None
+
+
+def test_room_names_read_in_capitals_are_tidied():
+    cases = {"ENTREE": "Entrée", "SEJOUR": "Séjour", "DEGAGEMENTS": "Dégagements", "SALLE D'EAU": "Salle d'eau", "SALLE D’EAU": "Salle d'eau",
+             "CHAMBRE 1": "Chambre 1", "WC": "WC", "W.C.": "W.C.", "PL": "Placards", "PLACARDS": "Placards", "DEGT": "Dégagement",
+             "RANGEMENT/CELLIER": "Rangement / cellier", "LOGGIA/BALCON": "Loggia / balcon", "SALLE A MANGER": "Salle à manger",
+             "LIVING ROOM": "Living room", "BEDROOM 2": "Bedroom 2", "VERANDA": "Véranda", "SDB": "Salle de bains"}
+    for raw, want in cases.items():
+        assert names.tidy_room(raw) == want, (raw, names.tidy_room(raw))
+    for kept in ("Salle de bains", "Bains", "Chambre d'amis", "wc du haut", "Cuisine SUD", "12", ""):
+        assert names.tidy_room(kept) == kept
+
+
+def test_room_synonyms():
+    same = [("Bains", "SALLE DE BAINS", "Salle de bain", "Bathroom"), ("Douche", "Salle d'eau", "SALLE D'EAU", "SDE"),
+            ("Séjour", "Salon", "Living", "Living room"), ("Dégagement", "Dégagements", "Couloir", "DEGT"),
+            ("Placard", "Placards", "PL"), ("Cuisine", "Kitchen"), ("Chambre 1", "Bedroom 1", "CHAMBRE 1")]
+    for g in same:
+        assert len({names.room_key(n) for n in g}) == 1, (g, [names.room_key(n) for n in g])
+    assert len({names.room_key(g[0]) for g in same}) == len(same)
+    assert names.room_key("Chambre 1") != names.room_key("Chambre 2")
+    assert names.room_key("Palier") != names.room_key("Dégagement") and names.room_key("Entrée") != names.room_key("Séjour")
+
+
+def test_prefill_duplicates_and_levels():
+    raw = [{"name": "SALLE DE BAINS", "level": "RDC", "area": 3.49}, {"name": "SALLE D'EAU", "level": "RDC", "area": 2.07},
+           {"name": "DOUCHE", "level": "RDC", "area": None}, {"name": "Bains", "level": "RDC", "area": None},
+           {"name": "PL", "level": "RDC"}, {"name": "PLACARDS", "level": "RDC", "area": 4.5}, {"name": "DEGT", "level": "RDC"},
+           {"name": "Couloir", "level": "RDC"}, {"name": "WC", "level": "RDC", "area": 1.69}]
+    current = {"id": 7, "name": "Rez-de-chaussée"}
+    rooms = vision.check_rooms(raw, existing_names=[("Rez-de-chaussée", "Toilettes")], levels=[current], current=current)
+    by = {r["name"]: r for r in rooms}
+    assert list(by) == ["Salle de bains", "Salle d'eau", "Douche", "Bains", "Placards", "Dégagement", "Couloir"]   # WC = Toilettes
+    assert by["Douche"]["dup_of"] == "Salle d'eau" and by["Bains"]["dup_of"] == "Salle de bains"
+    assert [r["name"] for r in rooms if "dup_of" not in r] == ["Salle de bains", "Salle d'eau", "Placards", "Dégagement"]
+    assert by["Placards"]["area"] == 4.5 and by["Couloir"]["dup_of"] == "Dégagement"       # no area either side: the longest name
+    assert {r["level_id"] for r in rooms} == {7}
+    # Two floors: synonyms on different floors are two rooms; a room already there on another floor does not count.
+    rooms = vision.check_rooms([{"name": "WC", "level": "RDC"}, {"name": "Toilettes", "level": "R+1"}, {"name": "Douche", "level": "R+1"}],
+                               existing_names=[("Rez-de-chaussée", "Salle d'eau")], levels=[current], current=current)
+    assert [(r["name"], r["level"], r.get("level_id"), r.get("dup_of")) for r in rooms] == [
+        ("WC", "Rez-de-chaussée", 7, None), ("Toilettes", "R+1", None, None), ("Douche", "R+1", None, None)]
+
+
 def test_files(tmp_path):
     assert files.sniff(png()) == "png" and files.sniff(jpeg()) == "jpg" and files.sniff(pdf()) == "pdf" and files.sniff(b"GIF89a") == ""
     with pytest.raises(files.BadFile):
@@ -166,3 +228,91 @@ def test_plan_labels_fit_small_rooms():
     assert all(logic.inside((e[5], e[6]), big["pts"]) for e in logic.edges(big["pts"]))      # written inside the room
     two = logic.pins(small, [{"id": 1}, {"id": 2}])
     assert len(set(two.values())) == 2 and all(logic.inside(p, small["pts"]) for p in two.values())
+
+
+def test_pdf_text_follows_each_fonts_encoding():
+    from domus_kit import pdf_raw
+    helv = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /%s >>"
+    # MacRoman: 0x8E is "é", 0x88 "à", 0xDE the "fi" ligature (the bytes a Mac writes); WinAnsi: 0xE9 is "é".
+    content = (b"BT /F1 11 Tf 50 780 Td (Conservez pr\x8Ecieusement) Tj 0 -16 Td (cette facture \x88 l'of\xDE ce) Tj "
+               b"/F2 11 Tf 0 -16 Td (Garantie jusqu'au 01.12.2027, \xE9t\xE9 \x80) Tj ET")
+    text = files.pdf_text(pdf_raw(content, {"F1": helv % b"MacRomanEncoding", "F2": helv % b"WinAnsiEncoding"}))
+    assert "Conservez précieusement" in text and "à l'office" in text and "Garantie jusqu'au 01.12.2027, été €" in text
+    assert text.count("\n") == 2
+    # StandardEncoding: 0xAE and 0xAF are the fi / fl ligatures, 0x27 a right quote.
+    text = files.pdf_text(pdf_raw(b"BT /F1 9 Tf (\xAEche d'entretien, \xAFexible) Tj ET", {"F1": helv % b"StandardEncoding"}))
+    assert text == "fiche d’entretien, flexible"
+    # /Differences: glyph names give the letters (accents, ligatures, uniXXXX), the rest of WinAnsi stays.
+    enc = b"<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [1 /eacute /fi /egrave 4 /uni00E7 /f_l /ccedilla] >>"
+    font = b"<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Fictive /Encoding 6 0 R >>"
+    text = files.pdf_text(pdf_raw(b"BT /F1 9 Tf [(R\x01paration) -300 (\x02ltre \x03 la)] TJ (\x04a \x05eur \x06a) ' ET", {"F1": font}, extra=[enc]))
+    assert text == "Réparation filtre è la\nça fleur ça"
+    # A two-byte font with a /ToUnicode map (hex strings), and a TJ array with kerning.
+    cmap = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <0000> <FFFF> endcodespacerange "
+            b"2 beginbfchar <0001> <0047> <0002> <FB01> endbfchar 1 beginbfrange <0010> <0012> <00E9> endbfrange endcmap end end")
+    tu = b"<< /Length %d >>\nstream\n" % len(cmap) + cmap + b"\nendstream"
+    font = b"<< /Type /Font /Subtype /Type0 /BaseFont /ABCDEF+Fictive /Encoding /Identity-H /ToUnicode 6 0 R >>"
+    text = files.pdf_text(pdf_raw(b"BT /F1 9 Tf [<0001> 20 <00020011>] TJ <0012> Tj ET", {"F1": font}, extra=[tu]))
+    assert text == "Gfiêë"
+    # No page tree to follow (a damaged file): every text stream is read as WinAnsi; a stream without text gives "".
+    raw = pdf_raw(b"BT /F1 9 Tf (Facture n\xB0 12) Tj ET", {"F1": helv % b"WinAnsiEncoding"}).replace(b"/Type /Page ", b"/Type /Leaf ")
+    assert files.pdf_text(raw) == "Facture n° 12"
+    assert files.pdf_text(pdf_raw(b"0 0 m 10 10 l S", {})) == "" and files.pdf_text(b"%PDF-1.4 garbage (((") == ""
+
+
+def test_warranty_end_read_on_an_invoice():
+    text = "FACTURE du 01.12.2025\nAspirateur balai\nTotal 199,00 EUR\nGarantie Réparation jusqu'au 01.12.2027"
+    base = {"name": "Aspirateur", "bought_on": "2025-12-01", "price": 199}
+    # The model gives the end date: kept, written in the text, in the future (unlike a purchase).
+    out, dropped = vision.check_invoice({**base, "warranty_end": "2027-12-01"}, text, TODAY)
+    assert out["warranty_end"] == "2027-12-01" and out["bought_on"] == "2025-12-01" and not dropped
+    # Consistent length and end: both kept; inconsistent: the written end wins.
+    out, _d = vision.check_invoice({**base, "warranty_end": "2027-12-01", "warranty_months": 24}, text, TODAY)
+    assert out["warranty_months"] == 24 and out["warranty_end"] == "2027-12-01"
+    out, _d = vision.check_invoice({**base, "warranty_end": "2027-12-01", "warranty_months": 12}, text, TODAY)
+    assert "warranty_months" not in out and out["warranty_end"] == "2027-12-01"
+    # Not written, before the purchase, too far ahead, not a date: dropped.
+    for bad in ("2028-12-01", "2025-11-01", "2050-01-01", "bientôt"):
+        out, dropped = vision.check_invoice({**base, "warranty_end": bad}, text + "\n2025-11-01 2050-01-01", TODAY)
+        assert "warranty_end" in dropped, bad
+        assert out.get("warranty_end") in (None, "2027-12-01")       # the code still reads the written one
+    # The model says nothing about the warranty: the code finds it in the text.
+    out, dropped = vision.check_invoice(base, text, TODAY)
+    assert out["warranty_end"] == "2027-12-01" and "warranty_months" not in out
+    out, _d = vision.check_invoice("not json", text, TODAY)
+    assert out == {"warranty_end": "2027-12-01"}
+    # Other ways of writing it.
+    cases = {
+        "Produit garanti jusqu'au 15/06/2028": {"warranty_end": "2028-06-15"},
+        "Fin de garantie : 1er mars 2029": {"warranty_end": "2029-03-01"},
+        "Warranty valid until March 3, 2028": {"warranty_end": "2028-03-03"},
+        "Warranty expiry date: 2028-04-30": {"warranty_end": "2028-04-30"},
+        "Garantie 2 ans pièces et main d'œuvre": {"warranty_months": 24},
+        "Garantie constructeur : 6 mois": {"warranty_months": 6},
+        "2-year warranty": {"warranty_months": 24},
+        "Total 12 ans d'expérience": {},
+    }
+    for sentence, want in cases.items():
+        assert vision.warranty_in_text(sentence) == want, sentence
+    out, _d = vision.check_invoice({"name": "Four", "bought_on": "2025-12-01"}, "FACTURE du 01.12.2025\nGarantie 2 ans", TODAY)
+    assert out["warranty_months"] == 24 and "warranty_end" not in out
+
+
+def test_pdf_text_in_forms_and_never_less_than_before():
+    from domus_kit import pdf_raw
+
+    def stream(head: bytes, body: bytes) -> bytes:
+        return b"<< " + head + b" /Length %d >>\nstream\n" % len(body) + body + b"\nendstream"
+    win = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+    mac = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /MacRomanEncoding >>"
+    # The page draws form 6 (its own MacRoman font 7), which draws form 8 (no resources: its parent's) and itself (a cycle).
+    form = stream(b"/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /Font << /F9 7 0 R >> /XObject << /Fm2 8 0 R /Fm1 6 0 R >> >>",
+                  b"BT /F9 9 Tf (Conservez pr\x8Ecieusement \x88 l'of\xDE ce) Tj ET /Fm2 Do /Fm1 Do")
+    inner = stream(b"/Type /XObject /Subtype /Form /BBox [0 0 595 842]", b"BT /F9 9 Tf (Garantie R\x8Eparation jusqu'au 01.12.2027) Tj ET")
+    raw = pdf_raw(b"BT /F1 9 Tf (FACTURE du 01.12.2025) Tj ET q /Fm1 Do Q", {"F1": win}, extra=[form, mac, inner], xobjects={"Fm1": 6})
+    assert files.pdf_text(raw) == "FACTURE du 01.12.2025\nConservez précieusement à l'office\nGarantie Réparation jusqu'au 01.12.2027"
+    # Text the page structure does not reach (a stream no page draws): the flat read of 1.0 wins, never less text.
+    orphan = stream(b"", b"BT /F1 9 Tf (Mentions l\xE9gales, conditions de garantie et de retour du produit) Tj ET")
+    raw = pdf_raw(b"BT /F1 9 Tf (A) Tj ET", {"F1": win}, extra=[orphan])
+    text = files.pdf_text(raw)
+    assert "Mentions légales, conditions de garantie" in text and len(text) >= len(pure("pdftext").flat_text(raw))

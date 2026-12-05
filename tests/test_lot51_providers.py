@@ -15,6 +15,7 @@ from ai_kit import add_provider, events, kinds, last, post_json, send, setup_ai
 from conftest import ADMIN, login, token
 from fake_llm import FakeLLM
 from oustal.ai import providers
+from oustal_sdk.testing import password_for
 
 
 @pytest.fixture
@@ -90,7 +91,7 @@ def test_provider_crud_and_encrypted_key(house, fakes):
     assert p["name"] == "Anthropic maison" and providers.api_key(core, p) == "sk-ant-secret-key-1234"   # empty keeps the key
     # A member cannot touch providers
     m = TestClient(house.app)
-    login(m, "claire", "Membre-pass-1!")
+    login(m, "claire", password_for("member"))
     assert m.post("/admin/providers/1", data={"_csrf": token(m), "action": "delete"}).status_code == 403
     r = c.post("/admin/providers/1", data={"_csrf": token(c), "action": "delete"}, follow_redirects=False)
     assert r.status_code == 303, r.text

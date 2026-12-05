@@ -84,6 +84,11 @@ def delete(conn, user_id, conv_id):
     conn.execute("DELETE FROM conversations WHERE id = ?", (conv_id,))
 
 
+def set_web_mode(conn, user_id, conv_id, mode):
+    get(conn, user_id, conv_id)
+    conn.execute("UPDATE conversations SET web_mode = ? WHERE id = ?", (mode, conv_id))
+
+
 def keep(conn, user_id, conv_id):
     """A temporary chat becomes a normal one."""
     get(conn, user_id, conv_id)
@@ -101,21 +106,30 @@ def purge_expired(conn, now=None) -> int:
 
 
 def add_message(conn, conv_id, role, content, model="", tools=None, status="done", error="", prompt_tokens=0,
-                completion_tokens=0) -> int:
+                completion_tokens=0, sources=None) -> int:
     cur = conn.execute("INSERT INTO messages(conversation_id, role, content, tools, model, status, error, prompt_tokens, "
-                       "completion_tokens, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                       "completion_tokens, sources, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                        (conv_id, role, content, json.dumps(tools or [], default=str), model, status, error, prompt_tokens,
-                        completion_tokens, time.time()))
+                        completion_tokens, json.dumps(sources or [], ensure_ascii=False), time.time()))
     touch(conn, conv_id)
     return cur.lastrowid
+
+
+def _decode(conn, rows):
+    """Tools and sources decoded, the attached files (``files``: rows of ``chat_files``) added."""
+    from .files import of_messages
+    attached = of_messages(conn, [r["id"] for r in rows if r["role"] == "user"])
+    for r in rows:
+        r["tools"] = json.loads(r["tools"] or "[]")
+        r["sources"] = json.loads(r.get("sources") or "[]")
+        r["files"] = attached.get(r["id"], [])
+    return rows
 
 
 def messages(conn, conv_id, limit=500):
     rows = all_(conn, "SELECT * FROM (SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id",
                 conv_id, limit)
-    for r in rows:
-        r["tools"] = json.loads(r["tools"] or "[]")
-    return rows
+    return _decode(conn, rows)
 
 
 def message(conn, user_id, message_id):
@@ -123,8 +137,7 @@ def message(conn, user_id, message_id):
                     "WHERE m.id = ? AND c.user_id = ?", message_id, user_id)
     if not row:
         raise NotFound(message_id)
-    row["tools"] = json.loads(row["tools"] or "[]")
-    return row
+    return _decode(conn, [row])[0]
 
 
 def delete_from(conn, conv_id, message_id):

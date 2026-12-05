@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from conftest import admin_user, make_member, login, token, write_app
 from oustal import notify
 from oustal.appsys.store import publish_local
+from oustal_sdk.testing import password_for
 
 
 def install_hello(core, version="1.2.0"):
@@ -96,7 +97,7 @@ def test_each_person_sees_only_their_data_and_their_apps(app, client, core):
     client.post("/apps/hello/add", data={"_csrf": token(client), "text": "à Louis"})
     make_member(core)
     claire = TestClient(app)
-    login(claire, "claire", "Membre-pass-1!")
+    login(claire, "claire", password_for("member"))
     # Not on her page yet: no card, no search results, but the store lets her add it.
     assert claire.get("/api/today/cards").json()["cards"] == []
     assert "/my-apps/hello/add" in claire.get("/apps/store").text

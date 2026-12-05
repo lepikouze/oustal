@@ -31,8 +31,10 @@ def page_data(core, conn, request, sub):
     if sub not in SUBS:
         raise HTTPException(404)
     provs = providers.all_providers(core, conn)
+    overrides = providers.vision_overrides(conn)
     for p in provs:
         p["masked"] = providers.masked(core, p)
+        p["vision"] = {m["id"]: providers.model_vision(conn, p["id"], m, overrides) for m in p["catalogue"]}
     out = {"sub": sub, "subs": SUBS, "providers": provs, "kinds": providers.KINDS}
     if sub == "connections":
         out["queues"] = {p["id"]: core.ai.queue_for(p["url"]).status() for p in provs if p["local"]}
@@ -102,6 +104,10 @@ async def provider_action(request: Request, pid: int, user=Depends(admin)):
             ids = {m["id"] for m in p["catalogue"]}
             picked = [m for m in data.getlist("models") if m in ids]
             providers.update(core, conn, pid, selected=None if set(picked) == ids else picked)
+            ticked = set(data.getlist("vision"))
+            # only what differs from what the provider says is kept as the administrator's choice
+            providers.set_vision(conn, pid, {m["id"]: m["id"] in ticked for m in p["catalogue"]
+                                             if (m["id"] in ticked) != bool(m.get("vision"))})
             web.flash(request, "providers.flash.selected", n=len(picked))
         elif action == "edit":
             try:

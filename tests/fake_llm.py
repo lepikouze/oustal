@@ -11,6 +11,9 @@ It streams Server-Sent Events like the real thing. What it answers is decided by
 - "les événements / les tâches / les notes avec l'étiquette X" (or "events / tasks / notes tagged X") →
   ``calendar__list_events`` (the next 300 days), ``tasks__find_tasks`` or ``notes__find_notes`` with ``tag``, then a
   sentence naming what came back;
+- web search (0.6.1): "cherche sur le web X" / "search the web for X" with a ``web_search`` tool → that call, then an
+  answer citing [1]; web results in the system prompt ("always" mode) → an answer citing [1] and [2]; attached files
+  (``<file name="…">``) and pictures → an answer naming them and counting the pictures;
 - "lent" / "slow" → words sent slowly; "occupé" / "busy" → HTTP 503 twice first; "panne" / "crash" → HTTP 500;
 - anything else → "Réponse de <model> : …" written in a few chunks.
 
@@ -299,6 +302,18 @@ class FakeLLM:
             return {"progress": progress, "chunks": ["Hermes ici : ", "j'ai bien reçu ", "« " + first_user[:60] + " »."]}
         if last.get("role") == "tool":
             return self._after_tool(msgs, low)
+        if "Web search results for" in system:
+            return {"chunks": ["D'après le web, ", "voici la réponse [1] ", "et un complément [2]."]}
+        names = [t.get("function", {}).get("name") for t in body.get("tools") or []]
+        m = re.search(r"(?:cherche sur le web|search the web for)\s*:?\s*(.+)", first_user, re.I)
+        if m and "web_search" in names:
+            return {"tool_calls": [{"name": "web_search", "arguments": {"query": m.group(1).strip()}}]}
+        files = re.findall(r'<file name="([^"]+)">', first_user)
+        if files or body.get("pictures"):
+            seen = ", ".join(files) or "aucun"
+            first_line = re.search(r'<file name="[^"]+">\n([^\n]*)', first_user)
+            return {"chunks": [f"Fichiers lus : {seen}. ", f"Images vues : {body.get('pictures', 0)}. ",
+                               f"Début : {first_line.group(1)[:60] if first_line else ''}"]}
         if "panne" in low or "crash" in low:
             return {"status": 500}
         if "occupé" in low or "busy" in low:
@@ -351,6 +366,8 @@ class FakeLLM:
             if not found:
                 return {"chunks": ["Je ne trouve rien avec cette étiquette."]}
             return {"chunks": ["J'ai trouvé : ", ", ".join(str(x.get("title")) for x in found) + "."]}
+        if last_call == "web_search":
+            return {"chunks": ["Selon le premier résultat [1], ", "c'est ensoleillé."]}
         if "said no" in result or "error" in result:
             return {"chunks": ["D'accord, je n'ai rien fait."]}
         if last_call == "tasks__delete_tasks":

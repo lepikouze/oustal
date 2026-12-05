@@ -6,6 +6,7 @@ import httpx
 
 from conftest import admin_user, make_member, token
 from oustal import accounts
+from oustal_sdk.testing import password_for
 
 
 def models_server(models, status=200, seen=None):
@@ -164,20 +165,21 @@ def test_smtp_settings_and_test_mail(client, core, monkeypatch):
 
     monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
     client.post("/admin/email", data={"_csrf": token(client), "action": "test", "host": "smtp.lan", "port": "587",
-                                      "username": "oustal", "password": "mail-pw", "from_addr": "oustal@example.org",
+                                      "username": "oustal", "password": password_for("mail"), "from_addr": "oustal@example.org",
                                       "from_name": "Oustal", "starttls": "1", "test_to": "louis@example.org"})
-    assert sent == [("connect", "smtp.lan", 587), ("starttls",), ("login", "oustal", "mail-pw"),
+    assert sent == [("connect", "smtp.lan", 587), ("starttls",), ("login", "oustal", password_for("mail")),
                     ("send", "louis@example.org", "Oustal <oustal@example.org>")]
-    assert "mail-pw" not in raw_settings(core, "smtp")
-    assert "mail-pw" not in client.get("/admin?tab=email").text
+    assert password_for("mail") not in raw_settings(core, "smtp")
+    assert password_for("mail") not in client.get("/admin?tab=email").text
 
 
 def test_store_and_telegram_settings_are_sealed(client, core):
-    client.post("/admin/apps", data={"_csrf": token(client), "action": "save", "kind": "forgejo",
-                                     "url": "https://git.example.org/", "owner": "louis", "token": "pkg-token"})
-    conf = core.settings.get("store")
-    assert conf["url"] == "https://git.example.org" and conf["token"] == "pkg-token"
-    assert "pkg-token" not in raw_settings(core, "store")
+    client.post("/admin/registries", data={"_csrf": token(client), "action": "add", "kind": "forgejo", "trust": "1",
+                                           "address": "https://git.example.org/lepikouze/", "token": "pkg-token"})
+    row = next(r for r in core.store.registries.rows() if r["kind"] == "forgejo")
+    assert row["address"] == "https://git.example.org/lepikouze" and core.store.registries.reader(row["id"]).token == "pkg-token"
+    with core.db.tx() as conn:
+        assert "pkg-token" not in conn.execute("SELECT token FROM registries").fetchone()[0]
     client.post("/admin/notifications", data={"_csrf": token(client), "action": "bot", "bot_token": "123:ABC"})
     assert core.settings.get("telegram")["bot_token"] == "123:ABC" and "123:ABC" not in raw_settings(core, "telegram")
     client.post("/admin/notifications", data={"_csrf": token(client), "action": "bot", "bot_token": "", "clear_token": "1"})

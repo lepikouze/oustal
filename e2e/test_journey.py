@@ -9,8 +9,9 @@ from __future__ import annotations
 import re
 
 from playwright.sync_api import expect
+from oustal_sdk.testing import password_for
 
-ADMIN = {"username": "louis", "display_name": "Louis", "email": "louis@example.org", "password": "Sup3r-secret!"}
+ADMIN = {"username": "louis", "display_name": "Louis", "email": "louis@example.org", "password": password_for("louis")}
 DESKTOP = {"width": 1440, "height": 900}
 MOBILE = {"width": 390, "height": 844}
 
@@ -162,6 +163,9 @@ def test_lot0_journey(browser, server, shots, models_server):
 
     # 7. Admin settings: users, then the LLM server (a fake OpenAI-compatible server here).
     j.go("/admin")
+    expect(page.locator('.o-tab.is-current[data-tab="general"]')).to_be_visible()     # 0.6.0: General comes first
+    expect(page.locator("[data-default-lang]")).to_have_value("fr")
+    j.go("/admin?tab=users")
     expect(page.locator(".o-table")).to_contain_text("louis")
     j.shot("11-admin-users-light-desktop")
     page.locator('[data-dialog="dlg-create-user"]').click()
@@ -169,7 +173,7 @@ def test_lot0_journey(browser, server, shots, models_server):
     dialog.locator('input[name="username"]').fill("claire")
     dialog.locator('input[name="display_name"]').fill("Claire")
     dialog.locator('input[name="email"]').fill("claire@example.org")
-    dialog.locator('input[name="password"]').fill("Claire-pass-1!")
+    dialog.locator('input[name="password"]').fill(password_for("claire"))
     j.shot("12-admin-create-user-light-desktop")
     dialog.locator('button[type="submit"]').click()
     expect(page.locator(".o-table")).to_contain_text("claire")

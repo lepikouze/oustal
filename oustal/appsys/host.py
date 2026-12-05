@@ -144,7 +144,7 @@ class CoreAppContext(AppContext):
         self.app_version = loaded.manifest.version
         self.request = request
         lang = i18n.pick(user, request.headers.get("accept-language", "") if request is not None else "",
-                         host.core.config.default_lang)
+                         host.core.default_lang)
         self.lang = lang
         self.user = (User(id=user["id"], username=user["username"], name=user["name"], lang=lang, role=user["role"])
                      if user else None)
@@ -275,7 +275,7 @@ class CoreAppContext(AppContext):
 
     # --- Core API 1.4 -----------------------------------------------------------------------------------------------------
     def _sealer(self):
-        return security.Sealer(self._host.core.config.secret_key() + ":app:" + self.app_id)
+        return security.Sealer(self._host.core.config.secret_key + ":app:" + self.app_id)
 
     def seal(self, value):
         return self._sealer().seal(value or "")
@@ -474,7 +474,7 @@ class AppHost:
         """Apps on the person's Apps page, in their order, with manifest info (loaded or not)."""
         rows = all_(conn, "SELECT ua.*, a.manifest, a.state, a.version FROM user_apps ua JOIN apps a ON a.id = ua.app_id "
                           "WHERE ua.user_id = ? AND a.state != 'removed' ORDER BY ua.position, ua.app_id", user["id"])
-        lang = i18n.pick(user, "", self.core.config.default_lang)
+        lang = i18n.pick(user, "", self.core.default_lang)
         out = []
         for r in rows:
             m = json.loads(r["manifest"] or "{}")
@@ -495,7 +495,7 @@ class AppHost:
     # --- What apps provide to the core ---------------------------------------------------------------------------
     def translator(self, app_id, user):
         loaded = self.loaded[app_id]
-        return i18n.Translator(i18n.pick(user, "", self.core.config.default_lang), loaded.catalogues)
+        return i18n.Translator(i18n.pick(user, "", self.core.default_lang), loaded.catalogues)
 
     def today_sections(self, user):
         """The Today cards the person's apps can show (for Customise and the grid order), in default order."""
@@ -518,7 +518,7 @@ class AppHost:
     def today_cards(self, user):
         """Cards of the person's apps, each tagged with its section key (``app`` or ``app.section``)."""
         cards = []
-        lang = i18n.pick(user, "", self.core.config.default_lang)
+        lang = i18n.pick(user, "", self.core.default_lang)
         for app_id in self.user_app_ids(user):
             loaded = self.loaded.get(app_id)
             if loaded is None or loaded.spec.today is None:
@@ -576,7 +576,7 @@ class AppHost:
         """``[(app_id, app name, AccountEntry)]``: the connected services of the person's apps (core API 1.6), for the
         account page. An app that raises loses its entries, never the page."""
         out = []
-        lang = i18n.pick(user, "", self.core.config.default_lang)
+        lang = i18n.pick(user, "", self.core.default_lang)
         for app_id in self.user_app_ids(user):
             loaded = self.loaded.get(app_id)
             if loaded is None or getattr(loaded.spec, "account", None) is None:
@@ -623,7 +623,7 @@ class AppHost:
         if not query:
             return []
         results = []
-        lang = i18n.pick(user, "", self.core.config.default_lang)
+        lang = i18n.pick(user, "", self.core.default_lang)
         for app_id in self.user_app_ids(user):
             loaded = self.loaded.get(app_id)
             if loaded is None or loaded.spec.search is None:

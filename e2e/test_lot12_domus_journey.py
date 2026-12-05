@@ -112,7 +112,8 @@ def pdf(lines):
 
 
 INVOICE = ["ELECTRO EXEMPLE - 3 rue Fictive, 99000 Exempleville", "FACTURE N. 2026-0412", "Date : 14/03/2025",
-           "Refrigerateur combine Frigexemple FX-300", "N. de serie : FX300-778812", "Garantie constructeur 24 mois", "Total TTC : 649,00 EUR"]
+           "Refrigerateur combine Frigexemple FX-300", "N. de serie : FX300-778812", "Garantie constructeur 24 mois", "Total TTC : 649,00 EUR",
+           "Garantie reparation jusqu'au 14.03.2027"]
 
 
 # --- Helpers ---------------------------------------------------------------------------------------------------------------------------
@@ -247,12 +248,20 @@ def test_domus_journey(browser, server_domus, domus_shots, fake_llm):
         page.mouse.click(img["x"] + img["width"] - 2, img["y"] + img["height"] / 2)
     assert got.value.status < 400, got.value.text()
     settle(page)
-    fake_llm.script.append({"chunks": ['```json\n[{"name": "Chambre 1", "level": "", "area": 12.4}, {"name": "Chambre 2", "area": 10.8}, '
-                                       '{"name": "Salle d\'eau", "area": 4.6}, {"name": "Palier", "area": null}, {"name": "Placard", "area": null}]\n```']})
+    # The plan says "ÉTAGE" in capitals; its shower room is in the table of areas and drawn as "DOUCHE": the duplicate
+    # comes unticked, the capitals are tidied, and every room goes on the level shown.
+    fake_llm.script.append({"chunks": ['```json\n[{"name": "CHAMBRE 1", "level": "ÉTAGE", "area": 12.4}, {"name": "Chambre 2", "area": 10.8}, '
+                                       '{"name": "SALLE D\'EAU", "level": "ÉTAGE", "area": 4.6}, {"name": "PALIER", "area": null}, '
+                                       '{"name": "Placard", "area": null}, {"name": "DOUCHE", "level": "ÉTAGE", "area": null}]\n```']})
     page.locator('[data-testid="ed-ai"]').click()
     ai = page.locator("#dm-ai-rooms")
     expect(ai).to_be_visible()
-    expect(ai.locator("li")).to_have_count(5)
+    expect(ai.locator("li")).to_have_count(6)
+    expect(ai.locator("li input[data-name]").nth(0)).to_have_value("Chambre 1")
+    dup = ai.locator('[data-testid="ai-room-dup"]')
+    expect(dup).to_have_count(1)
+    expect(dup.locator("input[data-tick]")).not_to_be_checked()
+    expect(dup).to_contain_text("Salle d'eau")
     ai.locator("li").nth(4).locator("input[data-tick]").uncheck()             # the cupboard is not a room here
     shot(folder, "05-plan-ai-rooms-desktop", page)
     with page.expect_navigation(url=re.compile(rf"level={lid_up}&edit=1$")):         # the editor again, out of scale mode
@@ -261,6 +270,7 @@ def test_domus_journey(browser, server_domus, domus_shots, fake_llm):
     settle(page)
     rooms_up = {r["name"]: r for r in tool(j, "list_places", {})["places"][0]["rooms"] if r["level"] == "Étage"}
     assert set(rooms_up) == {"Chambre 1", "Chambre 2", "Salle d'eau", "Palier"}, rooms_up
+    assert [lv["name"] for lv in tool(j, "list_places", {})["places"][0]["levels"]] == ["Rez-de-chaussée", "Étage"]
     assert rooms_up["Chambre 1"]["area_m2"] == 12.4
     # The shapes stay to draw: the first bedroom from its dimensions (saved a moment later).
     ed.locator('[data-testid="ed-room"]').select_option(label="Chambre 1")
@@ -301,12 +311,24 @@ def test_domus_journey(browser, server_domus, domus_shots, fake_llm):
     expect(add.locator('[data-testid="item-name"]')).to_have_value("Réfrigérateur combiné")
     expect(add.locator('[data-f="serial"]')).to_have_value("FX300-778812")
     expect(add.locator('[data-f="price"]')).to_have_value("649")
+    expect(add.locator('[data-f="warranty_end"]')).to_have_value("2027-03-14")          # the end written on the invoice
     add.locator('[data-testid="where"]').select_option(label="Cuisine")
+    # The file read is already attached: a chip says so, and the same file in "Joindre" is refused.
+    chip = add.locator('[data-testid="read-paper"]')
+    expect(chip).to_have_count(1)
+    expect(chip).to_contain_text("facture-frigo.pdf")
+    expect(chip).to_contain_text("déjà jointe")
+    add.locator('[data-testid="item-paper"]').set_input_files({"name": "facture-frigo.pdf", "mimeType": "application/pdf", "buffer": pdf(INVOICE)})
+    expect(add.locator("[data-plain-msg]")).to_be_visible()
+    assert add.locator('[data-testid="item-paper"]').evaluate("el => el.files.length") == 0
+    add.locator("[data-plain-msg]").scroll_into_view_if_needed()
     shot(folder, "07-item-add-ai-desktop", page)
+    add.locator(".o-dialog-body").screenshot(path=str(folder / "07b-item-add-read-chip-desktop.png"), animations="disabled")
     submit(page, add.locator('[data-testid="item-save"]'), f"/p/{pid}/items")
     expect(page).to_have_url(re.compile(r"/i/\d+"))
     expect(page.locator('[data-testid="item-where"]')).to_contain_text("Cuisine")
     expect(page.locator(".dm-page")).to_contain_text("Facture frigo")
+    expect(page.locator('a[data-testid^="paper-"]')).to_have_count(1)             # attached once
     shot(folder, "08-item-fridge-desktop", page)
 
     # 7. Papers: the washing machine's manual (PDF) and a photo of the boiler's plate.
@@ -452,6 +474,186 @@ def test_domus_journey(browser, server_domus, domus_shots, fake_llm):
     shot(folder, "25-plan-room-desktop", page)
     go(page, url + APP + "/search?q=perceuse")
     expect(page.locator('[data-testid="hit-path"]').first).to_contain_text("Garage")
+
+    # 14b. The markers in the editor: the TV moved within the living room (mouse, then arrow keys), the sofa dragged
+    # into the study (the item moves there, with Undo), one put down outside every room (it goes back).
+    tv = next(f["id"] for f in tool(j, "find", {"query": "téléviseur"})["found"] if f["kind"] == "item")
+    sofa = next(f["id"] for f in tool(j, "find", {"query": "canapé"})["found"] if f["kind"] == "item")
+    go(page, base + f"/plan?level={ground}&edit=1")
+
+    def drag(pin, to_x, to_y):
+        b = ed.locator(f'[data-testid="ed-pin-{pin}"] circle').bounding_box()
+        with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/i/{pin}/pos")) as got:
+            page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+            page.mouse.down()
+            page.mouse.move(to_x, to_y, steps=8)
+            page.mouse.up()
+        assert got.value.status < 400, got.value.text()
+        return got.value.json()
+
+    b = ed.locator(f'[data-testid="ed-pin-{tv}"] circle').bounding_box()
+    target = (b["x"] + b["width"] / 2 - 90, b["y"] + b["height"] / 2 - 60)
+    moved = drag(tv, *target)
+    assert moved["moved"] is False and moved["room"] == living, moved
+    b = ed.locator(f'[data-testid="ed-pin-{tv}"] circle').bounding_box()
+    assert abs(b["x"] + b["width"] / 2 - target[0]) < 12 and abs(b["y"] + b["height"] / 2 - target[1]) < 12, (b, target)   # under the mouse
+    expect(ed.locator(f'[data-testid="ed-pin-{tv}"]')).to_have_class(re.compile("is-kept"))
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/i/{tv}/pos")) as got:
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press("ArrowRight")
+    assert got.value.json()["moved"] is False
+    study = ed.locator(f'polygon[data-room="{room["Bureau"]}"]').bounding_box()
+    moved = drag(sofa, study["x"] + study["width"] * 0.3, study["y"] + study["height"] * 0.75)
+    assert moved["moved"] is True and moved["room"] == room["Bureau"] and "Bureau" in moved["message"], moved
+    expect(page.locator(".o-toast").filter(has_text="Bureau").first).to_be_visible()
+    shot(folder, "70-plan-marker-moved-editor-desktop", page)
+    b = ed.locator(f'[data-testid="ed-pin-{tv}"] circle').bounding_box()
+    before = (b["x"], b["y"])
+    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(b["x"] - 400, b["y"] - 300, steps=8)                       # outside the house
+    page.mouse.up()
+    expect(page.locator(".o-toast").filter(has_text="Posez").first).to_be_visible()
+    b = ed.locator(f'[data-testid="ed-pin-{tv}"] circle').bounding_box()
+    assert abs(b["x"] - before[0]) < 1 and abs(b["y"] - before[1]) < 1
+    go(page, base + f"/plan?level={ground}&room={room['Bureau']}")
+    expect(page.locator('[data-testid="room-panel"]')).to_contain_text("Canapé d'angle")
+    shot(folder, "71-plan-marker-moved-desktop", page)
+
+    # 14c. The side list of the editor: a room found on the plan, renamed in place, taken off the plan and placed again.
+    go(page, base + f"/plan?level={ground}&edit=1")
+    side = page.locator('[data-testid="ed-side"]')
+    expect(side.locator('[data-testid="side-room"]')).to_have_count(8)
+    row = side.locator(f'[data-row="{room["Bureau"]}"]')
+    row.locator("[data-row-name]").click()
+    expect(ed.locator(f'polygon[data-room="{room["Bureau"]}"]')).to_have_class(re.compile("is-sel"))
+    expect(row).to_have_class(re.compile("is-sel"))
+    row = side.locator(f'[data-row="{room["Buanderie"]}"]')
+    row.locator('[data-testid="side-rename"]').click()
+    row.locator("[data-side-input]").fill("Buanderie-cellier")
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/r/{room['Buanderie']}")) as got:
+        row.locator("[data-side-input]").press("Enter")
+    assert got.value.status < 400, got.value.text()
+    expect(row.locator("[data-row-name]")).to_have_text("Buanderie-cellier")
+    expect(ed.locator("text.dm-ed-label").filter(has_text="Buanderie-cellier")).to_have_count(1)
+    row = side.locator(f'[data-row="{room["WC"]}"]')
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/plan/{ground}")):
+        row.locator('[data-testid="side-unplace"]').click()
+    expect(row).to_have_class(re.compile("is-unplaced"))
+    expect(row.locator(".dm-ed-toplace")).to_be_visible()
+    expect(ed.locator(f'polygon[data-room="{room["WC"]}"]')).to_have_count(0)
+    shot(folder, "80-editor-side-list-desktop", page)
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/plan/{ground}")):
+        row.locator('[data-testid="side-place"]').click()
+    expect(row).not_to_have_class(re.compile("is-unplaced"))
+    expect(ed.locator(f'polygon[data-room="{room["WC"]}"]')).to_have_count(1)
+    go(page, base + f"/plan?level={ground}&edit=1")                            # where "Placer" put it, until it is moved back
+    post(j, f"/p/{pid}/plan/{ground}", data={"shapes": [{"id": room["WC"], "points": shapes["WC"]}]})
+    go(page, base + f"/plan?level={ground}&edit=1")
+
+    # 14d. The right-click menu: a corner added where the mouse is, then removed from its own menu; the keyboard
+    # (Shift+F10, the ContextMenu key) opens the same menu on the chosen room, arrows move in it, Escape closes it.
+    def inside(rid):
+        """A point of the room's shape that nothing covers (no marker, no handle), in page pixels."""
+        pos = page.evaluate("""(rid) => {
+            const poly = document.querySelector(`#dm-editor polygon[data-room="${rid}"]`), b = poly.getBoundingClientRect();
+            for (let fy = 0.08; fy < 0.95; fy += 0.07) for (let fx = 0.3; fx < 0.95; fx += 0.07) {
+              const x = b.left + b.width * fx, y = b.top + b.height * fy;
+              if (document.elementFromPoint(x, y) === poly) return [x, y];
+            }
+            return null; }""", rid)
+        assert pos, rid
+        return pos
+    x, y = inside(room["Garage"])
+    page.mouse.click(x, y, button="right")
+    menu = page.locator('[data-testid="ed-menu"]')
+    expect(menu).to_be_visible()
+    expect(menu).to_have_attribute("role", "menu")
+    expect(menu.locator("[role=menuitem]").first).to_be_focused()
+    shot(folder, "81-editor-context-menu-desktop", page)
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/plan/{ground}")):
+        menu.locator('[data-testid="ctx-vertex"]').click()
+    expect(menu).to_have_count(0)
+    expect(ed.locator(".dm-ed-handle")).to_have_count(5)
+    corner = ed.locator(".dm-ed-handle.is-sel").bounding_box()
+    page.mouse.click(corner["x"] + corner["width"] / 2, corner["y"] + corner["height"] / 2, button="right")
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/plan/{ground}")):
+        menu.locator('[data-testid="ctx-unvertex"]').click()
+    expect(ed.locator(".dm-ed-handle")).to_have_count(4)
+    page.mouse.click(*inside(room["Entrée"]))                                 # chosen with the mouse, then the keyboard
+    page.keyboard.press("Shift+F10")
+    expect(menu).to_be_visible()
+    expect(menu.locator('[data-testid="ctx-rename"]')).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    expect(menu.locator('[data-testid="ctx-vertex"]')).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    expect(canvas).to_be_focused()
+    page.keyboard.press("ContextMenu")
+    expect(menu).to_be_visible()
+    page.keyboard.press("End")
+    expect(menu.locator('[data-testid="ctx-delete"]')).to_be_focused()
+    page.keyboard.press("ArrowUp")
+    expect(menu.locator('[data-testid="ctx-level"]')).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    sub = page.locator('[data-testid="ed-submenu"]')
+    expect(sub.locator(f'[data-testid="ctx-level-{lid_up}"]')).to_be_focused()
+    shot(folder, "82-editor-context-submenu-desktop", page)
+    page.keyboard.press("Escape")
+    expect(sub).to_have_count(0)
+    expect(menu.locator('[data-testid="ctx-level"]')).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    prevented = page.evaluate("""() => { const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        document.querySelector("#dm-editor rect[data-empty]").dispatchEvent(e); return e.defaultPrevented; }""")
+    assert prevented is False                                                  # the empty plan keeps the browser's own menu
+    pin = ed.locator(f'[data-testid="ed-pin-{tv}"] circle').bounding_box()
+    page.mouse.click(pin["x"] + pin["width"] / 2, pin["y"] + pin["height"] / 2, button="right")
+    expect(menu.locator('[data-testid="ctx-open"]')).to_be_visible()
+    expect(menu.locator('[data-testid="ctx-pin-auto"]')).to_be_enabled()       # its place was chosen by hand
+    page.locator("#dm-ed-side-title").click()                                 # a click outside closes it
+    expect(menu).to_have_count(0)
+
+    # 14e. Levels: a "Mezzanine" merged into the upstairs from the level's menu (with Undo), a room sent to another
+    # floor from the right-click menu, and deleted from the side list.
+    mezz = int(re.search(r"level=(\d+)", post(j, f"/p/{pid}/levels", form={"name": "Mezzanine"})["redirect"]).group(1))
+    nook = post(j, f"/p/{pid}/rooms", data={"rooms": [{"name": "Coin lecture", "level_id": mezz, "points": [[0, 600], [300, 600], [300, 800], [0, 800]]}]})["ids"][0]
+    again = post(j, f"/p/{pid}/levels", form={"name": "R+1"})                 # the upstairs written otherwise: no new level
+    assert f"level={lid_up}" in again["redirect"], again
+    go(page, base + f"/plan?level={mezz}&edit=1")
+    page.locator('[data-testid="level-menu"]').click()
+    page.locator('[data-testid="level-merge"]').click()
+    merge = page.locator("#dm-level-merge")
+    expect(merge).to_be_visible()
+    merge.locator('[data-testid="level-merge-into"]').select_option(label="Étage")
+    shot(folder, "83-level-merge-desktop", page)
+    with page.expect_navigation(url=re.compile(rf"level={lid_up}&edit=1$")):
+        merge.locator('[data-testid="level-merge-save"]').click()
+    settle(page)
+    expect(page.locator(f'[data-testid="ed-side"] [data-row="{nook}"]')).to_be_visible()
+    assert [lv["name"] for lv in tool(j, "list_places", {})["places"][0]["levels"]] == ["Rez-de-chaussée", "Étage"]
+    with page.expect_response(lambda r: r.request.method == "POST" and "/undo/" in r.url):
+        page.locator(".o-toast").filter(has_text="Étage").get_by_role("button", name="Annuler").click()
+    settle(page)
+    assert [lv["name"] for lv in tool(j, "list_places", {})["places"][0]["levels"]] == ["Rez-de-chaussée", "Étage", "Mezzanine"]
+    post(j, f"/p/{pid}/levels/{mezz}", form={"merge_into": str(lid_up)})
+    go(page, base + f"/plan?level={lid_up}&edit=1")
+    page.mouse.click(*inside(nook), button="right")
+    page.locator('[data-testid="ctx-level"]').click()
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/r/{nook}")):
+        page.locator(f'[data-testid="ctx-level-{ground}"]').click()
+    expect(page.locator(f'[data-testid="ed-side"] [data-row="{nook}"]')).to_have_count(0)
+    expect(ed.locator(f'polygon[data-room="{nook}"]')).to_have_count(0)
+    moved = next(r for r in tool(j, "list_places", {})["places"][0]["rooms"] if r["name"] == "Coin lecture")
+    assert moved["level"] == "Rez-de-chaussée", moved
+    go(page, base + f"/plan?level={ground}&edit=1")
+    row = page.locator(f'[data-testid="ed-side"] [data-row="{nook}"]')
+    row.locator('[data-testid="side-delete"]').click()
+    expect(page.locator("#o-confirm")).to_be_visible()
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/r/{nook}")):
+        page.locator("#o-confirm [data-confirm-ok]").click()
+    expect(row).to_have_count(0)
+    assert not [r for r in tool(j, "list_places", {})["places"][0]["rooms"] if r["name"] == "Coin lecture"]
 
     # 15. The places, and Today: Domus's card (a deadline within 30 days).
     go(page, url + APP + "/places")

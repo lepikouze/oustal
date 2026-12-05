@@ -137,12 +137,41 @@
         if (el.matches("[data-cat-select]")) { cat(el); }
       });
       var holder = form.querySelector("[data-papers]");
-      if (holder && d.paper_id) {
-        var h = document.createElement("input"); h.type = "hidden"; h.name = "papers[]"; h.value = d.paper_id; holder.appendChild(h);
-      }
+      if (holder && d.paper_id) { readChip(holder, file, d.paper_id); }
       if (status) { status.textContent = d.message || ""; }
     }).catch(function () { if (label) { label.classList.remove("is-busy"); } if (status) { status.textContent = t("error"); } });
   }
+
+  /* The file read is already kept for the item: a chip says so (✕ takes it back; the server drops a paper left
+     waiting after a day), and the "Joindre" field below refuses the same file (same name and size). */
+  function readChip(holder, file, paperId) {
+    var chip = document.createElement("span");
+    chip.className = "o-chip dm-paper-chip"; chip.setAttribute("data-testid", "read-paper");
+    chip.setAttribute("data-name", file.name); chip.setAttribute("data-size", String(file.size));
+    var text = document.createElement("span"); text.textContent = file.name + " — " + (holder.getAttribute("data-t-already") || "");
+    var h = document.createElement("input"); h.type = "hidden"; h.name = "papers[]"; h.value = paperId;
+    var x = document.createElement("button"); x.type = "button"; x.className = "dm-chip-x"; x.textContent = "✕";
+    x.setAttribute("aria-label", (holder.getAttribute("data-t-remove") || "") + " " + file.name);
+    x.addEventListener("click", function () { chip.remove(); });
+    chip.appendChild(text); chip.appendChild(h); chip.appendChild(x);
+    holder.appendChild(chip);
+  }
+  document.addEventListener("change", function (e) {
+    var input = e.target;
+    if (!input.matches("[data-plain-paper]")) { return; }
+    var form = input.form, holder = form && form.querySelector("[data-papers]"), msg = form && form.querySelector("[data-plain-msg]");
+    if (!holder || !input.files) { return; }
+    var read = Array.prototype.map.call(holder.querySelectorAll(".dm-paper-chip"), function (c) { return c.getAttribute("data-name") + "|" + c.getAttribute("data-size"); });
+    var keep = [], refused = [];
+    Array.prototype.forEach.call(input.files, function (f) { (read.indexOf(f.name + "|" + f.size) >= 0 ? refused : keep).push(f); });
+    if (msg) { msg.hidden = !refused.length; }
+    if (!refused.length) { return; }
+    try { var dt = new DataTransfer(); keep.forEach(function (f) { dt.items.add(f); }); input.files = dt.files; }
+    catch (err) { input.value = ""; }
+    var text = (holder.getAttribute("data-t-same") || "").replace("{names}", refused.map(function (f) { return f.name; }).join(", "));
+    if (msg) { msg.textContent = text; }
+    api.toast(text, { error: true });
+  });
 
   /* ---- Lists to tick (things seen in a box, rooms read on a plan) ---- */
   function tickRow(list, name, extra, extraName) {
@@ -200,7 +229,7 @@
       if (!li.querySelector("[data-tick]").checked) { return; }
       var name = li.querySelector("[data-name]").value.trim();
       var area = li.querySelector("[data-area]");
-      if (name) { out.push({ name: name, level: li.getAttribute("data-level") || "", area: area ? area.value.trim() : "" }); }
+      if (name) { out.push({ name: name, level: li.getAttribute("data-level") || "", level_id: li.getAttribute("data-level-id") || "", area: area ? area.value.trim() : "" }); }
     });
     if (!out.length) { form.closest("dialog").close(); return; }
     send(form.action, { rooms: out }, true).then(function (d) {
@@ -208,14 +237,24 @@
       after(form, d);
     });
   }
-  /* The plan editor fills the rooms read on a plan (plan.js). */
+  /* The plan editor fills the rooms read on a plan (plan.js). A probable duplicate (the same room read twice, in the
+     table of areas and in the drawing) comes unticked, with the name kept. */
   window.domusTickRooms = function (list, roomsFound) {
     list.textContent = "";
     roomsFound.forEach(function (r) {
       var li = tickRow(list, r.name, r.area ? String(r.area).replace(".", ",") : "", "area");
       li.setAttribute("data-level", r.level || "");
+      if (r.level_id) { li.setAttribute("data-level-id", String(r.level_id)); }
+      if (r.dup_of) {
+        li.querySelector("[data-tick]").checked = false;
+        li.classList.add("is-dup"); li.setAttribute("data-testid", "ai-room-dup");
+        var hint = document.createElement("span"); hint.className = "dm-tick-hint dm-muted dm-small";
+        hint.textContent = (list.getAttribute("data-t-dup") || "").replace("{name}", r.dup_of);
+        li.appendChild(hint);
+      }
     });
   };
   window.domusSend = send;
+  window.domusAsk = ask;
   window.domusShow = show;
 })();

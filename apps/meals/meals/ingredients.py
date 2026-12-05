@@ -288,11 +288,24 @@ _FR = re.compile(r"\b(?:de|d'|des|du|et|c\. ?a|cuill\w*|pincees?|gousses?|gramme
                  r"hache|haches|emince\w*|frais|fraiche|moulu|entier|demie?|une?|au|aux|ou)\b")
 
 
-def guess_lang(line: str) -> str:
-    """"en" when a line reads as English ("2 cloves garlic, minced"), else "fr"."""
+def detect_lang(line: str) -> str:
+    """The language a line is clearly written in: "en" ("2 cloves garlic, minced"), "fr" ("200 g de farine"), or ""
+    when it says nothing either way ("300 g arborio rice", "3 eggs": no English or French marker)."""
     text = fold(line)
     en, fr = len(_EN.findall(text)), len(_FR.findall(text))
-    return "en" if en > fr else "fr"
+    return "en" if en > fr else "fr" if fr > en else ""
+
+
+def guess_lang(line: str, default: str = "fr") -> str:
+    """"en" or "fr" when the line says so (:func:`detect_lang`), else ``default``."""
+    return detect_lang(line) or default
+
+
+def render_lang(ing: "Ingredient", ui: str = "") -> str:
+    """The language a line is written back in: the one it is clearly written in, else the interface's (``ui``), else
+    the one stored with it. A short line with no marker ("300 g arborio rice") follows the interface, so an English
+    page never gets a French "de" / "d'" it did not have."""
+    return detect_lang(ing.original) or (ui if ui in ("fr", "en") else "") or ing.lang or "fr"
 
 
 def is_section(line: str) -> str:
@@ -373,10 +386,11 @@ def site_line(line: str) -> str:
     return head + lower_food(food) + text[at + len(food):]
 
 
-def parse(line: str, section: str = "") -> Ingredient:
-    """One ingredient line. Never fails: what is not understood stays in ``food`` (and the original is kept)."""
+def parse(line: str, section: str = "", lang: str = "") -> Ingredient:
+    """One ingredient line. Never fails: what is not understood stays in ``food`` (and the original is kept). ``lang``
+    (the interface's) is the line's language when the line itself says nothing either way."""
     original = squash(line).lstrip("-•*·– ").strip()
-    ing = Ingredient(original=original, section=section, lang=guess_lang(original))
+    ing = Ingredient(original=original, section=section, lang=guess_lang(original, lang if lang in ("fr", "en") else "fr"))
     rest = strip_plural_marks(original)
     notes = []
     # A trailing "to taste" / "facultatif" is a note.
@@ -461,7 +475,7 @@ def parse(line: str, section: str = "") -> Ingredient:
     return ing
 
 
-def parse_lines(text: str) -> list[Ingredient]:
+def parse_lines(text: str, lang: str = "") -> list[Ingredient]:
     """Lines of a text area (or a list): headers ending with ":" become sections of the lines after them."""
     lines = text.splitlines() if isinstance(text, str) else list(text or [])
     out, section = [], ""
@@ -473,7 +487,7 @@ def parse_lines(text: str) -> list[Ingredient]:
         if head:
             section = head
             continue
-        out.append(parse(line, section))
+        out.append(parse(line, section, lang))
     return out
 
 
@@ -549,9 +563,9 @@ def display_unit(qty, qty2, unit):
     return qty * f, None if qty2 is None else qty2 * f, target
 
 
-def qty_text(ing: Ingredient, lang: str = "") -> str:
-    """"200 g", "2 à 3", "1 ½ c. à soupe", "" (no quantity)."""
-    lang = lang or ing.lang
+def qty_text(ing: Ingredient, lang: str = "", ui: str = "") -> str:
+    """"200 g", "2 à 3", "1 ½ c. à soupe", "" (no quantity). ``lang`` forces the language, else :func:`render_lang`."""
+    lang = lang or render_lang(ing, ui)
     if ing.qty is None:
         return unit_label(ing.unit, None, lang) if ing.unit else ""
     qty, qty2, unit = display_unit(ing.qty, ing.qty2, ing.unit)
@@ -699,9 +713,10 @@ def _elide(food: str) -> str:
     return "d'" if re.match(r"^[aeiouyhâàéèêëîïôöûüœæ]", fold(food[:1]) or "x", re.I) and not re.match(r"^h[aeiou]r", food, re.I) else "de "
 
 
-def food_text(ing: Ingredient, lang: str = "") -> str:
-    """The food with its connector: "de farine", "d'huile d'olive" (after a unit, in French), "flour"."""
-    lang = lang or ing.lang
+def food_text(ing: Ingredient, lang: str = "", ui: str = "") -> str:
+    """The food with its connector: "de farine", "d'huile d'olive" (after a unit, in French), "flour". ``lang`` forces
+    the language, else :func:`render_lang`: no French connector on a line not written in French on an English page."""
+    lang = lang or render_lang(ing, ui)
     if ing.unit and lang == "fr" and ing.unit not in ("",):
         return _elide(ing.food) + ing.food
     if not ing.unit and ing.qty is not None:
@@ -710,9 +725,9 @@ def food_text(ing: Ingredient, lang: str = "") -> str:
     return ing.food
 
 
-def line_text(ing: Ingredient, lang: str = "") -> str:
+def line_text(ing: Ingredient, lang: str = "", ui: str = "") -> str:
     """The whole line, written again from its parts (Markdown export, shopping list, share text)."""
-    lang = lang or ing.lang
+    lang = lang or render_lang(ing, ui)
     q = qty_text(ing, lang)
     text = f"{q} {food_text(ing, lang)}".strip() if q else ing.food
     if ing.note:

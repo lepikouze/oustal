@@ -20,7 +20,7 @@ def _md_escape(text: str) -> str:
 
 
 def markdown(recipe: dict, servings=None, L="fr") -> str:
-    s = views.scaled(recipe, servings)
+    s = views.scaled(recipe, servings, L)
     lab = _labels(L)
     out = [f"# {_md_escape(recipe['title'])}", ""]
     if recipe.get("description"):
@@ -36,7 +36,7 @@ def markdown(recipe: dict, servings=None, L="fr") -> str:
         if i.section and i.section != section:
             section = i.section
             out += ["", f"### {_md_escape(section)}", ""]
-        out.append(f"- {_md_escape(ing_mod.line_text(i))}")
+        out.append(f"- {_md_escape(ing_mod.line_text(i, ui=L))}")
     out += ["", f"## {lab['steps']}", ""]
     section = ""
     n = 0
@@ -56,14 +56,14 @@ def markdown(recipe: dict, servings=None, L="fr") -> str:
 
 def plain(recipe: dict, servings=None, L="fr") -> str:
     """The recipe as plain text for a message (share sheet, copy)."""
-    s = views.scaled(recipe, servings)
+    s = views.scaled(recipe, servings, L)
     lab = _labels(L)
     out = [recipe["title"], lab["servings"].format(n=s["servings"])]
     times = [f"{lab[k]} {views.minutes(recipe[f], L)}" for k, f in (("prep", "prep_min"), ("cook", "cook_min")) if recipe.get(f)]
     if times:
         out.append(" · ".join(times))
     out += ["", lab["ingredients"] + " :" if L == "fr" else lab["ingredients"] + ":"]
-    out += [f"- {ing_mod.line_text(i)}" for i in s["ingredients"]]
+    out += [f"- {ing_mod.line_text(i, ui=L)}" for i in s["ingredients"]]
     out += ["", lab["steps"] + " :" if L == "fr" else lab["steps"] + ":"]
     out += [f"{n}. {st['text']}" for n, st in enumerate(recipe["steps"], 1)]
     if recipe.get("source_url"):

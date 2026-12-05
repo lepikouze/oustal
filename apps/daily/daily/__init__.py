@@ -51,7 +51,7 @@ APP = AppSpec(
                                                   "story comes with its sources (name, title, link), its date and its AI summary when made.",
                  parameters={"type": "object", "properties": {"query": _STR, "days": _INT, "topic": _STR, "limit": _INT}},
                  run=hooks.ai_search),
-        AIAction(name="topic_digest", description="The person's stories of one topic (e.g. \"Homelab\", \"IA\") over the last N days "
+        AIAction(name="topic_digest", description="The person's stories of one topic (e.g. \"Self-hosting\", \"IA\") over the last N days "
                                                   "(default 7), with their summaries and links, to summarise that topic over the period.",
                  parameters={"type": "object", "properties": {"topic": _STR, "days": _INT}, "required": ["topic"]},
                  run=hooks.ai_topic),

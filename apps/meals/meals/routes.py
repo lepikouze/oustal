@@ -245,7 +245,7 @@ def recipe_page(rid: int, request: Request, ctx: AppContext = Depends(context)):
         return _not_member(ctx)
     conn = model.db(ctx)
     r = _recipe_or_404(conn, rid)
-    s = views.scaled(r, request.query_params.get("s"))
+    s = views.scaled(r, request.query_params.get("s"), views.lang(ctx))
     ctx.record_open("recipe", str(r["id"]), r["title"], f"/r/{r['id']}", views.minutes(r["total_min"], views.lang(ctx)))
     mine = model.tag_ids(conn, ctx.user.id, rid)
     tags = _tags(ctx)
@@ -261,7 +261,7 @@ def recipe_page(rid: int, request: Request, ctx: AppContext = Depends(context)):
 def recipe_ingredients(rid: int, request: Request, ctx: AppContext = Depends(member)):
     conn = model.db(ctx)
     r = _recipe_or_404(conn, rid)
-    s = views.scaled(r, request.query_params.get("s"))
+    s = views.scaled(r, request.query_params.get("s"), views.lang(ctx))
     return ctx.render("_ingredients.html", r=r, s=s)
 
 
@@ -271,7 +271,7 @@ def cook_page(rid: int, request: Request, ctx: AppContext = Depends(context)):
         return _not_member(ctx)
     conn = model.db(ctx)
     r = _recipe_or_404(conn, rid)
-    s = views.scaled(r, request.query_params.get("s"))
+    s = views.scaled(r, request.query_params.get("s"), views.lang(ctx))
     return _page(ctx, "cook.html", "recipes", r=r, s=s, page_title=r["title"])
 
 
@@ -281,7 +281,7 @@ def print_page(rid: int, request: Request, ctx: AppContext = Depends(context)):
         return _not_member(ctx)
     conn = model.db(ctx)
     r = _recipe_or_404(conn, rid)
-    s = views.scaled(r, request.query_params.get("s"))
+    s = views.scaled(r, request.query_params.get("s"), views.lang(ctx))
     return _page(ctx, "print.html", "recipes", r=r, s=s, pdf=request.query_params.get("pdf") == "1",
                  go=request.query_params.get("go") == "1", page_title=r["title"])
 
@@ -493,7 +493,7 @@ async def shopping_add(request: Request, ctx: AppContext = Depends(member)):
     items = [i for line in lines for i in (split_items(line) if "," in line or " et " in line else [line.strip()])]
     if not items:
         return _answer(request, ctx, data, "/shopping", "meals.shop.empty_add", kind="err")
-    _, token = model.add_to_list(model.db(ctx), ctx.user.id, [(ing_mod.parse(i), "") for i in items[:60]], manual=True)
+    _, token = model.add_to_list(model.db(ctx), ctx.user.id, [(ing_mod.parse(i, lang=views.lang(ctx)), "") for i in items[:60]], manual=True)
     return _answer(request, ctx, data, "/shopping", "meals.shop.added", undo=token, reload=True, kw={"n": len(items)})
 
 

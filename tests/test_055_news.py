@@ -19,6 +19,7 @@ from oustal import config, whatsnew
 from oustal.appsys import manifest as manifest_mod
 from oustal.appsys import news as news_mod
 from oustal.appsys.store import build_archive
+from oustal_sdk.testing import password_for
 
 TOOL = ROOT / "tools" / "oustal_apps.py"
 
@@ -89,10 +90,10 @@ def test_every_first_party_app_has_news_for_its_version(app_id):
 
 def test_core_news_cover_this_version():
     import oustal_sdk
-    assert config.VERSION == "0.5.9" and oustal_sdk.API_VERSION == "1.12.0"      # 1.12.0: Domus (files, pictures for the AI)
+    assert config.VERSION == "0.6.1" and oustal_sdk.API_VERSION == "1.12.0"      # 1.12.0: Domus (files, pictures for the AI)
     releases = whatsnew.core_news()
     assert releases[0]["version"] == config.VERSION
-    assert [r["version"] for r in releases] == ["0.5.9", "0.5.8", "0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2", "0.5.1"]
+    assert [r["version"] for r in releases] == ["0.6.1", "0.6.0", "0.5.11", "0.5.10", "0.5.9", "0.5.8", "0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2", "0.5.1"]
 
 
 # --- Published with the archive, read by the store ---------------------------------------------------------------------
@@ -138,17 +139,17 @@ def test_store_news_from_a_forgejo_registry_need_no_extra_request(make_app, tmp_
 
     def handler(request):
         seen.append(request.url.path)
-        if request.url.path.endswith("/api/v1/packages/louis"):
+        if request.url.path.endswith("/api/v1/packages/lepikouze"):
             return httpx.Response(200, json=[{"name": "oustal-hello", "version": "1.2.0"}] if request.url.params.get("page") == "1" else [])
         if request.url.path.endswith("/oustal-app.json"):
             return httpx.Response(200, content=meta)
         return httpx.Response(404)
-    app = make_app(store_dir="", store_url="https://git.example.org", store_owner="louis")
+    app = make_app(store_dir="", store_url="https://git.example.org/lepikouze")
     core = app.state.core
     real = httpx.Client
     core.http_transport = httpx.MockTransport(handler)
-    entries, error = core.store.entries("en", refresh=True)
-    assert error is None, error
+    entries, errors = core.store.entries("en", refresh=True)
+    assert errors == {}, errors
     hello = next(e for e in entries if e["id"] == "hello")
     assert hello["news"][0]["items"] == ["A greeting can be planned for a day and a time, with a reminder, and ticked off from Today."]
     assert not any(p.endswith(".tar.gz") for p in seen)
@@ -195,7 +196,7 @@ def test_news_page_and_the_new_dot_per_person(app, client, core):
     assert not dot_in_sidebar(client.get("/today").text, "hello")
     assert "data-news-dot" not in client.get("/apps/hello/").text
     other = TestClient(app)
-    assert login(other, "claire", "Membre-pass-1!").status_code == 303
+    assert login(other, "claire", password_for("member")).status_code == 303
     assert "data-news-dot" in other.get("/apps/hello/").text                  # Claire has not opened it yet
     assert other.get("/news/hello").status_code == 200
     assert "data-news-dot" not in other.get("/apps/hello/").text
@@ -204,9 +205,9 @@ def test_news_page_and_the_new_dot_per_person(app, client, core):
         conn.execute("UPDATE news_seen SET version = '1.1.0' WHERE app_id = 'hello'")
     assert "data-news-dot" in client.get("/apps/hello/").text
     # Someone without the app on their page cannot read its news; an unknown app is 404.
-    make_member(core, "paul", "Membre-pass-2!", "paul@example.org")
+    make_member(core, "paul", password_for("member-2"), "paul@example.org")
     paul = TestClient(app)
-    assert login(paul, "paul", "Membre-pass-2!").status_code == 303
+    assert login(paul, "paul", password_for("member-2")).status_code == 303
     assert paul.get("/news/hello").status_code == 404 and client.get("/news/nope").status_code == 404
 
 
@@ -219,7 +220,7 @@ def test_new_account_after_an_update_sees_no_dot(app, client, core):
     with core.db.tx() as conn:
         conn.execute("INSERT INTO user_apps(user_id, app_id, position) VALUES (?, 'hello', 0)", (claire["id"],))
     other = TestClient(app)
-    assert login(other, "claire", "Membre-pass-1!").status_code == 303
+    assert login(other, "claire", password_for("member")).status_code == 303
     assert "data-news-dot" not in other.get("/apps/hello/").text
 
 
@@ -227,8 +228,8 @@ def test_about_page(client):
     page = unescape(client.get("/today").text)
     assert 'href="/about"' in page and "À propos" in page                   # in the account menu
     about = unescape(client.get("/about").text)
-    assert re.search(r"data-about-version>0\.5\.9<", about) and re.search(r"data-about-api>1\.12\.0<", about)
-    assert [v for v in re.findall(r'data-news-version="([\d.]+)"', about)] == ["0.5.9", "0.5.8", "0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2", "0.5.1"]
+    assert re.search(r"data-about-version>0\.6\.1<", about) and re.search(r"data-about-api>1\.12\.0<", about)
+    assert [v for v in re.findall(r'data-news-version="([\d.]+)"', about)] == ["0.6.1", "0.6.0", "0.5.11", "0.5.10", "0.5.9", "0.5.8", "0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2", "0.5.1"]
     assert "« Nouveautés » dans le menu ⋯ de chaque app" in about
 
 

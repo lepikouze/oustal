@@ -2,6 +2,64 @@
 # "À propos". The apps have their own news (apps/<id>/news.toml); the technical history is in CHANGELOG.md.
 
 [[release]]
+version = "0.6.1"
+date = "2026-12-05"
+fr = [
+  "Nouvelle discussion : le bouton « + » à gauche de la zone de message joint des fichiers (images, PDF, texte ; 5 fichiers de 20 Mo au plus). Glissez-les sur la discussion ou collez une image. Le texte des documents est lu et donné au modèle ; les images vont aux modèles qui les lisent.",
+  "Recherche web dans la discussion, réglable pour chaque conversation depuis le « + » : Auto (le modèle cherche quand c'est utile), Toujours ou Désactivée. Les réponses citent leurs sources, en liens numérotés sous le message.",
+  "Dictée vocale : le micro de la zone de message (et de « Demander à l'IA ») écrit ce que vous dites ; relisez avant d'envoyer.",
+  "Pour les administrateurs : la recherche web (SearXNG), la lecture de documents (docling-serve) et la dictée (Whisper) s'activent chacune dans le nouvel onglet Réglages → Assistant. Désactivées, rien n'en paraît. Dans Réglages → Modèles → Choisir les modèles, cochez « Images » pour les modèles qui lisent les images.",
+]
+en = [
+  "New chat: the “+” button left of the message box attaches files (pictures, PDF, text; up to 5 files of 20 MB). Drop them on the chat or paste a picture. The text of documents is read and given to the model; pictures go to the models that read them.",
+  "Web search in the chat, set for each conversation from the “+”: Auto (the model searches when it helps), Always or Off. Answers cite their sources, as numbered links under the message.",
+  "Voice dictation: the microphone of the message box (and of “Ask AI”) writes what you say; read it before sending.",
+  "For administrators: web search (SearXNG), document reading (docling-serve) and dictation (Whisper) are each switched on in the new Settings → Assistant tab. Switched off, nothing of them shows. In Settings → Models → Choose models, tick “Images” for the models that read pictures.",
+]
+
+[[release]]
+version = "0.6.0"
+date = "2026-12-05"
+fr = [
+  "« Obtenir des apps » lit plusieurs registres : le registre officiel d'Oustal, toujours présent, et ceux que vous ajoutez dans Réglages → Apps (Forgejo ou Gitea, un dépôt GitHub, un dossier). Chaque app indique d'où elle vient et ne se met à jour que depuis là.",
+  "Nouvel onglet Réglages → Général : la langue par défaut de l'instance, choisie dès l'installation. Votre compte garde la langue de votre navigateur dès votre première connexion, et le résumé du matin et les notifications vous parlent dans cette langue.",
+  "Daily : le pack de démarrage propose un thème « Auto-hébergement » avec des sources générales.",
+  "Repas : avec Oustal en anglais, une ligne d'ingrédient en anglais reste en anglais.",
+  "Après la mise à jour, chacun se reconnecte une fois.",
+]
+en = [
+  "“Get apps” reads several registries: Oustal's official registry, always there, and the ones you add in Settings → Apps (Forgejo or Gitea, a GitHub repository, a folder). Each app shows where it comes from and only updates from there.",
+  "New Settings → General tab: the instance's default language, chosen at installation. Your account keeps your browser's language from your first sign-in, and the morning summary and notifications speak to you in it.",
+  "Daily: the starter pack offers a “Self-hosting” topic with general sources.",
+  "Meals: with Oustal in English, an English ingredient line stays in English.",
+  "After the update, everyone signs in again once.",
+]
+
+[[release]]
+version = "0.5.11"
+date = "2026-12-05"
+fr = [
+  "Domus : en mode « Dessiner le plan », la liste des pièces de l'étage est à côté du plan, et un clic droit sur une pièce ou un équipement ouvre ses actions.",
+  "Domus : « Préremplir les pièces » range les pièces dans l'étage affiché, écrit leurs noms proprement et décoche les doublons probables ; un étage en trop se fusionne avec un autre.",
+]
+en = [
+  "Domus: in “Draw the plan” mode, the level's rooms are listed beside the plan, and a right click on a room or an item opens its actions.",
+  "Domus: “Prefill the rooms” puts the rooms on the level shown, tidies their names and unticks probable duplicates; an extra level can be merged into another.",
+]
+
+[[release]]
+version = "0.5.10"
+date = "2026-12-05"
+fr = [
+  "Domus : déplacez les points des équipements sur le plan (mode « Dessiner le plan ») ; les lâcher dans une autre pièce y range l'équipement.",
+  "Domus : la date de fin de garantie écrite sur une facture est maintenant lue, et une facture déjà lue par l'IA n'est plus jointe deux fois.",
+]
+en = [
+  "Domus: move the item markers on the plan (“Draw the plan” mode); dropping one in another room moves the item there.",
+  "Domus: the warranty end date written on an invoice is now read, and an invoice already read by the AI is no longer attached twice.",
+]
+
+[[release]]
 version = "0.5.9"
 date = "2026-12-05"
 fr = [
@@ -117,13 +175,13 @@ en = [
 version = "0.5.1"
 date = "2026-11-28"
 fr = [
-  "Oustal v3 : un cœur léger et des apps qui s'installent et se mettent à jour une par une (Tâches, Notes, Calendrier).",
+  "Nouvel Oustal : un cœur léger et des apps qui s'installent et se mettent à jour une par une (Tâches, Notes, Calendrier).",
   "La page Aujourd'hui, « Ajouter n'importe quoi » (Ctrl K) et le résumé du matin.",
   "L'assistant : les discussions, « Demander à l'IA » sur chaque page, les tâches IA programmées et votre Hermes.",
   "Plusieurs fournisseurs de modèles, locaux ou en ligne, réglés par l'administrateur.",
 ]
 en = [
-  "Oustal v3: a light core and apps that are installed and updated one at a time (Tasks, Notes, Calendar).",
+  "A new Oustal: a light core and apps that are installed and updated one at a time (Tasks, Notes, Calendar).",
   "The Today page, “Add anything” (Ctrl K) and the morning summary.",
   "The assistant: chats, “Ask AI” on every page, scheduled AI tasks and your Hermes.",
   "Several model providers, local or online, set up by the administrator.",

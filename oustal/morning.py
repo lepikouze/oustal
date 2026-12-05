@@ -50,7 +50,7 @@ def compose(core, user, now=None):
     from . import today
     from .web import user_tz
     now = (now or datetime.now(timezone.utc)).astimezone(user_tz(user))
-    t = i18n.Translator(i18n.pick(user, "", core.config.default_lang))
+    t = i18n.Translator(i18n.pick(user, "", core.default_lang))
     parts = today.day_parts(core, user, now)
     if not parts["summary"]:
         return None

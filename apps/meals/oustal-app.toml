@@ -2,7 +2,7 @@
 # Recipes typed by hand or imported from a web page (schema.org JSON-LD), scaled servings, cooking mode, a week menu
 # shown on Today and in the Calendar, a shopping list merged and sorted by aisle, help from the local model.
 id = "meals"
-version = "1.3.0"
+version = "1.3.1"
 core_api = ">=1.11,<2"
 name = { fr = "Meals", en = "Meals" }
 tagline = { fr = "Recettes, menu de la semaine et liste de courses", en = "Recipes, the week's menu and the shopping list" }

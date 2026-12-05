@@ -10,6 +10,7 @@ import oustal_sdk
 from conftest import ADMIN, ROOT, admin_user, login, make_member
 from oustal import config, whatsnew
 from oustal.db import get_setting, set_setting
+from oustal_sdk.testing import password_for
 
 STATIC = ROOT / "oustal" / "static"
 
@@ -47,7 +48,7 @@ def test_core_update_shows_the_dot_until_about_is_opened(make_app, tmp_path):
     assert 'aria-label="Menu du compte · Nouveau"' in page
     claire = make_member(core)                                               # an account made after the update: none
     other = TestClient(app)
-    assert login(other, "claire", "Membre-pass-1!").status_code == 303
+    assert login(other, "claire", password_for("member")).status_code == 303
     assert not core_dot(other.get("/today").text)
     # Opening "À propos" clears it, for Louis only, until the next version.
     assert c.get("/about").status_code == 200
@@ -73,7 +74,7 @@ def test_a_database_without_record_with_accounts_is_an_update(make_app):
 
 
 def test_core_api_version():
-    assert oustal_sdk.API_VERSION in ("1.11.0", "1.12.0") and config.VERSION in ("0.5.7", "0.5.8", "0.5.9")
+    assert oustal_sdk.API_VERSION in ("1.11.0", "1.12.0") and config.VERSION in ("0.5.7", "0.5.8", "0.5.9", "0.5.10", "0.5.11", "0.6.0", "0.6.1")
 
 
 # --- Room for the page ---------------------------------------------------------------------------------------------------

@@ -45,7 +45,7 @@ def listing(core, user, limit=SHOWN):
     host = core.host
     out, gone, renamed = [], [], []
     from . import i18n
-    lang = i18n.pick(user, "", core.config.default_lang)
+    lang = i18n.pick(user, "", core.default_lang)
     for r in rows:
         if len(out) >= limit:
             break

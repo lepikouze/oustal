@@ -49,8 +49,8 @@ router = APIRouter()
 
 @router.get("/")
 def home(ctx=Depends(context)):
-    sealed = ctx.seal("my-password")
-    return PlainTextResponse(f"{ctx.public_url('/callback')}|{sealed != 'my-password'}|{ctx.unseal(sealed)}")
+    sealed = ctx.seal("sealed-value")
+    return PlainTextResponse(f"{ctx.public_url('/callback')}|{sealed != 'sealed-value'}|{ctx.unseal(sealed)}")
 
 APP = AppSpec(router=router, public_router=public,
               jobs=[Job("tick", tick, every=15), Job("boom", boom, every=1), Job("slow", slow, every=1)])
@@ -127,7 +127,7 @@ def test_public_routes_seal_and_public_url(app, core, tmp_path):
     c = TestClient(app)
     login(c, *ADMIN)
     url, sealed_differs, back = c.get("/apps/probe/").text.split("|")
-    assert url == "http://testserver/apps/probe/callback" and sealed_differs == "True" and back == "my-password"
+    assert url == "http://testserver/apps/probe/callback" and sealed_differs == "True" and back == "sealed-value"
     from oustal.db import set_setting
     with core.db.tx() as conn:
         set_setting(conn, "public_url", "https://home.example.org")

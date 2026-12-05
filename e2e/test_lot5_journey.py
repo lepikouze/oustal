@@ -19,8 +19,9 @@ from test_journey import DESKTOP, MOBILE, Journey, add_compatible_provider
 from test_lot1_journey import open_palette, sign_in, type_in_palette
 from test_lot2_journey import create_user, login_as
 from test_lot3_journey import set_theme
+from oustal_sdk.testing import password_for
 
-MAYA = ("maya", "Maya", "Maya-pass-1234!")
+MAYA = ("maya", "Maya", password_for("maya"))
 
 
 def settle(page):

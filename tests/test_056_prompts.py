@@ -14,6 +14,7 @@ from packaging.version import Version
 import oustal_sdk
 from ai_kit import events, llm_server, post_json, setup_ai  # noqa: F401
 from conftest import ADMIN, ROOT, login
+from oustal_sdk.testing import password_for
 
 APPS = ("tasks", "notes", "calendar", "meals", "daily")
 
@@ -26,7 +27,7 @@ def five(make_app, llm_server):
     c = TestClient(app)
     assert login(c, *ADMIN).status_code == 303
     m = TestClient(app)
-    assert login(m, "claire", "Membre-pass-1!").status_code == 303
+    assert login(m, "claire", password_for("member")).status_code == 303
     return type("Five", (), {"app": app, "core": core, "client": c, "member": m, "fake": llm_server, "admin": admin, "claire": claire})
 
 
@@ -193,7 +194,7 @@ def test_core_pages_tell_the_assistant_what_they_show(five):
     notify.notify(five.core, five.admin["id"], "Facture EDF à payer", "avant vendredi")
     for scope, path, text, want in (("page:aitask", "/ai-task", "Que font mes tâches IA ?", "\"Point du matin\""),
                                     ("page:page", "/notifications", "Résume mes notifications", "Facture EDF à payer"),
-                                    ("page:apps", "/apps", "Que peut faire chacune de mes apps ?", "Meals (meals 1.3.0)"),
+                                    ("page:apps", "/apps", "Que peut faire chacune de mes apps ?", "Meals (meals 1.3.1)"),
                                     ("page:admin", "/admin?tab=models", "À quoi sert cet onglet ?", "Settings tab")):
         r = post_json(five.client, "/api/ask", {"scope": scope, "text": text, "path": path})
         assert r.status_code == 200, r.text

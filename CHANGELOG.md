@@ -1,5 +1,107 @@
 # Changelog
 
+## 0.6.1 — 2026-12-05
+
+- **Settings → Assistant** (new tab, `oustal/integrations.py`, `admin/assistant.html`): three optional services, each
+  with its switch (off: its fields hidden here and nothing of it in the chat), an address, a **Test** button and,
+  for docling and Whisper, an optional API key sealed like the other secrets (`settings.SECRETS`): **SearXNG** (JSON
+  API; a 403 is reported as "add json to search.formats"), **docling-serve** (`POST /v1/convert/file`, `X-Api-Key`;
+  Test: `/health`), **Whisper** with the OpenAI API (`POST /v1/audio/transcriptions`; Test: `/v1/models`, says when the
+  model is not listed). Addresses are trusted administrator settings (local network allowed). Docs:
+  `docs/integrations.md` (compose snippets for SearXNG, docling-serve, speaches).
+- **Chat composer "+" menu** (chat page, normal and temporary chats): attach files, dictate, web search.
+  - **Attached files** (`oustal/ai/files.py`, schema 8: table `chat_files`): file chooser, drag and drop on the chat,
+    pasted pictures; chips removable before sending, shown on the sent message (pictures as thumbnails, documents as
+    downloadable chips). `POST /api/chat/files` (CSRF header, Content-Length required, 20 MB per file), `DELETE` (a file
+    not sent yet), `GET` (the owner's only; documents as attachments); `/api/chat/send` takes `files` (5 at most,
+    checked again server-side). Stored under `<data>/chat-files/<user id>/<random>`; the shown name is cleaned and
+    never used as a path. Deleted with their chat (rows by foreign keys, files right away, a sweep every minute for
+    leftovers, files never sent after a day); a temporary chat's files go when it is left or expires; an edited
+    question keeps its files. Pictures: JPEG and PNG recognised by their bytes and checked with Pillow, sent as
+    images when the model reads pictures (made smaller above 2048 px or 4 MB; the 4 newest of the history), else
+    named in a note; a message with a picture for a model that does not read pictures is refused with a clear
+    message (also checked in the page). Documents: PDF by docling-serve when it is on, else by `oustal/pdftext.py`
+    (the core's copy of Domus's reader, with its flat-text fallback; Domus keeps its own); plain text files as they
+    are (HTML without tags); Word, PowerPoint, Excel… by docling-serve only (politely refused without it). Text cut
+    at 30,000 characters with a note to the model and on the chip.
+  - **Vision capability** (`providers.py`): read from the catalogue where the provider says it (OpenRouter
+    `architecture.input_modalities`, a `capabilities` / `modalities` list; Anthropic and Gemini models), else unknown
+    (= no pictures); the administrator ticks **Images** per model in "Choose models" (setting `ai_vision`, kept only
+    where it differs from the provider). `Target.vision`, `choices(...)["vision"]`.
+  - **Web search** (`oustal/ai/websearch.py`, `conversations.web_mode`, `messages.sources`): Off / Auto / Always per
+    conversation (`POST /api/chat/<id>/web`; a new chat sends its choice with its first message), "Auto" by default
+    when SearXNG is on; status line under the composer. Auto: read-only `web_search` and `read_web_page` tools (no
+    confirmation; core tools carry their `run` function in `tools.run`). Always: one search with the person's message
+    before the answer, shown as a tool row, its results in the system prompt. Results numbered for the whole answer;
+    the answer keeps the sources it cites (else all found, 12 at most, http(s) links only) and shows them as numbered
+    links under it. `read_web_page` uses `oustal/webfetch.py`, the Meals guard ported into the core (no local, private,
+    link-local, reserved address, checked again at each redirect; 3 MB, 20 s).
+- **Dictation**: a microphone in the chat composer and in the Ask AI panel when Whisper is on. MediaRecorder
+  (webm/opus), two minutes at most, pulsing button and "Listening… 0:12" status, Escape cancels; `POST /api/transcribe`
+  (CSRF header, 10 MB) forwards to Whisper with the model and the person's interface language; the text is appended
+  to the message box, never sent. Permission refused, no microphone, unsupported browser: a message each.
+  `Permissions-Policy: microphone=(self)` (was `()`).
+- Tests: `tests/test_061.py` with fake services (`tests/fake_services.py`), the fake model server learns web search,
+  files and pictures; browser journey `e2e/test_lot13_061_journey.py` (fake microphone).
+
+## 0.6.0 — 2026-12-05
+
+- **Keys**: one master key, `OUSTAL_SECRET_KEY`, required and given in the environment (`.env` or the compose file);
+  Oustal refuses to start without it and prints `openssl rand -hex 32`. Nothing is written to `/data/secrets` any more:
+  stored secrets are sealed with the key (unchanged format), sessions are signed with an HKDF-derived key
+  (`SESSION_SECRET` removed: everyone signs in again once). A fingerprint of the key (not the key) is kept in the
+  database and a different key refuses the start; a database without fingerprint must open its sealed values with the
+  key. Migration: at the first start, `/data/secrets` is deleted when its `key` equals `OUSTAL_SECRET_KEY` (or holds no
+  `key`), else the start is refused and nothing is touched. `OUSTAL_KEY_RESET=1` accepts a new key once, clearing the
+  core's sealed values. `oustal/startup.py`.
+- **Language**: `OUSTAL_LANG` removed. Instance default language in Settings → General (new tab, the first one) and on
+  the setup page (prefilled from the browser); the first sign-in (and the setup page) stores the browser's language on
+  an account without one, so background work (morning summary, notifications, AI tasks, the assistant) uses it.
+  Migration: `OUSTAL_LANG`, when set, seeds the setting once (then a deprecation line in the log); an existing install
+  without it keeps French.
+- **Store with several registries** (`oustal/appsys/registries.py`, schema 7: table `registries`, `apps.source`): the
+  official registry (GitHub releases of `lepikouze/oustal`, `apps.json` on the latest release; public: plain HTTPS,
+  private: optional token through the API) is always present and read-only; added registries in Settings → Apps:
+  Forgejo/Gitea (one address, owner from the path), GitHub repository, local folder (also a folder holding a release's
+  `apps.json`), optional sealed token, Test / Remove, a trust warning to confirm. Provenance: each app keeps its source,
+  updates come from it (plus the image; image and official registry are one first-party source), the same id elsewhere
+  is "same id, other source" and needs an uninstall first. An unreachable registry is shown as unavailable, the others
+  work. `OUSTAL_STORE_URL` (+ `_TOKEN`, legacy `_OWNER`) and `OUSTAL_STORE_DIR` become read-only registry rows while set;
+  the registry set in Settings before 0.6.0 becomes a row; installed apps get their source (seeded from the image and
+  still at a bundled version → `bundled`, else the registry of that time). Removed from `compose.yaml`.
+- `tools/oustal_apps.py github-registry`: builds a GitHub registry release (archives, `.sha256`, cumulative `apps.json`);
+  `publish --forgejo` takes the address with the owner (`--owner` still accepted).
+- Setup page: default language; texts no longer name a specific identity provider. `compose.yaml` minimal (image, port,
+  `OUSTAL_SECRET_KEY` from `.env`, optional `PUBLIC_URL`, volume); README, `docs/apps.md` (registries, publishing to a
+  GitHub registry) and `docs/github/README.md` (compose with `ghcr.io/lepikouze/oustal`) updated.
+- **Daily 1.1.2**: neutral starter pack ("Self-hosting" with general feeds instead of one person's tools).
+  **Meals 1.3.1**: an ingredient line's language is detected per line and the interface's language is respected
+  ("300 g arborio rice" stays English).
+- Tests: a master key and an empty official registry per run (`conftest.py` at the root, `oustal_sdk.testing`).
+- README: the GitHub README is now the repository's `README.md`; the former one is `README-dev.md` (configuration,
+  tests, layout).
+
+## 0.5.11 — 2026-12-05
+
+- **Domus 1.2.0**: level names matched by equivalence (RDC = Rez-de-chaussée = Ground floor…), the editor's prefill
+  puts rooms on the level shown, "Fusionner avec…" and room level change with undo, the side panel "Pièces de cet
+  étage" in the editor, a right-click / keyboard context menu on rooms and markers, ALL-CAPS room names tidied, probable
+  duplicates unticked in the prefill list.
+
+## 0.5.10 — 2026-12-05
+
+- **Domus 1.1.0**: item markers can be moved on the plan in the desktop editor (mouse or arrow keys; dropped in another
+  room, the item moves there with undo; "Placement automatique" resets), the warranty end date is asked of the model and
+  also read from the PDF text by code ("garantie … jusqu'au <date>", "garantie 2 ans"…), a file read by the AI shows as
+  "déjà jointe" and the same file is never attached twice (SHA-256 check on the server), the PDF reader decodes
+  WinAnsi / MacRoman / Standard encodings, /Differences, /ToUnicode maps and ligatures, and follows Form XObjects
+  (never less text than the 1.0 reader).
+- Tests: passwords of test accounts are generated at random per run (`oustal_sdk.testing.password_for`), no fixed
+  literal left; examples in the docs and the store owner placeholder say `lepikouze`; a private address in a test is now
+  an example one.
+- The "Oustal v3" name left from the rewrite is gone from the code and docs.
+- `docs/github/README.md` and `docs/screenshots/` (made by `e2e/shots_github.py`): the README shown on GitHub.
+
 ## 0.5.9 — 2026-12-05
 
 - **Domus 1.0.0** (`apps/domus`, core API 1.12): places shared with other accounts, a plan by level with rooms as
@@ -182,7 +284,7 @@ Corrections from real use (no data change needed: each app migrates on its own).
 
 ## 0.5.1 — 2026-11-28
 
-Oustal v3, a rewrite: the core with its app system (lot 0), Today and the palette (1), the Tasks & reminders (2),
+A rewrite of Oustal: the core with its app system (lot 0), Today and the palette (1), the Tasks & reminders (2),
 Notes (3) and Calendar (4) apps, chat, Ask AI, AI tasks and Hermes (5), and a first round of corrections (5.1).
 Replaces 0.4.x: a fresh database.
 
@@ -334,7 +436,7 @@ Replaces 0.4.x: a fresh database.
   week / month, "le 15", "en mars" and (with `repeats=True`) repeats; the page script API `window.oustal` (toast with
   an action, `sendJSON`).
 - Fix: the palette could lose what was typed when opened again right after a command (its close event came late).
-- CI: `apps.yml` also publishes from the `v3` branch and authenticates with `REGISTRY_USER` / `REGISTRY_TOKEN`
+- CI: `apps.yml` also publishes from the work branch and authenticates with `REGISTRY_USER` / `REGISTRY_TOKEN`
   (an `OUSTAL_PACKAGES_TOKEN` secret overrides them; `FORGEJO_TOKEN` is the automatic job token, without package write).
 
 ### Lot 1 (Today, palette, Customise)
@@ -366,7 +468,7 @@ Replaces 0.4.x: a fresh database.
 
 ### Lot 0 (core)
 
-Fresh start of Oustal (v3 branch).
+Fresh start of Oustal.
 
 - Design system in plain CSS (tokens, light/dark/system themes, components) and the shell: collapsible sidebar,
   split "New chat" button with temporary chat, search (Ctrl K), Today / AI tasks / Apps, pinned apps with badges,

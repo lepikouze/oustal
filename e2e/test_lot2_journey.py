@@ -17,6 +17,7 @@ from playwright.sync_api import expect
 
 from test_journey import DESKTOP, MOBILE, Journey
 from test_lot1_journey import open_palette, sign_in
+from oustal_sdk.testing import password_for
 
 
 def app_version(app):
@@ -26,8 +27,8 @@ def app_version(app):
     return re.search(r'^version = "([^"]+)"', text, re.M).group(1)
 
 APP = "/apps/tasks"
-MEMBER = ("lea", "Léa", "Lea-pass-1234!")
-OTHER = ("hugo", "Hugo", "Hugo-pass-1234!")
+MEMBER = ("lea", "Léa", password_for("lea"))
+OTHER = ("hugo", "Hugo", password_for("hugo"))
 
 
 def quick_add(page, text, box=".tk-quick-wrap form[data-quick]"):

@@ -7,7 +7,14 @@
   data-tool-failed="{{ t('chat.tool.failed') }}" data-tool-running="{{ t('chat.tool.running') }}" data-tool-confirm="{{ t('chat.tool.confirm') }}"
   data-save-resend="{{ t('chat.edit.send') }}" data-cancel="{{ t('action.cancel') }}" data-elapsed="{{ t('chat.elapsed') }}"
   data-slash-none="{{ t('chat.slash.none') }}" data-slash-nothing="{{ t('chat.slash.nothing') }}" data-slash-head="{{ t('chat.slash.title') }}"
-  data-slash-runs="{{ t('chat.slash.runs') }}" data-slash-foot="{{ t('chat.slash.foot') }}" data-confirm-run="{{ t('chat.slash.confirm') }}"></div>
+  data-slash-runs="{{ t('chat.slash.runs') }}" data-slash-foot="{{ t('chat.slash.foot') }}" data-confirm-run="{{ t('chat.slash.confirm') }}"
+  data-file-too-big="{{ t('chat.files.err.too_big', name='{name}', mb='{mb}') }}" data-file-too-many="{{ t('chat.files.err.too_many', n='{n}') }}"
+  data-file-uploading="{{ t('chat.files.uploading') }}" data-file-wait="{{ t('chat.files.wait') }}" data-file-remove="{{ t('chat.files.remove', name='{name}') }}"
+  data-file-cut="{{ t('chat.files.cut') }}" data-file-no-text="{{ t('chat.files.no_text') }}" data-file-kb="{{ t('chat.files.kb', n='{n}') }}"
+  data-no-vision="{{ t('chat.files.err.no_vision', model='{model}') }}"
+  data-mic-denied="{{ t('dictation.err.denied') }}" data-mic-unsupported="{{ t('dictation.err.unsupported') }}" data-mic-none="{{ t('dictation.err.no_mic') }}"
+  data-listening="{{ t('dictation.listening') }}" data-transcribing="{{ t('dictation.transcribing') }}" data-dictation-empty="{{ t('dictation.err.nothing') }}"
+  data-dictation-limit="{{ t('dictation.limit') }}"></div>
 <template id="o-tpl-ai">
   <article class="o-msg o-msg--ai is-live" data-role="assistant">
     <div class="o-msg-head"><span class="o-msg-avatar">{{ icon('sparkles', 14) }}</span><span class="o-msg-name">Oustal</span></div>
@@ -16,7 +23,10 @@
     <div class="o-live-status"><span class="o-dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-live-text>{{ t('chat.thinking') }}</span></div>
   </article>
 </template>
-<template id="o-tpl-user"><article class="o-msg o-msg--user" data-role="user"><div class="o-msg-bubble"></div></article></template>
+<template id="o-tpl-user"><article class="o-msg o-msg--user" data-role="user"><ul class="o-msg-files" hidden></ul><div class="o-msg-bubble"></div></article></template>
+<template id="o-icon-file-text">{{ icon('file-text', 16) }}</template>
+<template id="o-icon-file-x">{{ icon('x', 14) }}</template>
+<template id="o-icon-file-loading">{{ icon('loader-circle', 16) }}</template>
 <template id="o-icon-tool-done">{{ icon('check', 14) }}</template>
 <template id="o-icon-tool-error">{{ icon('triangle-alert', 14) }}</template>
 <template id="o-icon-tool-denied">{{ icon('ban', 14) }}</template>
