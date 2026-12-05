@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar, csrf_field, avatar, pw_rules, empty with context %}
+{% block title %}{{ t('admin.title') }} · Oustal{% endblock %}
+{% block main %}
+{{ topbar(t('admin.title'), t('admin.' ~ tab ~ '.sub')) }}
+<div class="o-page o-page--wide">
+  <nav class="o-tabs o-tabs--header" aria-label="{{ t('admin.title') }}">
+    {% for key, ic in tabs %}<a class="o-tab{% if key == tab %} is-current{% endif %}" href="/admin?tab={{ key }}" data-tab="{{ key }}">{{ icon(ic, 16) }}{{ t('admin.' ~ key) }}</a>{% endfor %}
+  </nav>
+  {% block admin_content %}{% endblock %}
+</div>
+{% endblock %}

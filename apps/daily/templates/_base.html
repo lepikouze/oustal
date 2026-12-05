@@ -1,0 +1,11 @@
+{#- The frame of every Daily page: stylesheet and script, the keyboard help, then the page. -#}
+{% extends "app_shell.html" %}
+{% block app_content %}
+<link rel="stylesheet" href="{{ app_base }}/static/{{ app.version }}/daily.css">
+<div class="dl-root" id="dl-root" data-base="{{ app_base }}" data-view="{{ view }}"
+     data-t-error="{{ t('daily.error') }}" data-t-refreshing="{{ t('daily.refresh.started') }}" data-t-refreshed="{{ t('daily.refresh.done') }}"
+     data-t-saved-on="{{ t('daily.saved.on') }}" data-t-saved-off="{{ t('daily.saved.off') }}" data-t-loading="{{ t('daily.loading') }}">
+{% block daily %}{% endblock %}
+</div>
+<script src="{{ app_base }}/static/{{ app.version }}/daily.js" defer></script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{# The "Add anything" palette (Ctrl K). Rows are built by oustal.js from /api/palette; texts come from data-*. #}
+<dialog id="o-search" class="o-dialog o-palette" aria-label="{{ t('palette.title') }}"
+  data-do="{{ t('palette.key.do') }}" data-open="{{ t('palette.key.open') }}" data-none="{{ t('palette.none') }}"
+  data-error="{{ t('palette.error') }}" data-working="{{ t('palette.working') }}" data-open-label="{{ t('palette.toast.open') }}">
+  <div class="o-palette-input">
+    {{ icon('search', 16, 'o-muted') }}
+    <input type="text" name="q" role="combobox" aria-expanded="true" aria-controls="o-palette-list" aria-autocomplete="list" autocomplete="off"
+      spellcheck="false" placeholder="{{ t('palette.placeholder') }}" aria-label="{{ t('palette.title') }}">
+    <span class="o-palette-spin" hidden>{{ icon('loader-circle', 14) }}</span>
+    <details class="o-pal-date" data-pal-date>
+      <summary class="o-pal-date-btn" title="{{ t('palette.date.help') }}">{{ icon('calendar', 14) }}<span data-date-label data-default="{{ t('palette.date') }}">{{ t('palette.date') }}</span></summary>
+      <div class="o-pal-date-menu" role="menu">
+        {% for k in ('today', 'yesterday', '7d', '30d', 'month') %}<button type="button" class="o-menu-row" data-when="{{ k }}">{{ t('palette.date.' ~ k) }}</button>{% endfor %}
+        <div class="o-menu-sep"></div>
+        <div class="o-menu-label">{{ t('palette.date.custom') }}</div>
+        <div class="o-pal-date-range">
+          <label class="o-field"><span class="o-label">{{ t('palette.date.from') }}</span><input class="o-input o-input--box" type="date" data-date-from></label>
+          <label class="o-field"><span class="o-label">{{ t('palette.date.to') }}</span><input class="o-input o-input--box" type="date" data-date-to></label>
+          <button type="button" class="o-btn o-btn--sm o-btn--primary" data-when="custom" data-custom-label="{{ t('palette.date.range') }}">{{ t('palette.date.apply') }}</button>
+        </div>
+      </div>
+    </details>
+    <button type="button" class="o-pal-date-clear" data-date-clear hidden aria-label="{{ t('palette.date.clear') }}" title="{{ t('palette.date.clear') }}">{{ icon('x', 12) }}</button>
+    <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 14) }}</button>
+  </div>
+  <div class="o-palette-list o-scroll" id="o-palette-list" role="listbox"></div>
+  <p class="o-palette-help">{{ t('palette.help') }}</p>
+  <p class="o-palette-empty" hidden></p>
+  <div class="o-palette-foot">
+    <span class="o-palette-keys"><kbd>↑↓</kbd> {{ t('palette.key.nav') }} <kbd>⏎</kbd> <span data-enter>{{ t('palette.key.do') }}</span> <kbd>Esc</kbd> {{ t('palette.key.close') }}</span>
+    <span class="o-palette-mode">{{ t('palette.mode') }}</span>
+  </div>
+  {# Icons the rows may use, cloned by the script (no HTML built from strings). #}
+  <template id="o-icon-default">{{ icon('file-text', 16) }}</template>
+  {% for name in search_icons or [] %}<template id="o-icon-{{ name }}">{{ icon(name, 16) }}</template>{% endfor %}
+</dialog>

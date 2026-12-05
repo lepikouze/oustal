@@ -1,0 +1,29 @@
+{% extends "@meals/_base.html" %}
+{% from "@meals/_macros.html" import card, csrf_field with context %}
+{% from "partials/ui.html" import empty with context %}
+{% block meals %}
+<div class="ml-page">
+  <div class="ml-toolbar">
+    <form class="ml-search" method="get" action="{{ app_base }}/" role="search">
+      {{ icon('search', 16) }}<input class="ml-search-input" type="search" name="q" value="{{ q }}" placeholder="{{ t('meals.search_placeholder') }}" aria-label="{{ t('meals.search') }}">
+      {% if fav %}<input type="hidden" name="fav" value="1">{% endif %}{% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+    </form>
+    <div class="ml-filters" aria-label="{{ t('meals.filters') }}">
+      <a class="ml-filter{% if not fav and not tag %} is-on{% endif %}" href="{{ app_base }}/{% if q %}?q={{ q|urlencode }}{% endif %}">{{ t('meals.all') }}</a>
+      <a class="ml-filter{% if fav %} is-on{% endif %}" href="{{ app_base }}/?fav=1{% if q %}&q={{ q|urlencode }}{% endif %}">{{ icon('star', 13) }}{{ t('meals.favourites') }}</a>
+      {% for tg in used_tags %}<a class="ml-filter o-tagc-{{ tg.tone }}{% if tag == tg.id %} is-on{% endif %}" href="{{ app_base }}/?tag={{ tg.id }}{% if q %}&q={{ q|urlencode }}{% endif %}"><span class="o-tagdot"></span>{{ tg.name }}</a>{% endfor %}
+    </div>
+  </div>
+  {% if recipes %}
+  <p class="ml-count">{{ t('meals.count', n=recipes|length) }}</p>
+  <div class="ml-grid">{% for r in recipes %}{{ card(r, tag_by_id) }}{% endfor %}</div>
+  {% elif total %}
+  {% call empty('search', t('meals.no_match'), t('meals.no_match_desc')) %}<a class="o-btn" href="{{ app_base }}/">{{ t('meals.all') }}</a>{% endcall %}
+  {% else %}
+  {% call empty('chef-hat', t('meals.empty.title'), t('meals.empty.desc')) %}
+    <a class="o-btn o-btn--primary" href="{{ app_base }}/new">{{ icon('plus', 16) }}{{ t('meals.new') }}</a>
+    <a class="o-btn" href="{{ app_base }}/new?mode=import">{{ icon('link', 16) }}{{ t('meals.menu.import') }}</a>
+  {% endcall %}
+  {% endif %}
+</div>
+{% endblock %}

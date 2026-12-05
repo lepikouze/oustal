@@ -1,0 +1,19 @@
+{#- The frame of every Meals page: stylesheet and script, the undo banner (after a change made without JavaScript),
+    then the page. Every page works without JavaScript (links and form posts); the script makes actions answer in
+    place with an "Undo" toast, scales servings without reloading, drives the cooking mode and the menu's drag and drop. -#}
+{% extends "app_shell.html" %}
+{% from "partials/ui.html" import csrf_field with context %}
+{% block app_content %}
+<link rel="stylesheet" href="{{ app_base }}/static/{{ app.version }}/meals.css">
+<div class="ml-root" id="ml-root" data-base="{{ app_base }}" data-t-undo="{{ t('meals.undo') }}" data-t-error="{{ t('meals.error') }}"
+     data-t-copied="{{ t('meals.share.copied') }}" data-t-copy-failed="{{ t('meals.share.copy_failed') }}" data-t-pdf="{{ t('meals.print.pdf_hint') }}"
+     data-t-wake-on="{{ t('meals.cook.wake_on') }}" data-t-wake-off="{{ t('meals.cook.wake_off') }}" data-t-open="{{ t('meals.open') }}">
+{% if banner %}
+<div class="ml-banner ml-noprint" role="status">{{ icon('circle-check', 16) }}<span class="ml-grow">{{ banner.message }}</span>
+  <form method="post" action="{{ banner.undo }}">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit">{{ icon('undo-2', 14) }}{{ t('meals.undo') }}</button></form>
+</div>
+{% endif %}
+{% block meals %}{% endblock %}
+</div>
+<script src="{{ app_base }}/static/{{ app.version }}/meals.js" defer></script>
+{% endblock %}

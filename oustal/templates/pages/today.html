@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar, csrf_field with context %}
+{% block title %}{{ t('nav.today') }} · Oustal{% endblock %}
+{% block main %}
+{% call topbar(t('nav.today')) %}
+  <button type="button" class="o-btn o-btn--sm" popovertarget="today-customise" aria-expanded="false" aria-haspopup="true" data-customise>{{ icon('sliders-horizontal', 16) }}<span>{{ t('today.customise') }}</span></button>
+{% endcall %}
+<div id="today-customise" popover class="o-menu o-custom" data-placement="bottom-end" aria-label="{{ t('today.customise') }}">
+  <form method="post" action="/today/layout" class="js-customise" data-error="{{ t('today.customise.error') }}">
+    {{ csrf_field() }}
+    <p class="o-custom-help">{{ t('today.customise.help') }}</p>
+    <ul class="o-custom-list" id="today-custom-list">{% include "pages/_today_customise.html" %}</ul>
+    <noscript><button type="submit" class="o-btn o-btn--sm o-custom-apply">{{ t('action.save') }}</button></noscript>
+    <button type="submit" name="reset" value="1" class="o-custom-reset" data-reset>{{ t('today.customise.reset') }}</button>
+  </form>
+</div>
+<div class="o-page o-page--today o-today" id="today-body" data-refresh="60" data-error="{{ t('today.error') }}">
+  {% include "pages/_today_body.html" %}
+</div>
+{% endblock %}

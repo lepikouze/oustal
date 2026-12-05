@@ -1,0 +1,21 @@
+{
+ "hello.tab.home": "Accueil",
+ "hello.tab.about": "À propos",
+ "hello.new": "Nouveau mot",
+ "hello.add": "Ajouter",
+ "hello.field.text": "Votre mot",
+ "hello.field.placeholder": "Bonjour la maison !",
+ "hello.field.mood": "Humeur",
+ "hello.empty": "Aucun mot pour l'instant.",
+ "hello.version": "Version {version}",
+ "hello.card.title": "Bonjour",
+ "hello.card.link": "Ouvrir",
+ "hello.card.empty": "Aucun mot aujourd'hui.",
+ "hello.search.detail": "Un mot de Bonjour",
+ "hello.notify.title": "Bonjour",
+ "hello.notify.body": {
+  "one": "Vous avez {n} mot.",
+  "other": "Vous avez {n} mots."
+ },
+ "hello.about": "Bonjour est l'app de démonstration d'Oustal : sa propre base SQLite, ses migrations, une page, une carte pour Aujourd'hui, des actions pour l'IA et une recherche."
+}

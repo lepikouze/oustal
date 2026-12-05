@@ -1,0 +1,53 @@
+{#- One message of a conversation (chat page and Ask AI). Called by the pages and by the core after a turn:
+    message(m, t, icon, md) with m = a messages row (tools decoded), md = the safe Markdown renderer. -#}
+{% macro tool_rows(tools, t, icon) -%}
+{% for r in tools %}
+<li class="o-tool o-tool--{{ r.status }}" data-call="{{ r.id }}">
+  <span class="o-tool-icon">{% if r.status == 'done' %}{{ icon('check', 14) }}{% elif r.status in ('error', 'stopped') %}{{ icon('triangle-alert', 14) }}{% elif r.status == 'denied' %}{{ icon('ban', 14) }}{% else %}{{ icon('loader-circle', 14) }}{% endif %}</span>
+  <span class="o-tool-label">{{ r.label }}</span>
+  <span class="o-tool-detail">{% if r.status == 'done' %}{{ r.summary or t('chat.tool.done') }}{% elif r.status == 'denied' %}{{ t('chat.tool.denied') }}{% elif r.status == 'error' %}{{ t('chat.tool.failed') }}{% elif r.status == 'stopped' %}{{ t('chat.tool.not_run') }}{% endif %}</span>
+  {% if r.status == 'error' and r.error %}<span class="o-tool-error">{{ r.error }}</span>{% endif %}
+</li>
+{% endfor %}
+{%- endmacro %}
+
+{% macro tools_card(tools, t, icon) -%}
+{% set done = tools|selectattr('status', 'equalto', 'done')|list %}
+{% set bad = tools|rejectattr('status', 'equalto', 'done')|list %}
+<details class="o-tools">
+  <summary>{{ icon('chevron-right', 14, 'o-tools-chev') }}{% if done %}{{ icon('check', 14, 'o-tools-ok') }}{% else %}{{ icon('triangle-alert', 14, 'o-tools-warn') }}{% endif %}
+    <span class="o-tools-title">{% if tools|length == 1 %}{{ tools[0].label }}{% else %}{{ t('chat.tools.summary', n=tools|length) }}{% endif %}</span>{% if bad %}<span class="o-tools-meta">· {{ t('chat.tools.issues', n=bad|length) }}</span>{% endif %}</summary>
+  <ul class="o-tool-list">{{ tool_rows(tools, t, icon) }}</ul>
+</details>
+{%- endmacro %}
+
+{% macro message(m, t, icon, md) -%}
+{% if m.role == 'user' %}
+<article class="o-msg o-msg--user" data-msg="{{ m.id }}" data-role="user">
+  <div class="o-msg-bubble">{{ m.content }}</div>
+  <template data-raw>{{ m.content }}</template>
+  <div class="o-msg-actions">
+    <button type="button" class="o-msg-act" data-act="copy" title="{{ t('chat.copy.help') }}">{{ icon('copy', 14) }}<span>{{ t('chat.copy') }}</span></button>
+    <button type="button" class="o-msg-act" data-act="edit" title="{{ t('chat.edit.help') }}">{{ icon('pencil', 14) }}<span>{{ t('chat.edit') }}</span></button>
+  </div>
+</article>
+{% else %}
+{% set writes = m.tools|selectattr('writes')|selectattr('status', 'equalto', 'done')|list %}
+<article class="o-msg o-msg--ai" data-msg="{{ m.id }}" data-role="assistant">
+  <div class="o-msg-head"><span class="o-msg-avatar">{{ icon('sparkles', 14) }}</span><span class="o-msg-name">Oustal</span>{% if m.model %}<span class="o-msg-model">{{ t('chat.model.hermes') if m.model == 'hermes' else m.model }}</span>{% endif %}</div>
+  {% if m.tools %}{{ tools_card(m.tools, t, icon) }}{% endif %}
+  <div class="o-md">{{ md(m.content)|safe }}</div>
+  {% if m.status == 'error' %}<div class="o-msg-error" role="alert">{{ icon('circle-alert', 16) }}<span>{{ t(m.error or 'chat.err.failed') }}</span></div>
+  {% elif m.status == 'stopped' %}<div class="o-msg-note">{{ icon('square', 12) }}{{ t('chat.stopped') }}</div>{% endif %}
+  <template data-raw>{{ m.content }}</template>
+  <div class="o-msg-actions">
+    {% if m.content %}<button type="button" class="o-msg-act" data-act="copy" title="{{ t('chat.copy.help_ai') }}">{{ icon('copy', 14) }}<span>{{ t('chat.copy') }}</span></button>{% endif %}
+    <button type="button" class="o-msg-act" data-act="regenerate" title="{{ t('chat.regenerate.help') }}">{{ icon('refresh-cw', 14) }}<span>{{ t('chat.regenerate') }}</span></button>
+    {% if writes and writes|rejectattr('undoable')|list|length == 0 %}
+      {% if m.undone_at %}<span class="o-msg-act is-static">{{ icon('rotate-ccw', 14) }}<span>{{ t('chat.undone') }}</span></span>
+      {% else %}<button type="button" class="o-msg-act" data-act="undo">{{ icon('undo-2', 14) }}<span>{{ t('chat.undo') }}</span></button>{% endif %}
+    {% endif %}
+  </div>
+</article>
+{% endif %}
+{%- endmacro %}

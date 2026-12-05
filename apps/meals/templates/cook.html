@@ -1,0 +1,33 @@
+{% extends "@meals/_base.html" %}
+{% from "@meals/_macros.html" import ingredients with context %}
+{% block meals %}
+<div class="ml-cook" id="ml-cook" data-cook data-steps="{{ s.steps|length }}">
+  <header class="ml-cook-bar">
+    <a class="ml-cook-close" href="{{ app_base }}/r/{{ r.id }}?s={{ s.servings }}" aria-label="{{ t('meals.cook.leave') }}" title="{{ t('meals.cook.leave') }}">{{ icon('x', 22) }}</a>
+    <div class="ml-cook-name"><span class="ml-cook-title">{{ r.title }}</span><span class="ml-cook-sub">{{ t('meals.servings_n', n=s.servings) }}</span></div>
+    <span class="ml-wake" data-wake hidden>{{ icon('sun', 14) }}<span data-wake-text>{{ t('meals.cook.wake_on') }}</span></span>
+    <details class="ml-cook-ings-toggle">
+      <summary class="o-btn o-btn--sm">{{ icon('list-checks', 16) }}<span>{{ t('meals.ingredients') }}</span></summary>
+      <div class="ml-cook-ings">{{ ingredients(r, s, cook=True) }}</div>
+    </details>
+  </header>
+  {% if s.steps %}
+  <ol class="ml-cook-steps" data-cook-steps>
+    {% for st in s.steps %}
+    <li class="ml-cook-step" data-step="{{ loop.index0 }}" id="step-{{ st.n }}">
+      <div class="ml-cook-count">{{ t('meals.cook.step_of', n=st.n, total=s.steps|length) }}{% if st.any_section %} · {{ st.any_section }}{% endif %}</div>
+      <p class="ml-cook-text">{{ st.text }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  <nav class="ml-cook-nav" aria-label="{{ t('meals.steps') }}">
+    <button type="button" class="o-btn o-btn--lg" data-cook-prev>{{ icon('chevron-left', 20) }}{{ t('meals.cook.prev') }}</button>
+    <div class="ml-cook-dots" aria-hidden="true">{% for st in s.steps %}<span class="ml-dot" data-dot="{{ loop.index0 }}"></span>{% endfor %}</div>
+    <button type="button" class="o-btn o-btn--primary o-btn--lg" data-cook-next>{{ t('meals.cook.next') }}{{ icon('chevron-right', 20) }}</button>
+    <a class="o-btn o-btn--primary o-btn--lg" href="{{ app_base }}/r/{{ r.id }}?s={{ s.servings }}" data-cook-done hidden>{{ icon('check', 20) }}{{ t('meals.cook.done') }}</a>
+  </nav>
+  {% else %}
+  <p class="ml-cook-text ml-cook-empty">{{ t('meals.no_steps') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

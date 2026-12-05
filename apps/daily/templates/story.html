@@ -1,0 +1,9 @@
+{#- A story on its own page (without JavaScript, or from a link): the reader, with a way back. -#}
+{% extends "@daily/_base.html" %}
+{% block daily %}
+<div class="dl-app dl-app--story">
+  <aside class="dl-reader dl-reader--page" id="dl-reader" aria-label="{{ t('daily.reader.label') }}">
+    {% set r = open_story %}{% include "@daily/_reader.html" %}
+  </aside>
+</div>
+{% endblock %}

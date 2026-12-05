@@ -1,0 +1,96 @@
+# What changed in Notes, for the people who use it (plain French and English, newest first).
+# The technical history for developers is in CHANGELOG.md.
+
+[[release]]
+version = "1.7.0"
+date = "2026-12-04"
+fr = [
+  "Une note créée depuis une autre app ou par l'IA peut arriver déjà étiquetée ; l'étiquette est créée si vous ne l'avez pas encore.",
+]
+en = [
+  "A note made from another app or by the AI can arrive already labelled; the label is created if you don't have it yet.",
+]
+
+[[release]]
+version = "1.6.0"
+date = "2026-12-04"
+fr = [
+  "La note de courses de Meals est partagée avec toute la maison : chacun la voit, la coche et la complète.",
+  "L'IA peut partager une de vos notes avec quelqu'un de la maison, en lecture seule ou en écriture.",
+  "La page garde sa mise en page quand la barre latérale et « Demander à l'IA » sont ouverts.",
+]
+en = [
+  "Meals' shopping note is shared with the whole household: everyone sees it, ticks it and adds to it.",
+  "The AI can share one of your notes with someone in the household, read only or to edit.",
+  "The page keeps its layout when the sidebar and “Ask AI” are both open.",
+]
+
+[[release]]
+version = "1.5.0"
+date = "2026-12-01"
+fr = [
+  "« Demander à l'IA » propose des questions qui vont avec la page : « Résume cette note » ou « Transforme-la en liste à cocher » sur une note, « Qu'est-ce qu'il reste ? » ou « Trie cette liste » sur une liste, « Fais-en des tâches » quand vous avez Tâches.",
+  "Sur une étiquette, l'IA sait de quelles notes vous parlez : « Résume les notes de cette étiquette ».",
+  "« Suggérer un titre » reste dans le menu de la note.",
+]
+en = [
+  "“Ask AI” suggests questions that fit the page: “Sum up this note” or “Turn it into a checklist” on a note, “What's left?” or “Sort this list” on a list, “Turn it into tasks” when you have Tasks.",
+  "On a label, the AI knows which notes you mean: “Sum up this label's notes”.",
+  "“Suggest a title” stays in the note's menu.",
+]
+
+[[release]]
+version = "1.4.0"
+date = "2026-12-01"
+fr = ["Quand Meals envoie la liste de courses, elle met à jour la même note au lieu d'en créer une nouvelle à chaque fois. Ce que vous aviez déjà coché reste coché."]
+en = ["When Meals sends the shopping list, it updates the same note instead of making a new one each time. What you had already ticked stays ticked."]
+
+[[release]]
+version = "1.3.0"
+date = "2026-11-29"
+fr = ["Vous pouvez chercher vos notes par libellé, aussi en demandant à l'IA ; « #recettes » marche dans la recherche."]
+en = ["You can look for your notes by label, also by asking the AI; “#recipes” works in search."]
+
+[[release]]
+version = "1.2.0"
+date = "2026-11-28"
+fr = [
+  "Une note peut être partagée en lecture seule.",
+  "« Me le rappeler » : un rappel pour plus tard, demain, la semaine prochaine ou un jour précis, qui peut se répéter.",
+  "Ajoutez des images dans vos notes (choisir, coller ou glisser). Leur localisation et leurs autres informations cachées sont retirées.",
+]
+en = [
+  "A note can be shared read-only.",
+  "“Remind me”: a reminder for later, tomorrow, next week or a chosen day, which can repeat.",
+  "Add pictures to your notes (pick, paste or drop). Their location and other hidden details are removed.",
+]
+
+[[release]]
+version = "1.1.0"
+date = "2026-11-28"
+fr = [
+  "« Suggérer un titre » dans le menu ⋯ de la note : l'IA propose un titre, rien ne change tant que vous ne l'acceptez pas.",
+  "« Demander à l'IA » sait quelle note est ouverte, et une note créée par l'assistant peut être annulée.",
+  "Correction : ouvrir le lien d'une note pouvait afficher une fenêtre vide.",
+]
+en = [
+  "“Suggest a title” in the note's ⋯ menu: the AI offers a title, nothing changes until you accept it.",
+  "“Ask AI” knows which note is open, and a note made by the assistant can be undone.",
+  "Fix: opening a note's link could show an empty window.",
+]
+
+[[release]]
+version = "1.0.0"
+date = "2026-11-28"
+fr = [
+  "Première version : des notes et des listes à cocher sur des cartes de couleur, enregistrées pendant que vous écrivez.",
+  "Mise en forme simple (titres, gras, italique, liens), libellés en couleur, archives et corbeille de 30 jours.",
+  "Les notes se partagent avec les autres comptes de la maison ; vos notes épinglées sont sur la page Aujourd'hui.",
+  "« Transformer en tâches » envoie une liste vers Tâches.",
+]
+en = [
+  "First version: notes and checklists on coloured cards, saved as you type.",
+  "Simple formatting (headings, bold, italics, links), coloured labels, archive and a 30-day trash.",
+  "Notes can be shared with the other accounts of the house; your pinned notes are on the Today page.",
+  "“Turn into tasks” sends a list to Tasks.",
+]

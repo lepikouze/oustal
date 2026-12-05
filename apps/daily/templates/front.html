@@ -1,0 +1,67 @@
+{#- À la une: the digest of the window, then the selection grouped by topic, the reader panel on the right. -#}
+{% extends "@daily/_base.html" %}
+{% from "@daily/_macros.html" import row with context %}
+{% block daily %}
+{% if not started %}
+<div class="dl-start">
+  <div class="dl-start-head">
+    <span class="dl-start-icon">{{ icon('newspaper', 22) }}</span>
+    <div><h2>{{ t('daily.start.title') }}</h2><p class="dl-muted">{{ t('daily.start.text') }}</p></div>
+  </div>
+  <div class="dl-start-grid">
+    <section class="dl-card">
+      <h3>{{ t('daily.start.suggested') }}</h3>
+      <p class="dl-help">{{ t('daily.start.suggested_help') }}</p>
+      <ul class="dl-start-topics">{% for tp in starter_topics %}<li><strong>{{ tp.name }}</strong> <span class="dl-muted">{{ tp.sources|join(', ') }}</span></li>{% endfor %}</ul>
+      <form method="post" action="{{ app_base }}/starter"><input type="hidden" name="_csrf" value="{{ csrf }}">
+        <button class="o-btn o-btn--primary o-btn--rect" type="submit" data-starter>{{ icon('sparkles', 16) }}{{ t('daily.start.use') }}</button></form>
+    </section>
+    <section class="dl-card">
+      <h3>{{ t('daily.start.own') }}</h3>
+      <p class="dl-help">{{ t('daily.start.own_help') }}</p>
+      <div class="dl-row-gap"><a class="o-btn o-btn--rect" href="{{ app_base }}/sources#add">{{ icon('plus', 16) }}{{ t('daily.sources.add') }}</a>
+        <a class="o-btn o-btn--rect o-btn--ghost" href="{{ app_base }}/sources#opml">{{ icon('upload', 16) }}{{ t('daily.opml.import') }}</a></div>
+    </section>
+  </div>
+</div>
+{% else %}
+<div class="dl-app dl-app--front{% if open_story %} has-open{% endif %}">
+  <section class="dl-list" id="dl-list" aria-label="{{ t('daily.tab.front') }}">
+    <form class="dl-toolbar dl-mobile-only" method="post" action="{{ app_base }}/refresh"><input type="hidden" name="_csrf" value="{{ csrf }}">
+      <span class="dl-muted">{% if not (data.digest and data.digest.bullets) %}{{ t('daily.digest.meta', n=data.count, unread=data.unread) }}{% endif %}</span>
+      <button class="o-btn o-btn--sm o-btn--rect" type="submit" data-refresh>{{ icon('refresh-cw', 14) }}{{ t('daily.refresh') }}</button></form>
+    {% set d = data.digest %}
+    {% if d and d.bullets %}
+    <section class="dl-digest" aria-labelledby="dl-digest-title">
+      <header class="dl-digest-head">
+        <h2 id="dl-digest-title">{{ icon('sun' if data.part == 'am' else 'sunset', 16) }}{{ t('daily.digest.' ~ data.part) }}</h2>
+        <span class="dl-muted">{{ t('daily.digest.meta', n=data.count, unread=data.unread) }}</span>
+      </header>
+      <ul class="dl-bullets">
+        {% for b in d.bullets %}<li><span>{{ b.text }}</span>{% for ref in b.refs %} <a class="dl-ref" href="{{ app_base }}/s/{{ ref.id }}?from=/" data-open="{{ ref.id }}">{{ ref.source }}</a>{% endfor %}</li>{% endfor %}
+      </ul>
+      {% if not d.ai %}<p class="dl-note">{{ icon('info', 14) }}{{ t('daily.digest.no_ai') }}</p>{% endif %}
+    </section>
+    {% endif %}
+    {% if data.ai_down and data.groups %}<p class="dl-banner">{{ icon('info', 14) }}{{ t('daily.ai_down') }}</p>{% endif %}
+    {% if not data.current and data.groups %}<p class="dl-banner">{{ icon('clock', 14) }}{{ t('daily.front.previous') }}</p>{% endif %}
+    {% for g in data.groups %}
+    <section class="dl-group">
+      <h3 class="dl-group-h">{{ g.name }} <span class="dl-muted">{{ g.rows|length }}</span></h3>
+      {% for r in g.rows %}{{ row(r, '/', open_story) }}{% endfor %}
+    </section>
+    {% else %}
+    <div class="o-empty dl-empty">
+      {{ icon('newspaper', 28) }}
+      <p>{{ t('daily.front.empty') }}</p>
+      <form method="post" action="{{ app_base }}/refresh"><input type="hidden" name="_csrf" value="{{ csrf }}">
+        <button class="o-btn o-btn--rect" type="submit" data-refresh>{{ icon('refresh-cw', 16) }}{{ t('daily.refresh') }}</button></form>
+    </div>
+    {% endfor %}
+  </section>
+  <aside class="dl-reader" id="dl-reader" aria-label="{{ t('daily.reader.label') }}">
+    {% if open_story %}{% set r = open_story %}{% include "@daily/_reader.html" %}{% else %}{% include "@daily/_reader_empty.html" %}{% endif %}
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

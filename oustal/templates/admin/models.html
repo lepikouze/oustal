@@ -1,0 +1,235 @@
+{% extends "admin/_layout.html" %}
+{% from "partials/ui.html" import model_options with context %}
+{% block admin_content %}
+<nav class="o-tabs o-subtabs" aria-label="{{ t('admin.models') }}">
+  {% for s in subs %}<a class="o-tab{% if s == sub %} is-current{% endif %}" href="/admin?tab=models&amp;sub={{ s }}" data-sub="{{ s }}"{% if s == sub %} aria-current="page"{% endif %}>{{ t('models.tab.' ~ s) }}</a>{% endfor %}
+</nav>
+
+{% if sub == 'connections' %}
+<div class="o-prov-bar">
+  <p class="o-help o-grow">{{ t('providers.help') }}</p>
+  <button type="button" class="o-btn o-btn--primary o-btn--sm" data-dialog="o-add-provider" data-add-provider>{{ icon('plus', 16) }}{{ t('providers.add') }}</button>
+</div>
+{% if not providers %}
+<div class="o-prov-empty" data-providers-empty>
+  <div class="o-empty-title">{{ t('providers.empty.title') }}</div>
+  <p class="o-empty-desc">{{ t('providers.empty.desc') }}</p>
+  <ol class="o-steps">{% for k in ('step1', 'step2', 'step3', 'step4') %}<li><span class="o-step-n">{{ loop.index }}</span><span>{{ t('providers.empty.' ~ k) }}</span></li>{% endfor %}</ol>
+  <button type="button" class="o-btn o-btn--primary" data-dialog="o-add-provider">{{ icon('plus', 16) }}{{ t('providers.add_first') }}</button>
+</div>
+{% endif %}
+<div class="o-prov-list">
+{% for p in providers %}
+  <article class="o-prov-card{% if not p.enabled %} is-off{% endif %}" id="provider-{{ p.id }}" data-provider="{{ p.id }}" data-kind="{{ p.kind }}">
+    <div class="o-prov-head">
+      <div class="o-grow-min">
+        <div class="o-prov-title"><h3>{{ p.name }}</h3><span class="o-prov-badge">{{ t('kinds.' ~ p.kind ~ '.label') if p.kind in ('openai_compatible', 'ollama') else p.kind_label }}</span>
+          <span class="o-prov-badge o-prov-badge--{{ 'local' if p.local else 'cloud' }}">{{ icon('house' if p.local else 'cloud', 11) }}{{ t('providers.local' if p.local else 'providers.cloud') }}</span></div>
+        <div class="o-prov-sub"><span class="o-mono">{{ p.url or t('providers.default_url') }}</span>{% if p.masked %} · {{ t('providers.key') }} <code class="o-mono" data-key>{{ p.masked }}</code>{% endif %}</div>
+      </div>
+      <form method="post" action="/admin/providers/{{ p.id }}" class="o-prov-toggle">{{ csrf_field() }}<input type="hidden" name="action" value="toggle">
+        <label class="o-check o-small"><span>{{ t('providers.enabled') if p.enabled else t('providers.disabled') }}</span><input type="checkbox" class="o-switch o-switch--sm" role="switch" name="enabled" value="1" data-autosubmit{% if p.enabled %} checked{% endif %}></label>
+        <noscript><button class="o-btn o-btn--sm" type="submit">{{ t('action.save') }}</button></noscript>
+      </form>
+    </div>
+    <div class="o-prov-meta" data-counts>
+      <span>{{ t('providers.catalogue', n=p.n_catalogue) }}</span>
+      {% if p.n_catalogue %}<span aria-hidden="true">·</span><span{% if p.selected is not none %} class="o-accent-text"{% endif %}>{{ t('providers.selected', n=p.n_selected) if p.selected is not none else t('providers.all_selected') }}</span>{% endif %}
+      {% if p.local and queues.get(p.id) %}{% set q = queues[p.id] %}<span aria-hidden="true">·</span><span data-queue>{{ t('providers.queue', running=q.running|length, waiting=q.waiting|length) }}</span>{% endif %}
+    </div>
+    <div class="o-prov-actions">
+      <form method="post" action="/admin/providers/{{ p.id }}">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit" name="action" value="test" data-test>{{ icon('zap', 14) }}{{ t('providers.test') }}</button></form>
+      <button type="button" class="o-btn o-btn--sm" data-dialog="o-models-{{ p.id }}" data-choose{% if not p.n_catalogue %} disabled title="{{ t('providers.choose.none') }}"{% endif %}>{{ icon('sliders-horizontal', 14) }}{{ t('providers.choose') }}</button>
+      <form method="post" action="/admin/providers/{{ p.id }}">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit" name="action" value="refresh" data-refresh>{{ icon('refresh-cw', 14) }}{{ t('providers.refresh') }}</button></form>
+      <button type="button" class="o-btn o-btn--sm o-btn--ghost" data-dialog="o-edit-{{ p.id }}" data-edit>{{ icon('pencil', 14) }}{{ t('action.edit') }}</button>
+      <span class="o-spacer"></span>
+      <form method="post" action="/admin/providers/{{ p.id }}" data-confirm="{{ t('providers.delete.confirm', name=p.name) }}" data-confirm-detail="{{ t('providers.delete.detail') }}" data-confirm-label="{{ t('action.delete') }}">{{ csrf_field() }}
+        <button class="o-btn o-btn--sm o-btn--ghost o-btn--danger-text" type="submit" name="action" value="delete" data-delete>{{ icon('trash-2', 14) }}{{ t('action.delete') }}</button></form>
+    </div>
+    {% if p.last_error %}<div class="o-prov-status o-prov-status--err" data-status="error">{{ icon('triangle-alert', 12) }}{{ t(p.last_error) }}</div>
+    {% elif p.checked_at %}<div class="o-prov-status o-prov-status--ok" data-status="ok">{{ icon('check', 12) }}{{ t('providers.status.ok', n=p.n_catalogue) }} · {{ ago(p.checked_at) }}</div>{% endif %}
+
+    <dialog id="o-models-{{ p.id }}" class="o-dialog o-dialog--lg" aria-labelledby="o-models-{{ p.id }}-t">
+      <form method="post" action="/admin/providers/{{ p.id }}" class="o-pick" data-pick>
+        {{ csrf_field() }}<input type="hidden" name="action" value="models">
+        <div class="o-dialog-head"><div><div class="o-dialog-title" id="o-models-{{ p.id }}-t">{{ t('providers.choose.title') }}</div>
+          <p class="o-dialog-desc">{{ t('providers.choose.desc', n=p.n_catalogue, name=p.name) }}</p></div>
+          <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+        <div class="o-dialog-body">
+          <div class="o-pick-tools">
+            <label class="o-input-search o-grow">{{ icon('search', 16) }}<input class="o-input" type="search" placeholder="{{ t('providers.choose.search') }}" aria-label="{{ t('providers.choose.search') }}" data-pick-filter></label>
+            <button type="button" class="o-btn o-btn--sm" data-pick-all>{{ t('providers.choose.all') }}</button>
+            <button type="button" class="o-btn o-btn--sm o-btn--ghost" data-pick-none>{{ t('providers.choose.clear') }}</button>
+          </div>
+          <ul class="o-pick-list">
+            {% for m in p.catalogue|sort(attribute='name') %}
+            {% set on = p.selected is none or m.id in p.selected %}
+            <li data-pick-row data-text="{{ (m.id ~ ' ' ~ m.name)|lower }}"><label class="o-pick-row"><input type="checkbox" name="models" value="{{ m.id }}"{% if on %} checked{% endif %}>
+              <span class="o-grow-min"><span class="o-pick-name">{{ m.name }}</span><span class="o-pick-id o-mono">{{ m.id }}</span></span>
+              {% if m.context %}<span class="o-pick-ctx">{{ (m.context / 1000)|round|int }}k ctx</span>{% endif %}</label></li>
+            {% endfor %}
+          </ul>
+        </div>
+        <div class="o-dialog-foot"><span class="o-small o-muted o-grow" data-pick-count data-tpl="{{ t('providers.choose.count', n='__N__', total=p.n_catalogue) }}">{{ t('providers.choose.count', n=p.n_selected, total=p.n_catalogue) }}</span>
+          <button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button type="submit" class="o-btn o-btn--primary" data-pick-save>{{ t('action.save') }}</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="o-edit-{{ p.id }}" class="o-dialog o-dialog--md" aria-labelledby="o-edit-{{ p.id }}-t">
+      <form method="post" action="/admin/providers/{{ p.id }}">
+        {{ csrf_field() }}<input type="hidden" name="action" value="edit">
+        <div class="o-dialog-head"><div class="o-dialog-title" id="o-edit-{{ p.id }}-t">{{ p.name }}</div>
+          <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+        <div class="o-dialog-body">
+          <label class="o-field"><span class="o-label">{{ t('providers.name') }}</span><input class="o-input" name="name" value="{{ p.name }}" maxlength="60" required></label>
+          <label class="o-field"><span class="o-label">{{ t('providers.api_key') }}</span><input class="o-input" type="password" name="api_key" autocomplete="off" placeholder="{{ t('field.secret_kept') if p.has_key else kinds[p.kind].key_hint }}"><span class="o-help">{{ t('providers.api_key.kept') }}</span></label>
+          <label class="o-field"><span class="o-label">{{ t('providers.base_url') }}</span><input class="o-input" name="base_url" value="{{ p.base_url }}" placeholder="{{ kinds[p.kind].default_url or 'http://192.168.1.10:8080/v1' }}" inputmode="url"><span class="o-help">{{ t('providers.base_url.help') }}</span></label>
+          {% if p.kind == 'openai_compatible' %}<label class="o-check"><input type="checkbox" name="local" value="1"{% if p.local %} checked{% endif %}><span>{{ t('providers.local.check') }}<br><span class="o-help">{{ t('providers.local.help') }}</span></span></label>{% endif %}
+        </div>
+        <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button type="submit" class="o-btn o-btn--primary">{{ t('action.save') }}</button></div>
+      </form>
+    </dialog>
+  </article>
+{% endfor %}
+</div>
+
+<dialog id="o-add-provider" class="o-dialog o-dialog--lg" aria-labelledby="o-add-provider-t">
+  <form method="post" action="/admin/providers" class="o-addprov" data-addprov>
+    {{ csrf_field() }}
+    <div class="o-dialog-head"><div><div class="o-dialog-title" id="o-add-provider-t">{{ t('providers.add.title') }}</div><p class="o-dialog-desc">{{ t('providers.add.desc') }}</p></div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <fieldset class="o-field o-fieldset"><legend class="o-label">{{ t('providers.type') }}</legend>
+        <div class="o-kind-grid">
+          {% for k, meta in kinds.items() %}
+          {% set label = t('kinds.' ~ k ~ '.label') if k in ('openai_compatible', 'ollama') else meta.label %}
+          <label class="o-kind-tile"><input type="radio" name="kind" value="{{ k }}"{% if loop.first %} checked{% endif %} data-name="{{ t('kinds.openai_compatible.name') if k == 'openai_compatible' else meta.label }}" data-url="{{ meta.default_url }}" data-key-url="{{ meta.key_url }}" data-key-hint="{{ meta.key_hint }}" data-label="{{ meta.label if k != 'openai_compatible' else label }}"{% if meta.keyless %} data-keyless{% endif %}{% if meta.needs_url %} data-needs-url{% endif %}>
+            <span class="o-kind-name">{{ label }}</span>
+            {% if meta.hint %}<span class="o-kind-hint">{{ t(meta.hint) }}</span>{% endif %}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <label class="o-field"><span class="o-label">{{ t('providers.name') }}</span><input class="o-input" name="name" maxlength="60" placeholder="OpenRouter" data-addprov-name></label>
+      <label class="o-field" data-addprov-keyfield><span class="o-label" data-addprov-keylabel data-req="{{ t('providers.api_key') }}" data-opt="{{ t('providers.api_key.optional') }}">{{ t('providers.api_key') }}</span>
+        <input class="o-input" type="password" name="api_key" autocomplete="off" placeholder="sk-or-…" data-addprov-key>
+        <span class="o-help" data-addprov-keyhelp>{{ t('providers.api_key.get') }} <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" data-addprov-keylink data-tpl="{{ t('providers.api_key.console', name='__NAME__') }}">{{ t('providers.api_key.console', name='OpenRouter') }}</a></span>
+        <span class="o-help" data-addprov-keyless hidden>{{ t('providers.api_key.keyless') }} <a href="https://ollama.com" target="_blank" rel="noopener noreferrer">ollama.com</a></span></label>
+      <label class="o-field"><span class="o-label">{{ t('providers.base_url') }}</span><input class="o-input" name="base_url" placeholder="https://openrouter.ai/api/v1" inputmode="url" data-addprov-url>
+        <span class="o-help" data-addprov-urlhelp data-opt="{{ t('providers.base_url.help') }}" data-req="{{ t('providers.base_url.required') }}">{{ t('providers.base_url.help') }}</span></label>
+      <label class="o-check" data-addprov-local hidden><input type="checkbox" name="local" value="1" checked><span>{{ t('providers.local.check') }}<br><span class="o-help">{{ t('providers.local.help') }}</span></span></label>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button type="submit" class="o-btn o-btn--primary" data-addprov-submit>{{ t('providers.add.submit') }}</button></div>
+  </form>
+</dialog>
+
+{% elif sub == 'defaults' %}
+<div class="o-defs-head" data-defaults>
+  <h2 class="o-h2">{{ t('models.defaults.title') }}</h2>
+  <p class="o-help">{{ t('models.defaults.help') }}</p>
+</div>
+{% if not models %}<div class="o-callout o-callout--warn">{{ icon('triangle-alert', 16) }}<span class="o-grow">{{ t('models.defaults.none') }}</span><a class="o-btn o-btn--sm" href="/admin?tab=models&amp;sub=connections">{{ t('models.tab.connections') }}</a></div>{% endif %}
+{% for role, ic in (('chat', 'message-square'), ('small', 'zap'), ('tasks', 'calendar-clock')) %}
+<section class="o-panel" data-role-card="{{ role }}">
+  <div class="o-panel-head">{{ icon(ic, 16) }}{{ t('models.defaults.' ~ role) }}</div>
+  <form method="post" action="/admin/models/defaults">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <p class="o-help">{{ t('models.defaults.' ~ role ~ '.help') }}</p>
+      <label class="o-field"><span class="o-label">{{ t('models.defaults.model') }}</span>
+        <select class="o-select" name="{{ role }}" data-role="{{ role }}"{% if not models %} disabled{% endif %}>
+          <option value="">{{ t('models.defaults.auto') }}</option>
+          {{ model_options(direct if role == 'small' else models, defaults[role]) }}
+        </select></label>
+    </div>
+    <div class="o-panel-foot"><button class="o-btn o-btn--primary o-btn--sm" type="submit" data-save-defaults="{{ role }}"{% if not models %} disabled{% endif %}>{{ t('action.save') }}</button></div>
+  </form>
+</section>
+{% endfor %}
+
+{% elif sub == 'custom' %}
+<div class="o-prov-bar">
+  <p class="o-help o-grow">{{ t('custom.help') }}</p>
+  <button type="button" class="o-btn o-btn--primary o-btn--sm" data-dialog="o-custom-new" data-custom-new{% if not bases %} disabled title="{{ t('custom.no_base') }}"{% endif %}>{{ icon('plus', 16) }}{{ t('custom.new') }}</button>
+</div>
+{% if not customs %}
+<div class="o-prov-empty" data-custom-empty>
+  <span class="o-empty-icon">{{ icon('sparkles', 20) }}</span>
+  <div class="o-empty-title">{{ t('custom.empty.title') }}</div>
+  <p class="o-empty-desc">{{ t('custom.empty.desc') }}</p>
+</div>
+{% endif %}
+<div class="o-prov-list">
+{% for cm in customs %}
+  <article class="o-prov-card{% if not cm.enabled %} is-off{% endif %}" data-custom="{{ cm.id }}">
+    <div class="o-prov-head">
+      <div class="o-grow-min">
+        <div class="o-prov-title"><h3>{{ cm.name }}</h3>{% if not cm.ready %}<span class="o-chip o-chip--warn">{{ t('custom.not_ready') }}</span>{% endif %}</div>
+        <div class="o-prov-sub">{{ cm.description or t('custom.no_description') }}</div>
+      </div>
+      <form method="post" action="/admin/custom-models/{{ cm.id }}" class="o-prov-toggle">{{ csrf_field() }}<input type="hidden" name="action" value="toggle">
+        <label class="o-check o-small"><span>{{ t('providers.enabled') if cm.enabled else t('providers.disabled') }}</span><input type="checkbox" class="o-switch o-switch--sm" role="switch" name="enabled" value="1" data-autosubmit{% if cm.enabled %} checked{% endif %}></label></form>
+    </div>
+    <div class="o-prov-meta"><span>{{ t('custom.base') }} : <span class="o-mono">{{ cm.base_label }}</span></span></div>
+    <div class="o-prov-actions">
+      <button type="button" class="o-btn o-btn--sm" data-dialog="o-custom-{{ cm.id }}">{{ icon('pencil', 14) }}{{ t('action.edit') }}</button>
+      <span class="o-spacer"></span>
+      <form method="post" action="/admin/custom-models/{{ cm.id }}" data-confirm="{{ t('custom.delete.confirm', name=cm.name) }}" data-confirm-label="{{ t('action.delete') }}">{{ csrf_field() }}
+        <button class="o-btn o-btn--sm o-btn--ghost o-btn--danger-text" type="submit" name="action" value="delete">{{ icon('trash-2', 14) }}{{ t('action.delete') }}</button></form>
+    </div>
+  </article>
+{% endfor %}
+</div>
+{% for cm in customs + [none] %}
+{% set f = cm or {} %}
+<dialog id="o-custom-{{ f.id or 'new' }}" class="o-dialog o-dialog--lg" aria-labelledby="o-custom-{{ f.id or 'new' }}-t">
+  <form method="post" action="{{ '/admin/custom-models/' ~ f.id if cm else '/admin/custom-models' }}">
+    {{ csrf_field() }}<input type="hidden" name="action" value="save">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="o-custom-{{ f.id or 'new' }}-t">{{ f.name or t('custom.new') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('custom.name') }}</span><input class="o-input" name="name" value="{{ f.name or '' }}" maxlength="60" required placeholder="{{ t('custom.name.placeholder') }}"><span class="o-help">{{ t('custom.name.help') }}</span></label>
+      <label class="o-field"><span class="o-label">{{ t('custom.description') }}</span><input class="o-input" name="description" value="{{ f.description or '' }}" maxlength="200" placeholder="{{ t('custom.description.placeholder') }}"></label>
+      <label class="o-field"><span class="o-label">{{ t('custom.base') }}</span><select class="o-select" name="base" required><option value="">{{ t('custom.base.pick') }}</option>{{ model_options(bases, f.base or '') }}</select></label>
+      <label class="o-field"><span class="o-label">{{ t('custom.system') }}</span><textarea class="o-textarea" name="system_prompt" rows="7" maxlength="8000" placeholder="{{ t('custom.system.placeholder') }}">{{ f.system_prompt or '' }}</textarea><span class="o-help">{{ t('custom.system.help') }}</span></label>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button type="submit" class="o-btn o-btn--primary">{{ t('action.save') if cm else t('custom.create') }}</button></div>
+  </form>
+</dialog>
+{% endfor %}
+
+{% elif sub == 'local' %}
+{% if not ollamas %}
+<div class="o-prov-empty" data-local-empty>
+  <span class="o-empty-icon">{{ icon('hard-drive', 20) }}</span>
+  <div class="o-empty-title">{{ t('ollama.empty.title') }}</div>
+  <p class="o-empty-desc">{{ t('ollama.empty.desc') }}</p>
+  {% if other_local %}<p class="o-empty-desc">{{ t('ollama.empty.other', names=other_local|map(attribute='name')|join(', ')) }}</p>{% endif %}
+  <a class="o-btn o-btn--sm" href="/admin?tab=models&amp;sub=connections">{{ t('models.tab.connections') }}</a>
+</div>
+{% endif %}
+{% for o in ollamas %}{% set p = o.provider %}
+<section class="o-panel" data-ollama="{{ p.id }}">
+  <div class="o-panel-head">{{ icon('hard-drive', 16) }}{{ p.name }}<span class="o-spacer"></span><span class="o-mono o-small o-muted">{{ p.url }}</span></div>
+  <div class="o-panel-body">
+    <div class="o-row-split"><div><div class="o-row-title">{{ t('ollama.installed') }}</div><div class="o-help">{{ t('ollama.installed.help') }}</div></div>
+      <form method="post" action="/admin/local-models/{{ p.id }}">{{ csrf_field() }}<button class="o-btn o-btn--sm o-btn--ghost" type="submit" name="action" value="sync">{{ icon('refresh-cw', 14) }}{{ t('providers.refresh') }}</button></form></div>
+    {% if o.error %}<div class="o-callout o-callout--danger">{{ icon('circle-alert', 16) }}<span>{{ t('ollama.down') }} ({{ t(o.error) }})</span></div>
+    {% elif not o.models %}<p class="o-muted o-small">{{ t('ollama.none') }}</p>
+    {% else %}
+    <ul class="o-list o-local-list">{% for m in o.models %}
+      <li class="o-row" data-local-model="{{ m.name }}"><span class="o-row-main"><span class="o-row-title o-mono">{{ m.name }}</span><span class="o-row-sub">{{ [m.params, m.quant, ((m.size / 1e9)|round(1) ~ ' Go') if m.size else '']|select|join(' · ') }}</span></span>
+        <form method="post" action="/admin/local-models/{{ p.id }}" data-confirm="{{ t('ollama.delete.confirm', name=m.name) }}" data-confirm-detail="{{ t('ollama.delete.detail') }}" data-confirm-label="{{ t('action.delete') }}">{{ csrf_field() }}<input type="hidden" name="name" value="{{ m.name }}"><button class="o-iconbtn" type="submit" name="action" value="delete" aria-label="{{ t('action.delete') }} {{ m.name }}" title="{{ t('action.delete') }}">{{ icon('trash-2', 16) }}</button></form></li>
+    {% endfor %}</ul>
+    {% endif %}
+    {% for pl in o.pulls %}<div class="o-prov-status {{ 'o-prov-status--err' if pl.error else 'o-prov-status--ok' if pl.done else '' }}" data-pull="{{ pl.name }}">{{ icon('download', 12) }}{{ pl.name }} · {% if pl.error %}{{ t(pl.error) }}{% elif pl.done %}{{ t('ollama.pulled') }}{% else %}{{ pl.status }}{% if pl.total %} {{ (100 * pl.completed / pl.total)|round|int }} %{% endif %}{% endif %}</div>{% endfor %}
+    <form method="post" action="/admin/local-models/{{ p.id }}" class="o-local-pull">{{ csrf_field() }}<input type="hidden" name="action" value="pull">
+      <label class="o-field o-grow"><span class="o-label">{{ t('ollama.pull') }}</span><input class="o-input o-mono" name="name" required placeholder="qwen3:8b">
+        <span class="o-help">{{ t('ollama.pull.help') }} <a href="https://ollama.com/library" target="_blank" rel="noopener noreferrer">ollama.com/library</a></span></label>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ icon('download', 14) }}{{ t('ollama.pull.submit') }}</button>
+    </form>
+  </div>
+</section>
+{% endfor %}
+{% endif %}
+<script src="/static/models.js?v={{ v }}" defer></script>
+{% endblock %}

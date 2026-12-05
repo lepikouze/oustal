@@ -1,0 +1,9 @@
+{% if flash %}
+<div class="o-toasts" aria-live="polite">
+  <div class="o-toast{% if flash.kind == 'err' %} o-toast--err{% endif %}" role="{{ 'alert' if flash.kind == 'err' else 'status' }}">
+    {{ icon('circle-alert' if flash.kind == 'err' else 'circle-check', 16) }}
+    <div class="o-toast-msg">{{ t(flash.key, **(flash.kw or {})) }}{% if flash.kw and flash.kw.detail %}<span class="o-toast-detail">{{ flash.kw.detail }}</span>{% endif %}</div>
+    <button type="button" class="o-dialog-close" data-dismiss aria-label="{{ t('action.close') }}">{{ icon('x', 14) }}</button>
+  </div>
+</div>
+{% endif %}

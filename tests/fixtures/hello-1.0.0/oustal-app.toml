@@ -1,0 +1,14 @@
+# Previous release of the demo app, kept as a fixture to test update and rollback.
+# Demo app proving the whole chain: manifest, own database with migrations, a page in the app frame,
+# a Today card, an AI action, a search provider and a sidebar badge.
+id = "hello"
+version = "1.0.0"
+core_api = ">=1.0,<2"
+name = { fr = "Bonjour", en = "Hello" }
+tagline = { fr = "App de démonstration", en = "Demo app" }
+description = { fr = "Note des petits mots et montre comment une app Oustal est faite.", en = "Jots down small greetings and shows how an Oustal app is made." }
+category = "demo"
+icon = "hand"
+color = "#4F8A8B"
+entrypoint = "hello:APP"
+provides = ["today", "assistant", "search", "badge"]

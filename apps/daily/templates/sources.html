@@ -1,0 +1,73 @@
+{#- Sources: add (a feed address or a GitHub repository; a Reddit address gets a message: no RSS since 13/11/2026), the person's sources by topic with their health,
+    weight, topic, on/off, delete; OPML import and export. -#}
+{% extends "@daily/_base.html" %}
+{% from "@daily/_macros.html" import health with context %}
+{% block daily %}
+<div class="dl-page">
+  <section class="dl-card" id="add">
+    <h2 class="dl-card-h">{{ icon('plus', 16) }}{{ t('daily.sources.add') }}</h2>
+    <form class="dl-addform" method="post" action="{{ app_base }}/sources" data-add-source>
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/sources">
+      <input class="o-input dl-grow" name="url" required placeholder="{{ t('daily.sources.url_ph') }}" aria-label="{{ t('daily.sources.url') }}">
+      <input class="o-input dl-addname" name="name" placeholder="{{ t('daily.sources.name_ph') }}" aria-label="{{ t('daily.sources.name') }}">
+      <select class="o-select" name="topic_id" aria-label="{{ t('daily.sources.topic') }}">
+        <option value="">{{ t('daily.topic.none') }}</option>
+        {% for tp in topics %}<option value="{{ tp.id }}">{{ tp.name }}</option>{% endfor %}
+      </select>
+      <button class="o-btn o-btn--primary o-btn--rect" type="submit">{{ t('daily.sources.add_btn') }}</button>
+    </form>
+    <p class="dl-help">{{ t('daily.sources.add_help') }}</p>
+  </section>
+
+  <div class="dl-sources-head">
+    <h2>{{ t('daily.sources.title', n=n_sources) }}</h2>
+    <span class="dl-muted">{% if last_collect %}{{ t('daily.sources.last_collect', ago=last_collect) }}{% endif %}{% if down %} · <span class="dl-bad">{{ t('daily.sources.down', n=down) }}</span>{% endif %}</span>
+  </div>
+  {% for g in groups %}
+  <section class="dl-srcgroup">
+    <h3 class="dl-group-h">{{ g.topic.name if g.topic else t('daily.topic.none') }} <span class="dl-muted">{{ g.sources|length }}</span></h3>
+    <div class="dl-srclist">
+    {% for s in g.sources %}
+    <div class="dl-src{% if not s.active %} is-off{% endif %}" data-source="{{ s.id }}">
+      <span class="dl-ico dl-c{{ s.color }}" aria-hidden="true">{{ s.display[:1]|upper }}</span>
+      <div class="dl-src-main">
+        <div class="dl-src-name">{{ s.display }} <span class="dl-kind">{{ t('daily.kind.' ~ s.kind) }}</span></div>
+        <div class="dl-src-url dl-ellipsis">{{ s.url }}</div>
+        <div class="dl-src-health">{{ health(s.health) }}{% if s.checked %}<span class="dl-muted">· {{ t('daily.sources.checked', ago=s.checked) }}</span>{% endif %}{% if s.health == 'down' and s.error %}<span class="dl-bad">· {{ s.error }}</span>{% elif s.entries %}<span class="dl-muted">· {{ t('daily.sources.entries', n=s.entries) }}</span>{% endif %}</div>
+      </div>
+      <form class="dl-src-form" method="post" action="{{ app_base }}/sources/{{ s.id }}" data-autosave>
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/sources"><input type="hidden" name="active_set" value="1">
+        <select class="o-select o-select--sm" name="topic_id" aria-label="{{ t('daily.sources.topic') }}">
+          <option value="">{{ t('daily.topic.none') }}</option>
+          {% for tp in topics %}<option value="{{ tp.id }}"{% if s.topic_id == tp.id %} selected{% endif %}>{{ tp.name }}</option>{% endfor %}
+        </select>
+        <label class="dl-weight">{{ t('daily.weight') }}<input class="o-input o-input--sm" type="number" name="weight" min="0" max="3" step="0.1" value="{{ s.weight }}" aria-label="{{ t('daily.weight_of', name=s.display) }}"></label>
+        <label class="dl-switch" title="{{ t('daily.sources.active') }}"><input class="o-switch o-switch--sm" type="checkbox" name="active" value="1"{% if s.active %} checked{% endif %} aria-label="{{ t('daily.sources.active_of', name=s.display) }}"></label>
+        <noscript><button class="o-btn o-btn--sm o-btn--rect" type="submit">{{ t('daily.save') }}</button></noscript>
+      </form>
+      <form method="post" action="{{ app_base }}/sources/{{ s.id }}/delete" data-confirm="{{ t('daily.sources.delete_q', name=s.display) }}" data-confirm-label="{{ t('daily.delete') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/sources">
+        <button class="dl-iconbtn" type="submit" aria-label="{{ t('daily.sources.delete', name=s.display) }}" title="{{ t('daily.delete') }}">{{ icon('trash-2', 16) }}</button>
+      </form>
+    </div>
+    {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  <div class="o-empty dl-empty">{{ icon('rss', 28) }}<p>{{ t('daily.sources.empty') }}</p></div>
+  {% endfor %}
+
+  <section class="dl-card" id="opml">
+    <h2 class="dl-card-h">{{ icon('file-text', 16) }}OPML</h2>
+    <p class="dl-help">{{ t('daily.opml.help') }}</p>
+    <div class="dl-row-gap">
+      <form class="dl-row-gap" method="post" action="{{ app_base }}/sources/import" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <input class="dl-file" type="file" name="file" accept=".opml,.xml,text/xml,text/x-opml" aria-label="{{ t('daily.opml.file') }}" required>
+        <button class="o-btn o-btn--rect" type="submit">{{ icon('upload', 16) }}{{ t('daily.opml.import') }}</button>
+      </form>
+      <a class="o-btn o-btn--rect o-btn--ghost" href="{{ app_base }}/sources/export.opml">{{ icon('download', 16) }}{{ t('daily.opml.export') }}</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

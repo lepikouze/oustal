@@ -1,0 +1,21 @@
+{% extends "@calendar/_base.html" %}
+{% block calendar %}
+<div class="cal-page">
+  <a class="cal-backlink" href="{{ app_base }}/">{{ icon('arrow-left', 16) }}{{ t('cal.back') }}</a>
+  <form class="cal-searchpage" method="get" action="{{ app_base }}/search" role="search">
+    <span class="cal-iconfield">{{ icon('search', 16) }}<input class="o-input" name="q" value="{{ q }}" autofocus placeholder="{{ t('cal.search_placeholder') }}" aria-label="{{ t('cal.search') }}"></span>
+    <button class="o-btn o-btn--primary" type="submit">{{ t('cal.search') }}</button>
+  </form>
+  {% if q %}
+  <div class="cal-pagecard">
+    {% for r in rows %}
+    <a class="cal-sched-row" href="{{ app_base }}{{ r.link }}"><span class="cal-sched-dot {{ r.color }}" aria-hidden="true"></span>
+      <div class="cal-sched-text"><div class="cal-sched-title">{{ r.title }}</div><div class="cal-sched-sub">{{ r.when }}{% if r.location %} · {{ r.location }}{% endif %}</div></div>
+      <span class="cal-sched-cal">{{ r.calendar }}</span></a>
+    {% else %}
+    <p class="cal-muted">{{ t('cal.search_none', q=q) }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

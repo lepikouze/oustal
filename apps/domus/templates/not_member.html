@@ -1,0 +1,9 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty with context %}
+{% block domus %}
+<div class="dm-page">
+{% call empty('house', t('domus.not_member.title'), t('domus.not_member.desc')) %}
+  <a class="o-btn o-btn--primary" href="/apps">{{ icon('blocks', 16) }}{{ t('domus.not_member.go') }}</a>
+{% endcall %}
+</div>
+{% endblock %}

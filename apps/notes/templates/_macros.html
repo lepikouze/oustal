@@ -1,0 +1,80 @@
+{#- Pieces shared by the pages: the colour grid, a card, a list item, a label chip. -#}
+
+{% macro color_grid(current) -%}
+<div class="nt-colors" role="group" aria-label="{{ t('notes.color') }}">
+  {% for c in ['default', 'coral', 'peach', 'sand', 'mint', 'sage', 'fog', 'storm', 'dusk', 'blossom', 'clay', 'chalk'] %}
+  <button type="button" class="nt-swatch nt-c-{{ c }}{% if current == c %} is-current{% endif %}" data-set-color="{{ c }}" aria-pressed="{{ 'true' if current == c else 'false' }}" aria-label="{{ t('notes.colors.' ~ c) }}" title="{{ t('notes.colors.' ~ c) }}">{% if c == 'default' %}{{ icon('ban', 16, 'nt-swatch-none') }}{% endif %}{{ icon('check', 16, 'nt-swatch-tick') }}</button>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro hidden_csrf(next_path="") -%}
+<input type="hidden" name="_csrf" value="{{ csrf }}">{% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}
+{%- endmacro %}
+
+{% macro item_row(it, note_id, mode, locked=False) -%}
+<div class="nt-item{% if it.depth %} is-sub{% endif %}{% if it.checked %} is-checked{% endif %}{% if locked %} is-ro{% endif %}" data-item="{{ it.id }}" data-parent="{{ it.parent_id or '' }}">
+  {% if locked %}
+  <span class="nt-check nt-check--ro" role="checkbox" aria-checked="{{ 'true' if it.checked else 'false' }}" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+  <span class="nt-item-text nt-item-text--ro">{{ it.text }}</span>
+  {% else %}
+  <span class="nt-grip" aria-hidden="true" title="{{ t('notes.item.move') }}">{{ icon('grip-vertical', 16) }}</span>
+  <form method="post" action="{{ app_base }}/n/{{ note_id }}/items/{{ it.id }}" class="nt-check-form">
+    {{ hidden_csrf('/n/' ~ note_id) }}<input type="hidden" name="toggle" value="1">
+    <button type="submit" class="nt-check" role="checkbox" aria-checked="{{ 'true' if it.checked else 'false' }}" aria-label="{{ t('notes.item.untick' if it.checked else 'notes.item.tick') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+  </form>
+  <textarea class="nt-item-text" rows="1" maxlength="1000" aria-label="{{ t('notes.item.placeholder') }}" spellcheck="true">{{ it.text }}</textarea>
+  <button type="button" class="nt-item-x" data-remove-item aria-label="{{ t('notes.item.remove') }}" title="{{ t('notes.item.remove') }}">{{ icon('x', 16) }}</button>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro label_chip(tag, removable=False) -%}
+<span class="nt-chip o-tagc-{{ tag.tone }}" data-label-chip="{{ tag.id }}"><span class="o-tagdot"></span><span class="nt-chip-text">{{ tag.name }}</span>{% if removable %}<button type="button" class="nt-chip-x" data-unlabel="{{ tag.id }}" aria-label="{{ t('notes.labels.remove', name=tag.name) }}">{{ icon('x', 12) }}</button>{% endif %}</span>
+{%- endmacro %}
+
+{% macro card(c, view, sortable=False) -%}
+<article class="nt-card nt-c-{{ c.color }}{% if c.pinned %} is-pinned{% endif %}" data-note="{{ c.id }}" data-color="{{ c.color }}" data-pinned="{{ '1' if c.pinned else '' }}" data-archived="{{ '1' if c.archived else '' }}" data-owner="{{ '1' if c.is_owner else '' }}"{% if sortable %} draggable="true"{% endif %}>
+  <a class="nt-card-open" href="{{ app_base }}/n/{{ c.id }}" data-open-note="{{ c.id }}"><span class="o-sr">{{ c.display_title }}</span></a>
+  {% if not c.trashed %}
+  <button type="button" class="nt-card-select" data-select aria-pressed="false" aria-label="{{ t('notes.select', title=c.display_title) }}" title="{{ t('notes.select_short') }}">{{ icon('check', 14) }}</button>
+  <form method="post" action="{{ app_base }}/n/{{ c.id }}/state" class="nt-card-pin" data-card-form>
+    {{ hidden_csrf(here) }}<input type="hidden" name="pinned" value="{{ '0' if c.pinned else '1' }}">
+    <button type="submit" class="nt-iconbtn nt-iconbtn--sm" aria-pressed="{{ 'true' if c.pinned else 'false' }}" aria-label="{{ t('notes.unpin' if c.pinned else 'notes.pin') }}" title="{{ t('notes.unpin' if c.pinned else 'notes.pin') }}">{{ icon('pin', 16, fill=c.pinned) }}</button>
+  </form>
+  {% endif %}
+  {% if c.images %}<div class="nt-card-images nt-card-images--{{ c.images|length }}">{% for img in c.images %}<img src="{{ img.url }}" alt="" loading="lazy"{% if img.w %} width="{{ img.w }}" height="{{ img.h }}"{% endif %}>{% endfor %}</div>{% endif %}
+  {% if c.title %}<h3 class="nt-card-title">{{ c.title }}</h3>{% endif %}
+  {% if c.kind == 'list' %}
+    {% if c.preview %}
+    <ul class="nt-card-items">
+      {% for it in c.preview %}<li class="{% if it.depth %}is-sub{% endif %}"><span class="nt-card-box" aria-hidden="true"></span><span>{{ it.text }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if c.more %}<p class="nt-card-more">{{ t('notes.card.more', n=c.more) }}</p>{% endif %}
+    {% if c.ticked %}<p class="nt-card-more">{{ t('notes.card.ticked', n=c.ticked) }}</p>{% endif %}
+  {% elif c.snippet %}
+  <div class="nt-card-text{% if c.cut %} is-cut{% endif %}">{% for line in c.snippet %}<p>{{ line if line.strip() else ' ' }}</p>{% endfor %}</div>
+  {% endif %}
+  {% if c.empty %}<p class="nt-card-empty">{{ t('notes.card.empty') }}</p>{% endif %}
+  {% if c.labels or c.reminder %}<div class="nt-card-chips">{% if c.reminder %}<span class="nt-chip nt-chip--reminder{% if c.reminder.overdue %} is-overdue{% endif %}" data-card-reminder>{{ icon('bell', 12) }}<span class="nt-chip-text">{{ c.reminder.label }}</span>{% if c.reminder.repeat %}{{ icon('repeat', 11) }}{% endif %}</span>{% endif %}{% for tag in c.labels %}{{ label_chip(tag) }}{% endfor %}</div>{% endif %}
+  {% if c.shared %}
+  <div class="nt-card-people">
+    <span class="nt-card-peopleicon" title="{{ t('notes.shared') }}">{{ icon('users', 14) }}</span>
+    {% for p in c.people %}<span class="nt-avatar" title="{{ p.name }}">{{ p.initials }}</span>{% endfor %}
+    {% if c.changed %}<span class="nt-card-changed"><span class="nt-dot" aria-hidden="true"></span>{{ c.changed }}</span>{% endif %}
+  </div>
+  {% endif %}
+  <div class="nt-card-tools">
+    {% if c.trashed %}
+    <form method="post" action="{{ app_base }}/n/{{ c.id }}/restore" data-card-form>{{ hidden_csrf(here) }}<button type="submit" class="nt-iconbtn nt-iconbtn--sm" aria-label="{{ t('notes.restore') }}" title="{{ t('notes.restore') }}">{{ icon('archive-restore', 16) }}</button></form>
+    <form method="post" action="{{ app_base }}/n/{{ c.id }}/forever" data-card-form data-ask="{{ t('notes.forever_q') }}" data-ask-detail="{{ t('notes.forever_detail') }}" data-ask-label="{{ t('notes.forever') }}">{{ hidden_csrf(here) }}<button type="submit" class="nt-iconbtn nt-iconbtn--sm" aria-label="{{ t('notes.forever') }}" title="{{ t('notes.forever') }}">{{ icon('trash-2', 16) }}</button></form>
+    {% else %}
+    <button type="button" class="nt-iconbtn nt-iconbtn--sm" data-card-share aria-label="{{ t('notes.people') if c.shared and not c.is_owner else t('notes.share') }}" title="{{ t('notes.people') if c.shared and not c.is_owner else t('notes.share') }}">{{ icon('users' if c.shared and not c.is_owner else 'user-plus', 16) }}</button>
+{% if c.can_edit %}    <button type="button" class="nt-iconbtn nt-iconbtn--sm" popovertarget="nt-card-color" data-card-color aria-label="{{ t('notes.color') }}" title="{{ t('notes.color') }}">{{ icon('palette', 16) }}</button>{% endif %}
+    <form method="post" action="{{ app_base }}/n/{{ c.id }}/state" data-card-form data-archive-form>{{ hidden_csrf(here) }}<input type="hidden" name="archived" value="{{ '0' if c.archived else '1' }}"><button type="submit" class="nt-iconbtn nt-iconbtn--sm" aria-label="{{ t('notes.unarchive' if c.archived else 'notes.archive') }}" title="{{ t('notes.unarchive' if c.archived else 'notes.archive') }}">{{ icon('archive-restore' if c.archived else 'archive', 16) }}</button></form>
+    <button type="button" class="nt-iconbtn nt-iconbtn--sm" popovertarget="nt-card-more" data-card-more aria-label="{{ t('notes.more') }}" title="{{ t('notes.more') }}">{{ icon('ellipsis-vertical', 16) }}</button>
+    {% endif %}
+  </div>
+</article>
+{%- endmacro %}

@@ -1,0 +1,388 @@
+{
+ "notes.add": "Add",
+ "notes.archive": "Archive",
+ "notes.card.all_pinned": "All pinned",
+ "notes.card.all_ticked": "All ticked off",
+ "notes.card.changed": "New changes",
+ "notes.card.changed_by": "{name} made changes",
+ "notes.card.empty": "Empty note",
+ "notes.card.empty_list": "Empty list",
+ "notes.card.left": "{n} left",
+ "notes.card.more": "+ {n} more",
+ "notes.card.open": "Open",
+ "notes.card.shared_with_you": "shared with you",
+ "notes.card.ticked": {
+  "one": "+ {n} ticked item",
+  "other": "+ {n} ticked items"
+ },
+ "notes.card.title": "Notes",
+ "notes.cmd.done": "Note added: {title}",
+ "notes.cmd.hint": "Write a note in Notes",
+ "notes.cmd.list_done": {
+  "one": "List added ({n} item)",
+  "other": "List added ({n} items)"
+ },
+ "notes.cmd.list_hint": "A checklist in Notes (each comma = an item)",
+ "notes.cmd.list_preview": {
+  "one": "New list with {n} item",
+  "other": "New list with {n} items"
+ },
+ "notes.cmd.new": "New note",
+ "notes.cmd.new_list": "New list",
+ "notes.cmd.preview": "New note “{text}”",
+ "notes.color": "Colour",
+ "notes.colors.blossom": "Blossom",
+ "notes.colors.chalk": "Chalk",
+ "notes.colors.clay": "Clay",
+ "notes.colors.coral": "Coral",
+ "notes.colors.default": "No colour",
+ "notes.colors.dusk": "Dusk",
+ "notes.colors.fog": "Fog",
+ "notes.colors.mint": "Mint",
+ "notes.colors.peach": "Peach",
+ "notes.colors.sage": "Sage",
+ "notes.colors.sand": "Sand",
+ "notes.colors.storm": "Storm",
+ "notes.conflict": "{name} changed this note while you were editing.",
+ "notes.conflict.keep": "Keep mine",
+ "notes.conflict.reload": "See their version",
+ "notes.conflict_self": "This note changed elsewhere (another tab?) while you were editing.",
+ "notes.copy": "Make a copy",
+ "notes.delete": "Delete note",
+ "notes.delete_ticked": "Delete ticked items",
+ "notes.discard": "Discard",
+ "notes.done": "Done",
+ "notes.edited": "Edited {when}",
+ "notes.edited_by": "Edited {when} by {name}",
+ "notes.empty.archive": "Archived notes appear here",
+ "notes.empty.archive_desc": "Archive a note to put it away without deleting it.",
+ "notes.empty.filters": "No notes match",
+ "notes.empty.home": "Notes you add appear here",
+ "notes.empty.home_desc": "Click “Take a note…” above to write one.",
+ "notes.empty.home_desc_phone": "Tap + to write one, or the list button for a checklist.",
+ "notes.empty.label": "No notes with this label",
+ "notes.empty.label_desc": "Notes you label “{name}” appear here.",
+ "notes.empty.search": "Nothing matches “{q}”",
+ "notes.empty.search_desc": "Try other words, or clear the filters.",
+ "notes.empty.trash": "No notes in the Trash",
+ "notes.empty.trash_desc": "Notes you delete stay here for 30 days.",
+ "notes.error": "That didn't work. Try again.",
+ "notes.filter.lists": "Lists",
+ "notes.filter.shared": "Shared",
+ "notes.fmt.bold": "Bold",
+ "notes.fmt.clear": "Clear formatting",
+ "notes.fmt.h1": "Heading 1",
+ "notes.fmt.h2": "Heading 2",
+ "notes.fmt.italic": "Italic",
+ "notes.fmt.link": "Link",
+ "notes.fmt.underline": "Underline",
+ "notes.forever": "Delete forever",
+ "notes.forever_detail": "It can't be brought back.",
+ "notes.forever_q": "Delete this note forever?",
+ "notes.format": "Formatting",
+ "notes.gone": "This note isn't here any more: it was deleted, or it's no longer shared with you.",
+ "notes.hide_checkboxes": "Hide checkboxes",
+ "notes.in_trash": "This note is in the Trash.",
+ "notes.item.move": "Move",
+ "notes.item.placeholder": "List item",
+ "notes.item.remove": "Remove",
+ "notes.item.tick": "Tick",
+ "notes.item.untick": "Untick",
+ "notes.labels.change": "Change labels",
+ "notes.labels.color": "Label colour",
+ "notes.labels.delete": "Delete label",
+ "notes.labels.delete_q": "Delete “{name}” everywhere?",
+ "notes.labels.edit": "Edit labels",
+ "notes.labels.find": "Find or make a label",
+ "notes.labels.first": "Type a name to make your first label.",
+ "notes.labels.foot": "Labels are shared with your other apps: a change here shows everywhere the label is used.",
+ "notes.labels.keep": "Keep it",
+ "notes.labels.make": "Make “{name}”",
+ "notes.labels.name": "Label name",
+ "notes.labels.none": "No labels yet. Add one to a note and it shows here.",
+ "notes.labels.remove": "Remove the label {name}",
+ "notes.labels.rename_failed": "Couldn't rename it. Is there already a label with that name?",
+ "notes.labels.title": "Labels",
+ "notes.link.add": "Add link",
+ "notes.link.placeholder": "Paste or type a link",
+ "notes.link.remove": "Remove link",
+ "notes.menu.download": "Download my notes",
+ "notes.menu.new_list": "New list",
+ "notes.more": "More",
+ "notes.nav.archive": "Archive",
+ "notes.nav.edit_labels": "Edit labels",
+ "notes.nav.labels": "Labels",
+ "notes.nav.notes": "Notes",
+ "notes.nav.trash": "Trash",
+ "notes.new": "New note",
+ "notes.new_list": "New list",
+ "notes.note": "Note",
+ "notes.notify.shared": "{name} shared “{title}” with you",
+ "notes.others": "Others",
+ "notes.owner_note": "{name}'s note",
+ "notes.people": "People",
+ "notes.people_on": "People on this note",
+ "notes.pin": "Pin",
+ "notes.pinned": "Pinned",
+ "notes.recent.list": "List",
+ "notes.recent.note": "Note",
+ "notes.remove_mine": "Remove from my notes",
+ "notes.restore": "Restore",
+ "notes.save": "Save",
+ "notes.saving": "Saving…",
+ "notes.search.archived": "Archived",
+ "notes.search.clear": "Clear search",
+ "notes.search.placeholder": "Search your notes",
+ "notes.search.title": "Search",
+ "notes.sel.clear": "Clear selection",
+ "notes.select": "Select “{title}”",
+ "notes.select_short": "Select",
+ "notes.selected": "{n} selected",
+ "notes.share": "Share",
+ "notes.share.add": "Add people",
+ "notes.share.can_edit": "Can edit",
+ "notes.share.desc": "Only the people you add can see this note. They can edit it too, and leave it whenever they like.",
+ "notes.share.desc_member": "Only the people {name} added can see this note. Everyone on it can edit it.",
+ "notes.share.leave": "Leave",
+ "notes.share.leave_note": "Leave note",
+ "notes.share.leave_q": "Leave “{title}”? It goes from your notes; {name} keeps it.",
+ "notes.share.nobody": "Nobody else is on this Oustal yet.",
+ "notes.share.owner": "Owner",
+ "notes.share.remove": "Remove {name}",
+ "notes.share.you": "(you)",
+ "notes.shared": "Shared",
+ "notes.shared_with": "Shared with {name}",
+ "notes.shared_with_n": "Shared with {n} people",
+ "notes.show_checkboxes": "Show checkboxes",
+ "notes.sort_az": "Sort A–Z",
+ "notes.tagcolor.0": "Rust",
+ "notes.tagcolor.1": "Amber",
+ "notes.tagcolor.2": "Olive",
+ "notes.tagcolor.3": "Green",
+ "notes.tagcolor.4": "Teal",
+ "notes.tagcolor.5": "Blue",
+ "notes.tagcolor.6": "Violet",
+ "notes.tagcolor.7": "Purple",
+ "notes.tagcolor.8": "Rose",
+ "notes.tagcolor.9": "Stone",
+ "notes.take": "Take a note…",
+ "notes.tasks.add_n": {
+  "one": "Add {n} task",
+  "other": "Add {n} tasks"
+ },
+ "notes.tasks.desc": "Each ticked line becomes a task in Tasks & reminders.",
+ "notes.tasks.inbox": "Inbox",
+ "notes.tasks.list": "In the list",
+ "notes.tasks.nothing": "Nothing to turn into tasks: the note is empty or everything is ticked.",
+ "notes.tasks.shopping_list": "Shopping",
+ "notes.tasks.title": "Turn into tasks",
+ "notes.ticked_n": {
+  "one": "{n} ticked item",
+  "other": "{n} ticked items"
+ },
+ "notes.title": "Title",
+ "notes.to_tasks": "Turn into tasks",
+ "notes.toast.archived": "Note archived",
+ "notes.toast.archived_n": {
+  "one": "{n} note archived",
+  "other": "{n} notes archived"
+ },
+ "notes.toast.copied": "Copy made",
+ "notes.toast.created": "Note added",
+ "notes.toast.deleted": "Note deleted forever",
+ "notes.toast.deleted_n": {
+  "one": "{n} note deleted forever",
+  "other": "{n} notes deleted forever"
+ },
+ "notes.toast.emptied": "Trash emptied",
+ "notes.toast.label_deleted": "Label deleted",
+ "notes.toast.left": "Removed from your notes",
+ "notes.toast.pinned": "Note pinned",
+ "notes.toast.restored": "Note restored",
+ "notes.toast.restored_n": {
+  "one": "{n} note restored",
+  "other": "{n} notes restored"
+ },
+ "notes.toast.shared": "Shared with {names}",
+ "notes.toast.sorted": "List sorted",
+ "notes.toast.tasks_added": {
+  "one": "{n} task added to Tasks & reminders",
+  "other": "{n} tasks added to Tasks & reminders"
+ },
+ "notes.toast.tasks_removed": "Tasks removed",
+ "notes.toast.ticked_deleted": {
+  "one": "{n} ticked item deleted",
+  "other": "{n} ticked items deleted"
+ },
+ "notes.toast.trashed": "Note moved to Trash",
+ "notes.toast.trashed_n": {
+  "one": "{n} note moved to Trash",
+  "other": "{n} notes moved to Trash"
+ },
+ "notes.toast.unarchived": "Note unarchived",
+ "notes.toast.unarchived_n": {
+  "one": "{n} note unarchived",
+  "other": "{n} notes unarchived"
+ },
+ "notes.toast.unpinned": "Note unpinned",
+ "notes.toast.unticked": "Everything unticked",
+ "notes.too_long": "This note is too long (20,000 characters at most).",
+ "notes.trash.banner": "Notes in the Trash are deleted after 30 days.",
+ "notes.trash.empty": "Empty Trash",
+ "notes.trash.empty_detail": "Every note in the Trash will be deleted forever. This can't be undone.",
+ "notes.trash.empty_q": "Empty the Trash?",
+ "notes.unarchive": "Unarchive",
+ "notes.undo": "Undo",
+ "notes.unpin": "Unpin",
+ "notes.untick_all": "Untick all",
+ "notes.untitled": "Untitled note",
+ "notes.view.grid": "Grid view",
+ "notes.view.list": "List view",
+ "notes.ai.suggest_title": "Suggest a title",
+ "notes.ai.working": "The model is thinking…",
+ "notes.ai.use": "Use this",
+ "notes.ai.retry": "Try again",
+ "notes.ai.nothing_changes": "Nothing changes until you choose Use this, and you can undo it after.",
+ "notes.ai.failed": "The model could not suggest a title. Try again.",
+ "notes.ai.empty": "The note is empty.",
+ "notes.ai.applied": "Title applied.",
+ "notes.ai.undo": "Undo",
+ "notes.nav.reminders": "Reminders",
+ "notes.empty.reminders": "No reminders",
+ "notes.empty.reminders_desc": "“Remind me” on a note: the reminder lands in your notifications (and on Telegram) at the right time.",
+ "notes.readonly": "Note shared read-only by {name}: you can read, pin, label and set a reminder, not change it.",
+ "notes.reminder.title": "Remind me",
+ "notes.reminder.change": "Change the reminder",
+ "notes.reminder.later": "Later today",
+ "notes.reminder.tomorrow": "Tomorrow",
+ "notes.reminder.today": "Today",
+ "notes.reminder.next_week": "Next week",
+ "notes.reminder.day": "Day",
+ "notes.reminder.time": "Time",
+ "notes.reminder.repeat": "Repeat",
+ "notes.reminder.repeat.none": "Doesn't repeat",
+ "notes.reminder.repeat.daily": "Every day",
+ "notes.reminder.repeat.weekly": "Every week",
+ "notes.reminder.repeat.monthly": "Every month",
+ "notes.reminder.repeat.yearly": "Every year",
+ "notes.reminder.save": "Save",
+ "notes.reminder.remove": "Remove reminder",
+ "notes.reminder.help": "Without a time: at 9:00. The reminder is only yours, even on a shared note.",
+ "notes.reminder.set": "Reminder saved.",
+ "notes.reminder.removed": "Reminder removed.",
+ "notes.reminder.notify": "Reminder: {title}",
+ "notes.wd.0": "Mon",
+ "notes.wd.1": "Tue",
+ "notes.wd.2": "Wed",
+ "notes.wd.3": "Thu",
+ "notes.wd.4": "Fri",
+ "notes.wd.5": "Sat",
+ "notes.wd.6": "Sun",
+ "notes.mon.1": "Jan",
+ "notes.mon.2": "Feb",
+ "notes.mon.3": "Mar",
+ "notes.mon.4": "Apr",
+ "notes.mon.5": "May",
+ "notes.mon.6": "Jun",
+ "notes.mon.7": "Jul",
+ "notes.mon.8": "Aug",
+ "notes.mon.9": "Sep",
+ "notes.mon.10": "Oct",
+ "notes.mon.11": "Nov",
+ "notes.mon.12": "Dec",
+ "notes.image.add": "Add image",
+ "notes.image.alt": "Picture of the note",
+ "notes.image.remove": "Remove image",
+ "notes.image.added": "Image added.",
+ "notes.image.removed": "Image removed.",
+ "notes.image.bad": "This file is not a JPEG, PNG, GIF or WebP picture.",
+ "notes.image.big": "Picture too large (10 MB at most).",
+ "notes.ask.home": [
+  {
+   "label": "Find my shopping list"
+  },
+  {
+   "label": "Make a list…",
+   "fill": "Make a checklist: "
+  },
+  {
+   "label": "Note for later…",
+   "fill": "Make a note: "
+  },
+  {
+   "label": "Sum up my notes on…",
+   "fill": "Sum up my notes on "
+  },
+  {
+   "label": "What did I note lately?",
+   "send": "What are my latest notes? Sum each one up in a line."
+  }
+ ],
+ "notes.ask.note": [
+  {
+   "label": "Sum up this note"
+  },
+  {
+   "label": "Turn it into a checklist",
+   "send": "Make a checklist from this note, one item per line, with the same title."
+  },
+  {
+   "label": "Add at the end…",
+   "fill": "Add at the end of this note: "
+  },
+  {
+   "label": "Make it clearer",
+   "send": "Suggest a clearer, better organised version of this note, without changing the note."
+  }
+ ],
+ "notes.ask.list": [
+  {
+   "label": "What's left?",
+   "send": "What isn't ticked yet in this list?"
+  },
+  {
+   "label": "Sort this list",
+   "send": "Sort the items of this list in a sensible order (by aisle if it is shopping), without removing any."
+  },
+  {
+   "label": "Add…",
+   "fill": "Add to this list: "
+  },
+  {
+   "label": "Tick everything",
+   "send": "Tick every item of this list."
+  },
+  {
+   "label": "Sum up this note"
+  }
+ ],
+ "notes.ask.to_tasks": [
+  {
+   "label": "Turn it into tasks",
+   "send": "Make tasks from what there is to do in this note, one task per thing to do."
+  }
+ ],
+ "notes.ask.label": [
+  {
+   "label": "Sum up this label's notes",
+   "send": "Sum up the notes with this label in a few points."
+  },
+  {
+   "label": "New note with this label…",
+   "fill": "Make a note with this label: "
+  },
+  {
+   "label": "Find in these notes…",
+   "fill": "In the notes with this label, find "
+  }
+ ],
+ "notes.ask.archive": [
+  {
+   "label": "Find a note about…",
+   "fill": "Find a note, archived or not, about "
+  },
+  {
+   "label": "Find my shopping list"
+  }
+ ]
+}

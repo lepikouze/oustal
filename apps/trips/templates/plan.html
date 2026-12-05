@@ -1,0 +1,163 @@
+{% extends "@trips/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@trips/_macros.html" import head as trip_head, place_form, item_fields with context %}
+{% macro item_menu(it) -%}
+{% if trip.can_edit %}
+<button type="button" class="o-btn o-btn--ghost o-btn--sm tp-more" popovertarget="tp-m-{{ it.id }}" aria-label="{{ t('trips.more') }}" title="{{ t('trips.more') }}">{{ icon('ellipsis', 16) }}</button>
+<div id="tp-m-{{ it.id }}" popover class="o-menu" data-placement="bottom-end" role="menu">
+  <button type="button" class="o-menu-row" role="menuitem" data-dialog="tp-edit-{{ it.id }}">{{ icon('pencil', 16) }}{{ t('trips.edit') }}</button>
+  <div class="tp-menu-place">{{ place_form(trip, it, day_choices) }}</div>
+  {% if it.day %}
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/items/{{ it.id }}/up" data-fetch>{{ csrf_field() }}<button class="o-menu-row" role="menuitem" type="submit">{{ icon('arrow-up', 16) }}{{ t('trips.up') }}</button></form>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/items/{{ it.id }}/down" data-fetch>{{ csrf_field() }}<button class="o-menu-row" role="menuitem" type="submit">{{ icon('arrow-down', 16) }}{{ t('trips.down') }}</button></form>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/items/{{ it.id }}/done" data-fetch>{{ csrf_field() }}<button class="o-menu-row" role="menuitem" type="submit">{{ icon('circle-check', 16) }}{{ t('trips.plan.undone') if it.status == 'done' else t('trips.plan.done') }}</button></form>
+  {% endif %}
+  <div class="o-menu-sep"></div>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/items/{{ it.id }}/delete" data-fetch>{{ csrf_field() }}<button class="o-menu-row tp-danger" role="menuitem" type="submit">{{ icon('trash-2', 16) }}{{ t('trips.delete') }}</button></form>
+</div>
+<dialog id="tp-edit-{{ it.id }}" class="o-dialog tp-dialog" aria-label="{{ t('trips.edit') }}">
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/items/{{ it.id }}" data-fetch>{{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title">{{ t('trips.edit') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">{{ item_fields(it, item_types, priorities, d, data.currency, idea=not it.day) }}</div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit">{{ t('trips.save') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{%- endmacro %}
+{% macro item_meta(it) -%}
+<span class="tp-meta">
+  {% if it.duration_min %}<span>{{ icon('clock', 12) }}{{ minutes(it.duration_min) }}</span>{% endif %}
+  {% if it.area %}<span>{{ it.area }}</span>{% endif %}
+  {% if it.place or it.address %}<a href="{{ v.maps_link(it.address or it.place) }}" target="_blank" rel="noopener noreferrer">{{ icon('map', 12) }}{{ it.place or t('trips.map') }}</a>{% endif %}
+  {% if it.cost %}<span>≈ {{ money(it.cost, it.currency) }}</span>{% endif %}
+  {% if it.hours %}<span>{{ icon('clock', 12) }}{{ it.hours }}</span>{% endif %}
+  {% if it.book_ahead and it.status not in ('booked', 'done') %}<span class="tp-warn-text">{{ icon('ticket', 12) }}{{ t('trips.plan.to_book') }}</span>{% endif %}
+  {% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener noreferrer">{{ icon('external-link', 12) }}{{ t('trips.link') }}</a>{% endif %}
+</span>
+{%- endmacro %}
+{% block trips %}
+<div class="tp-page">
+  {{ trip_head(trip, data, head) }}
+  <div class="tp-plan">
+    <nav class="tp-days" aria-label="{{ t('trips.plan.days') }}">
+      {% for x in days %}
+      <a class="tp-day{% if x.date == d %} is-current{% endif %}{% if x.date == today %} is-today{% endif %}" href="?d={{ x.date }}" data-testid="day-{{ x.date }}">
+        <span class="tp-day-date">{{ day_label(x.date) }}</span>
+        <span class="tp-day-sub">{{ x.theme or x.place or '' }}</span>
+        {% if x.count %}<span class="tp-day-count">{{ x.count }}</span>{% endif %}
+      </a>
+      {% endfor %}
+      {% for x in extra_days %}<a class="tp-day tp-day--out{% if x == d %} is-current{% endif %}" href="?d={{ x }}"><span class="tp-day-date">{{ day_label(x) }}</span><span class="tp-day-sub">{{ t('trips.plan.outside') }}</span></a>{% endfor %}
+      <a class="tp-day tp-day--ideas{% if d == 'ideas' %} is-current{% endif %}" href="?d=ideas" data-testid="day-ideas">
+        <span class="tp-day-date">{{ icon('lightbulb', 14) }}{{ t('trips.plan.ideas') }}</span>
+        {% if ideas %}<span class="tp-day-count">{{ ideas|length }}</span>{% endif %}
+      </a>
+    </nav>
+
+    <section class="tp-dayview" aria-live="polite">
+    {% if d == 'ideas' %}
+      <div class="tp-dayhead"><h2 class="tp-h2">{{ t('trips.plan.ideas') }}</h2>
+        {% if trip.can_edit %}<button type="button" class="o-btn o-btn--sm" data-dialog="tp-add">{{ icon('plus', 14) }}{{ t('trips.plan.add_idea') }}</button>{% endif %}</div>
+      <p class="tp-hint">{{ t('trips.plan.ideas_hint') }}</p>
+      {% if ideas %}
+      <ul class="tp-rows">
+        {% for it in ideas %}
+        <li class="tp-item" data-item="{{ it.id }}">
+          <span class="tp-item-icon">{{ icon(item_icon.get(it.type, 'map-pin'), 16) }}</span>
+          <div class="tp-item-body">
+            <div class="tp-item-title">{{ it.title }}{% if it.priority %} <span class="o-chip tp-prio-{{ it.priority }}">{{ t('trips.prio.' ~ it.priority) }}</span>{% endif %}</div>
+            {{ item_meta(it) }}
+            {% if it.notes %}<p class="tp-notes">{{ it.notes }}</p>{% endif %}
+            {% if trip.can_edit and day_choices %}{{ place_form(trip, it, day_choices) }}{% endif %}
+          </div>
+          {{ item_menu(it) }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {% call empty('lightbulb', t('trips.plan.no_ideas'), t('trips.plan.no_ideas_desc')) %}{% endcall %}
+      {% endif %}
+    {% else %}
+      <div class="tp-dayhead">
+        <div class="tp-grow-min">
+          <h2 class="tp-h2">{{ v.day_long(d, lang) }}</h2>
+          <div class="tp-sub">{% if place %}<span>{{ icon('map-pin', 12) }}{{ place }}</span>{% endif %}{% if zone %}<span title="{{ zone }}">{{ icon('globe', 12) }}{{ zone }}</span>{% endif %}{% if meta.theme %}<span>{{ meta.theme }}</span>{% endif %}</div>
+        </div>
+        {% if trip.can_edit %}
+        <form method="post" action="{{ app_base }}/t/{{ trip.id }}/days/{{ d }}" data-fetch>{{ csrf_field() }}<input type="hidden" name="sort" value="1">
+          <button class="o-btn o-btn--sm o-btn--ghost" type="submit" title="{{ t('trips.plan.sort') }}">{{ icon('arrow-down-up', 14) }}<span class="tp-hide-sm">{{ t('trips.plan.sort') }}</span></button></form>
+        <button type="button" class="o-btn o-btn--sm" data-dialog="tp-day-edit">{{ icon('pencil', 14) }}<span class="tp-hide-sm">{{ t('trips.plan.theme') }}</span></button>
+        {% endif %}
+      </div>
+      {% for c in day_issues %}<div class="tp-alert tp-alert--{{ c.severity }}">{{ icon('triangle-alert' if c.severity == 'error' else 'circle-alert', 14) }}<span>{{ c.text }}</span></div>{% endfor %}
+      {% if rows %}
+      <ul class="tp-rows">
+        {% for r in rows %}
+        {% if r.kind == 'booking' %}
+        <li class="tp-moment" data-booking="{{ r.booking.id }}">
+          <span class="tp-time">{{ r.time }}{% if r.zone %}<small>{{ r.zone }}</small>{% endif %}</span>
+          <span class="tp-item-icon tp-item-icon--bk">{{ icon(r.icon, 16) }}</span>
+          <a class="tp-item-body tp-link" href="{{ app_base }}/t/{{ trip.id }}/bookings?b={{ r.booking.id }}#b-{{ r.booking.id }}">
+            <span class="tp-item-title">{{ r.text }}</span>
+            {% if r.until %}<span class="tp-meta"><span>→ {{ r.until }}</span></span>{% endif %}
+          </a>
+        </li>
+        {% else %}{% set it = r.item %}
+        <li class="tp-item{% if it.status == 'done' %} is-done{% endif %}{% if it.type == 'note' %} tp-item--note{% endif %}" data-item="{{ it.id }}">
+          <span class="tp-time">{{ it.time or '' }}</span>
+          <span class="tp-item-icon">{{ icon(item_icon.get(it.type, 'map-pin'), 16) }}</span>
+          <div class="tp-item-body">
+            <div class="tp-item-title">{{ it.title }}</div>
+            {{ item_meta(it) }}
+            {% if it.notes %}<p class="tp-notes">{{ it.notes }}</p>{% endif %}
+            {% if it.travel_after %}<div class="tp-travel">{{ icon('route', 12) }}{{ it.travel_after }}</div>{% endif %}
+          </div>
+          {{ item_menu(it) }}
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+      {% else %}
+      {% call empty('calendar-days', t('trips.plan.empty'), t('trips.plan.empty_desc')) %}{% endcall %}
+      {% endif %}
+      {% if d < (data.end_date or '') %}
+      <div class="tp-night">{% if stay %}{{ icon('bed-double', 14) }}<span>{{ t('trips.plan.night_at', what=logic.booking_label(stay, lang)) }}</span>
+        {% else %}{{ icon('bed-double', 14) }}<span class="tp-warn-text">{{ t('trips.plan.no_night') }}</span>{% endif %}</div>
+      {% endif %}
+      {% if trip.can_edit %}<button type="button" class="o-btn tp-add-btn" data-dialog="tp-add" data-testid="add-activity">{{ icon('plus', 16) }}{{ t('trips.plan.add') }}</button>{% endif %}
+    {% endif %}
+    </section>
+  </div>
+</div>
+
+{% if trip.can_edit %}
+<dialog id="tp-add" class="o-dialog tp-dialog" aria-labelledby="tp-add-title"{% if open_add %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/items" data-fetch>{{ csrf_field() }}
+    <input type="hidden" name="day" value="{{ '' if d == 'ideas' else d }}">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="tp-add-title">{{ t('trips.plan.add_idea') if d == 'ideas' else t('trips.plan.add_on', day=day_label(d)) }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">{{ item_fields(none, item_types, priorities, d, data.currency, idea=(d == 'ideas')) }}</div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit" data-testid="add-save">{{ t('trips.add') }}</button></div>
+  </form>
+</dialog>
+{% if d != 'ideas' %}
+<dialog id="tp-day-edit" class="o-dialog tp-dialog" aria-labelledby="tp-day-title">
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/days/{{ d }}" data-fetch>{{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="tp-day-title">{{ v.day_long(d, lang) }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('trips.plan.theme') }}</span><input class="o-input" name="theme" maxlength="120" value="{{ meta.theme or '' }}" placeholder="{{ t('trips.plan.theme_ph') }}"></label>
+      <label class="o-field"><span class="o-label">{{ t('trips.plan.day_tz') }}</span><input class="o-input" name="tz" maxlength="60" value="{{ meta.tz or '' }}" placeholder="{{ zone }}"></label>
+      <p class="tp-hint">{{ t('trips.plan.day_tz_hint') }}</p>
+      <label class="o-field"><span class="o-label">{{ t('trips.notes') }}</span><textarea class="o-input" name="notes" rows="3" maxlength="2000">{{ meta.notes or '' }}</textarea></label>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit">{{ t('trips.save') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endif %}
+{% endblock %}

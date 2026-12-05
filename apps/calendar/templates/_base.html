@@ -1,0 +1,44 @@
+{#- The frame of every Calendar page: stylesheet, script, the shared dialogs (event detail and editor filled from the
+    server, quick add, "which events?" for a repeating event, new calendar, new shared calendar, share, subscribe link).
+    Every page works without JavaScript: dialogs then open as their own pages. -#}
+{% extends "app_shell.html" %}
+{% block app_content %}
+<link rel="stylesheet" href="{{ app_base }}/static/{{ app.version }}/calendar.css">
+<div class="cal-root" id="cal-root" data-base="{{ app_base }}" data-view="{{ cv.view if cv else '' }}" data-day="{{ cv.iso if cv else today_iso }}"
+     data-week-start="{{ prefs.week_start }}" data-t-error="{{ t('cal.error') }}" data-t-open="{{ t('cal.open') }}" data-t-undo="{{ t('cal.undo') }}">
+  {% block calendar %}{% endblock %}
+</div>
+
+<dialog id="cal-panel" class="o-dialog cal-dialog" aria-label="{{ t('cal.event') }}">
+  <div class="cal-panel-body" data-panel-body><div class="cal-loading">{{ icon('loader-circle', 20, 'cal-spin') }}</div></div>
+</dialog>
+
+<dialog id="cal-quick" class="o-dialog cal-dialog cal-dialog--quick" aria-labelledby="cal-quick-title">
+  <form method="post" action="{{ app_base }}/quick" data-quick-form>
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="cal-quick-title">{{ t('cal.new_event') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <input class="o-input cal-quick-input" name="text" autocomplete="off" maxlength="300" placeholder="{{ t('cal.quick.placeholder') }}" aria-label="{{ t('cal.quick.label') }}" data-quick-input required>
+      <p class="cal-hint" data-quick-hint data-default="{{ t('cal.quick.help') }}">{{ t('cal.quick.help') }}</p>
+      <div class="cal-quick-preview" data-quick-preview hidden><span class="cal-quick-dot" aria-hidden="true">{{ icon('calendar', 14) }}</span><div><div class="cal-quick-title" data-quick-title></div><div class="cal-quick-detail" data-quick-detail></div></div></div>
+    </div>
+    <div class="o-dialog-foot cal-foot-split">
+      <a class="o-btn o-btn--ghost cal-btn-wide" href="{{ app_base }}/new" data-more-options>{{ icon('sliders-horizontal', 16) }}{{ t('cal.more_options') }}</a>
+      <button class="o-btn o-btn--primary cal-btn-wide" type="submit">{{ t('cal.add') }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cal-scope" class="o-dialog cal-dialog cal-dialog--small" aria-labelledby="cal-scope-title">
+  <div class="o-dialog-head"><div class="o-dialog-title" id="cal-scope-title">{{ t('cal.scope.title') }}</div>
+    <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+  <div class="o-dialog-body cal-scope-list">
+    <button type="button" class="cal-scope-btn" data-scope="this">{{ t('cal.scope.this') }}</button>
+    <button type="button" class="cal-scope-btn" data-scope="following">{{ t('cal.scope.following') }}</button>
+    <button type="button" class="cal-scope-btn" data-scope="all">{{ t('cal.scope.all') }}</button>
+  </div>
+</dialog>
+{% for name in ['calendar', 'clock', 'repeat', 'map-pin', 'circle', 'party-popper'] %}<template id="cal-i-{{ name }}">{{ icon(name, 14) }}</template>{% endfor %}
+<script src="{{ app_base }}/static/{{ app.version }}/calendar.js" defer></script>
+{% endblock %}

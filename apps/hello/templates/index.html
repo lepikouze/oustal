@@ -1,0 +1,31 @@
+{% extends "app_shell.html" %}
+{% block app_content %}
+<div class="o-page o-page--narrow">
+  <section class="o-panel" id="new">
+    <div class="o-panel-head">{{ icon('plus', 16) }}{{ t('hello.new') }}</div>
+    <form method="post" action="{{ app_base }}/add">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <div class="o-panel-body">
+        <label class="o-field"><span class="o-label">{{ t('hello.field.text') }}</span><input class="o-input" name="text" maxlength="200" required placeholder="{{ t('hello.field.placeholder') }}"></label>
+        <div class="o-field"><span class="o-label">{{ t('hello.field.mood') }}</span>
+          <div class="o-swatches">{% for key, glyph in moods.items() %}<label class="o-choice"><input type="radio" name="mood" value="{{ key }}"{% if loop.first %} checked{% endif %}>{{ icon(glyph, 14) }}{{ t('hello.mood.' ~ key) }}</label>{% endfor %}</div></div>
+        <div class="o-grid2">
+          <label class="o-field"><span class="o-label">{{ t('hello.field.due_on') }}</span><input class="o-input" type="date" name="due_on"></label>
+          <label class="o-field"><span class="o-label">{{ t('hello.field.due_time') }}</span><input class="o-input" type="time" name="due_time"></label>
+        </div>
+      </div>
+      <div class="o-panel-foot"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('hello.add') }}</button></div>
+    </form>
+  </section>
+  {% if greetings %}
+  <div class="o-list" data-greetings>
+    {% for g in greetings %}
+    <a class="o-row" href="{{ app_base }}/g/{{ g.id }}"><span class="o-muted">{{ icon(moods.get(g.mood, 'hand'), 16) }}</span><span class="o-row-main"><span class="o-row-title">{{ g.text }}</span><span class="o-row-sub">{{ ago(g.created_at) }}{% if g.due_on %} · {{ t('hello.planned', date=g.due_on, time=g.due_time) }}{% endif %}</span></span></a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="o-empty"><span class="o-empty-icon">{{ icon('hand', 20) }}</span><div class="o-empty-title">{{ t('hello.empty') }}</div></div>
+  {% endif %}
+  <p class="o-help" data-version="{{ version }}">{{ t('hello.version', version=version) }}</p>
+</div>
+{% endblock %}

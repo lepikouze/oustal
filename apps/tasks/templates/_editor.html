@@ -1,0 +1,131 @@
+{#- The task editor: in the dialog (panel=True, loaded by tasks.js) or as a page without JavaScript. The main form
+    posts every field; steps have their own small forms (forms cannot nest). -#}
+{% set tk = e.task %}
+{% set back = '/' %}
+<div class="tk-editor" data-editor="{{ tk.id }}" data-base="{{ app_base }}">
+  <div class="tk-ed-head">
+    {% if e.can_edit %}<form method="post" action="{{ app_base }}/t/{{ tk.id }}/toggle" class="tk-check-form" data-editor-toggle>
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/t/{{ tk.id }}">
+      <button type="submit" class="tk-check tk-p{{ tk.priority }}" aria-pressed="{{ 'true' if tk.done else 'false' }}" aria-label="{{ t('tasks.uncheck' if tk.done else 'tasks.check', title=tk.title) }}"><svg class="tk-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>
+    </form>{% else %}<span class="tk-check tk-check--ro tk-p{{ tk.priority }}{% if tk.done %} is-on{% endif %}" role="img" aria-label="{{ t('tasks.readonly') }}"><svg class="tk-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></span>{% endif %}
+    <span class="tk-ed-kind">{% if tk.done %}{{ t('tasks.completed_one') }}{% elif e.repeat_label %}{{ e.repeat_label }}{% else %}{{ t('tasks.task') }}{% endif %}</span>
+    {% if panel %}<button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button>
+    {% else %}<a class="o-dialog-close" href="{{ app_base }}/" aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</a>{% endif %}
+  </div>
+{% if e.can_edit %}
+  <div class="tk-ed-body">
+    <form method="post" action="{{ app_base }}/t/{{ tk.id }}" class="tk-ed-form" data-editor-form>
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="form" value="editor"><input type="hidden" name="next" value="/t/{{ tk.id }}">
+      <input class="tk-ed-title" name="title" value="{{ tk.title }}" maxlength="500" required aria-label="{{ t('tasks.field.title') }}">
+      <textarea class="o-textarea tk-ed-notes" name="notes" rows="3" maxlength="10000" placeholder="{{ t('tasks.field.notes') }}" aria-label="{{ t('tasks.field.notes') }}">{{ tk.notes }}</textarea>
+
+      <div class="tk-ed-block">
+        <div class="tk-ed-label">{{ icon('calendar', 14) }}{{ t('tasks.field.due') }}</div>
+        <div class="tk-pills">
+          {% for key, label in [('today', t('tasks.today')), ('tomorrow', t('tasks.tomorrow')), ('next_week', t('tasks.next_week')), ('none', t('tasks.no_date'))] %}
+          <button type="submit" name="preset" value="{{ key }}" class="tk-pill{% if e.preset == key %} is-on{% endif %}" data-rerender>{{ label }}</button>
+          {% endfor %}
+        </div>
+        <div class="tk-ed-row2">
+          <label class="o-field"><span class="o-label">{{ t('tasks.field.day') }}</span><input class="o-input" type="date" name="due" value="{{ tk.due or '' }}" data-rerender></label>
+          <label class="o-field"><span class="o-label">{{ t('tasks.field.time') }}</span>
+            <span class="tk-timebox"><input class="o-input" type="time" name="time" value="{{ tk.time or '' }}" data-rerender{% if not tk.due %} disabled{% endif %}>
+            {% if tk.time %}<button type="submit" name="clear_time" value="1" class="tk-iconbtn" data-rerender aria-label="{{ t('tasks.all_day') }}" title="{{ t('tasks.all_day') }}">{{ icon('x', 14) }}</button>{% endif %}</span></label>
+        </div>
+        {% if e.due_long %}<p class="tk-ed-help">{{ e.due_long }}</p>{% endif %}
+      </div>
+
+      <div class="tk-ed-block">
+        <div class="tk-ed-label">{{ icon('bell', 14) }}{{ t('tasks.field.reminders') }}</div>
+        {% if tk.due %}
+        <div class="tk-pills">
+          {% for a in e.alerts %}<label class="tk-pill tk-pill--check"><input type="checkbox" name="alerts[]" value="{{ a.mins }}"{% if a.on %} checked{% endif %}><span>{{ a.label }}</span></label>{% endfor %}
+        </div>
+        {% else %}<p class="tk-ed-help">{{ t('tasks.reminders.need_day') }}</p>{% endif %}
+      </div>
+
+      <div class="tk-ed-block">
+        <div class="tk-ed-label">{{ icon('repeat', 14) }}{{ t('tasks.field.repeat') }}</div>
+        <select class="o-select" name="freq" data-rerender aria-label="{{ t('tasks.field.repeat') }}">
+          {% for f in ['', 'daily', 'weekly', 'monthly', 'yearly'] %}<option value="{{ f }}"{% if e.repeat.freq == f %} selected{% endif %}>{{ t('tasks.freq.' ~ (f or 'none')) }}</option>{% endfor %}
+        </select>
+        {% if e.repeat.freq %}
+        <div class="tk-repeatbox">
+          <label class="tk-inline">{{ t('tasks.rep.every_label') }} <input class="o-input tk-num" type="number" name="interval" min="1" max="365" value="{{ e.repeat.interval }}"> {{ t('tasks.unit.' ~ e.repeat.freq, n=e.repeat.interval) }}</label>
+          {% if e.repeat.freq == 'weekly' %}
+          <div class="tk-inline"><span>{{ t('tasks.rep.on') }}</span><div class="tk-wdays">
+            {% for name in t('tasks.wd.min') %}<label class="tk-wday"><input type="checkbox" name="weekdays[]" value="{{ loop.index0 }}"{% if loop.index0 in e.repeat.weekdays %} checked{% endif %}><span>{{ name }}</span></label>{% endfor %}
+          </div></div>
+          {% endif %}
+          {% if e.repeat.freq == 'monthly' %}
+          <label class="tk-inline">{{ t('tasks.rep.month_day') }} <input class="o-input tk-num" type="number" name="month_day" min="1" max="31" value="{{ e.repeat.month_day }}"></label>
+          {% endif %}
+          <label class="tk-set-row tk-set-row--tight"><span class="tk-grow"><span class="tk-set-label">{{ t('tasks.rep.from_done') }}</span><span class="tk-set-help">{{ t('tasks.rep.from_done_help') }}</span></span>
+            <input type="checkbox" class="o-switch" name="from_completion" value="1"{% if e.repeat.from_completion %} checked{% endif %}></label>
+          <label class="o-field"><span class="o-label">{{ t('tasks.rep.until') }}</span><input class="o-input" type="date" name="until" value="{{ e.repeat.until }}"></label>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="tk-ed-block">
+        <div class="tk-ed-label">{{ icon('flag', 14) }}{{ t('tasks.field.priority_list') }}</div>
+        <div class="o-segmented tk-seg tk-seg--full" role="radiogroup" aria-label="{{ t('tasks.field.priority') }}">
+          {% for p in [0, 1, 2, 3] %}<label class="tk-seg-p{{ p }}"><input type="radio" name="priority" value="{{ p }}"{% if tk.priority == p %} checked{% endif %}><span>{{ t('tasks.priority.' ~ p) }}</span></label>{% endfor %}
+        </div>
+        <select class="o-select" name="list_id" aria-label="{{ t('tasks.field.list') }}">
+          {% for l in e.lists_writable %}<option value="{{ l.id }}"{% if l.id == tk.list_id %} selected{% endif %}>{{ l.emoji or ('📥' if l.is_inbox else '•') }} {{ l.name }}</option>{% endfor %}
+        </select>
+        <fieldset class="o-field tk-fieldset tk-tagpick" data-tagpick><legend class="o-label">{{ t('tasks.field.tags') }}</legend>
+          <input type="hidden" name="tag_ids_sent" value="1">
+          <div class="tk-tagpick-list">
+            {% for tag in e.all_tags %}<label class="tk-tagopt o-tagc-{{ tag.tone }}"><input type="checkbox" name="tag_ids[]" value="{{ tag.id }}"{% if tag.id in e.tag_ids %} checked{% endif %}><span class="o-tagdot"></span><span>{{ tag.name }}</span></label>{% endfor %}
+          </div>
+          <input class="o-input" name="new_tags" maxlength="200" placeholder="{{ t('tasks.field.new_tag') }}" aria-label="{{ t('tasks.field.new_tag') }}" data-new-tag data-rerender>
+          <span class="o-help">{{ t('tasks.field.tags_help') }}</span>
+        </fieldset>
+      </div>
+      <noscript><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('action.save') }}</button></noscript>
+    </form>
+
+    <div class="tk-ed-block tk-ed-steps">
+      <div class="tk-ed-label">{{ icon('list-checks', 14) }}{{ t('tasks.field.steps') }}{% if e.steps %} · {{ e.steps|selectattr('done')|list|length }}/{{ e.steps|length }}{% endif %}</div>
+      <div class="tk-steps" data-steps="{{ app_base }}/t/{{ tk.id }}/steps/order">
+        {% for s in e.steps %}
+        <div class="tk-step{% if s.done %} is-done{% endif %}" data-id="{{ s.id }}" draggable="true">
+          <span class="tk-grip" aria-hidden="true">{{ icon('grip-vertical', 14) }}</span>
+          <form method="post" action="{{ app_base }}/t/{{ tk.id }}/steps/{{ s.id }}" data-step-toggle><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/t/{{ tk.id }}"><input type="hidden" name="done" value="{{ '0' if s.done else '1' }}">
+            <button type="submit" class="tk-check tk-check--sm" aria-pressed="{{ 'true' if s.done else 'false' }}" aria-label="{{ t('tasks.uncheck' if s.done else 'tasks.check', title=s.title) }}"><svg class="tk-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button></form>
+          <form method="post" action="{{ app_base }}/t/{{ tk.id }}/steps/{{ s.id }}" class="tk-grow" data-step-rename><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/t/{{ tk.id }}">
+            <input class="tk-step-title" name="title" value="{{ s.title }}" maxlength="300" aria-label="{{ t('tasks.field.step') }}"></form>
+          <form method="post" action="{{ app_base }}/t/{{ tk.id }}/steps/{{ s.id }}/delete" data-step-delete><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/t/{{ tk.id }}">
+            <button type="submit" class="tk-iconbtn" aria-label="{{ t('action.remove') }}" title="{{ t('action.remove') }}">{{ icon('x', 14) }}</button></form>
+        </div>
+        {% endfor %}
+      </div>
+      <form method="post" action="{{ app_base }}/t/{{ tk.id }}/steps" class="tk-step-add" data-step-add><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/t/{{ tk.id }}">
+        <input class="o-input" name="title" maxlength="300" placeholder="{{ t('tasks.field.add_step') }}" aria-label="{{ t('tasks.field.add_step') }}" required>
+        <button type="submit" class="tk-iconbtn tk-iconbtn--box" aria-label="{{ t('tasks.field.add_step') }}">{{ icon('plus', 16) }}</button></form>
+    </div>
+{% else %}
+  <div class="tk-ed-body tk-ed-body--ro" data-readonly>
+    <div class="tk-ro-note">{{ icon('eye', 14) }}{{ t('tasks.readonly_help', name=tk.list_name) }}</div>
+    <h2 class="tk-ed-title tk-ed-title--ro">{{ tk.title }}</h2>
+    {% if tk.notes %}<p class="tk-ro-notes">{{ tk.notes }}</p>{% endif %}
+    <dl class="tk-ro-facts">
+      {% if tk.due %}<div><dt>{{ icon('calendar', 14) }}{{ t('tasks.field.due') }}</dt><dd>{{ e.due_long or tk.due }}{% if tk.time %} · {{ tk.time }}{% endif %}</dd></div>{% endif %}
+      {% if e.repeat_label %}<div><dt>{{ icon('repeat', 14) }}{{ t('tasks.meta.repeat') }}</dt><dd>{{ e.repeat_label }}</dd></div>{% endif %}
+      {% if tk.priority %}<div><dt>{{ icon('flag', 14) }}{{ t('tasks.field.priority') }}</dt><dd>{{ t('tasks.priority.' ~ tk.priority) }}</dd></div>{% endif %}
+      <div><dt>{{ icon('list', 14) }}{{ t('tasks.field.list') }}</dt><dd>{{ tk.list_name }}</dd></div>
+    </dl>
+    {% if e.steps %}<ul class="tk-ro-steps">{% for st in e.steps %}<li class="{% if st.done %}is-done{% endif %}">{{ icon('circle-check' if st.done else 'circle', 14) }}{{ st.title }}</li>{% endfor %}</ul>{% endif %}
+    {% if tk.tag_items %}<div class="tk-ed-tags">{% for tag in tk.tag_items %}<span class="tk-tag o-tagc-{{ tag.tone }}"><span class="o-tagdot"></span>{{ tag.name }}</span>{% endfor %}</div>{% endif %}
+{% endif %}
+    <p class="tk-ed-added">{{ icon('clock', 13) }}{{ t('tasks.added_on', when=e.created_label) }}{% if e.creator %} · {{ t('tasks.by', name=e.creator) }}{% endif %}{% if e.done_label %} · {{ t('tasks.done_on', when=e.done_label) }}{% endif %}{% if e.shared %} · {{ icon('users', 13) }}{{ t('tasks.in_shared', name=tk.list_name) }}{% endif %}</p>
+  </div>
+  <div class="tk-ed-foot">
+    {% if e.can_edit %}<form method="post" action="{{ app_base }}/t/{{ tk.id }}/delete" data-editor-delete><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/">
+      <button type="submit" class="o-btn o-btn--ghost o-btn--sm tk-danger">{{ icon('trash-2', 15) }}{{ t('action.delete') }}</button></form>{% else %}<span></span>{% endif %}
+    {% if panel %}<button type="button" class="o-btn o-btn--primary tk-done-btn" data-close>{{ t('action.done') }}</button>
+    {% else %}<a class="o-btn o-btn--primary tk-done-btn" href="{{ app_base }}/">{{ t('action.done') }}</a>{% endif %}
+  </div>
+</div>

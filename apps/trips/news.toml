@@ -1,0 +1,40 @@
+# What changed in Trips, for the people who use it (plain French and English, newest first).
+# The technical history for developers is in CHANGELOG.md.
+
+[[release]]
+version = "1.0.1"
+date = "2026-12-04"
+fr = [
+  "La note du voyage porte une étiquette au nom du voyage (avec Notes 1.7.0 ou plus récent), créée si vous ne l'avez pas encore. Si vous renommez le voyage ensuite, la note garde son étiquette : renommez-la dans Notes si vous le souhaitez.",
+]
+en = [
+  "The trip's note carries a label named after the trip (with Notes 1.7.0 or later), created if you don't have it yet. If you rename the trip later, the note keeps its label: rename it in Notes if you like.",
+]
+
+[[release]]
+version = "1.0.0"
+date = "2026-12-04"
+fr = [
+  "Nouvelle app Voyages : préparez vos voyages seul ou à plusieurs. Un voyage est partagé avec les voyageurs qui ont un compte, et chacun peut le compléter.",
+  "Les vols, trains et hébergements gardent l'heure locale écrite sur le billet : un vol qui atterrit le lendemain à l'autre bout du monde s'affiche juste. Le fuseau se remplit tout seul avec le code de l'aéroport.",
+  "« Coller une confirmation » : collez l'e-mail de réservation, l'IA locale le lit et Voyages vérifie ce qu'elle a trouvé avant de l'ajouter.",
+  "Le programme jour par jour mélange vos activités et les moments des réservations. Les idées attendent dans leur liste ; « Placer le… » les met sur un jour, au doigt comme à la souris.",
+  "La vérification du voyage repère une nuit sans logement, deux trajets qui se chevauchent, une correspondance trop courte, un passeport qui expire moins de 6 mois après le retour.",
+  "Neuf listes de valise toutes prêtes (essentiel, ville, plage, ski, travail, bébé, randonnée, camping, hiver) ; les affaires personnelles sont ajoutées pour chaque voyageur.",
+  "Les dépenses sont partagées à parts égales ou au montant près, et Voyages calcule les remboursements les plus simples. Les taux de change se saisissent à la main.",
+  "Le voyage s'affiche dans Aujourd'hui jusqu'à 60 jours avant le départ, et des rappels arrivent à la bonne heure locale : enregistrement en ligne, départ, fin du séjour à l'hôtel, papiers à faire.",
+  "Avec les autres apps : le voyage (et chaque vol ou train si vous voulez) dans le calendrier de votre choix, ce qui reste à faire dans une liste de tâches, une note du voyage.",
+  "Demander à l'IA propose des questions pour chaque page (« Vérifier ce jour », « Préparer la valise », « Proposer un budget »…) et chaque changement s'annule d'un clic.",
+]
+en = [
+  "New Trips app: plan your trips alone or together. A trip is shared with the travellers who have an account, and everyone can add to it.",
+  "Flights, trains and stays keep the local time printed on the ticket: a flight landing the next day on the other side of the world shows right. The time zone fills itself from the airport code.",
+  "“Paste a confirmation”: paste the booking e-mail, the local AI reads it and Trips checks what it found before adding it.",
+  "The day-by-day plan mixes your activities with the booking moments. Ideas wait in their own list; “Place on…” puts them on a day, by finger or mouse.",
+  "The trip check spots a night without a bed, two journeys that overlap, a connection too short, a passport expiring less than 6 months after the return.",
+  "Nine ready-made packing lists (essentials, city, beach, ski, business, baby, hiking, camping, winter); personal things are added for each traveller.",
+  "Expenses are split equally or to the cent, and Trips works out the simplest payments back. Exchange rates are typed in by hand.",
+  "The trip shows on Today from 60 days before leaving, and reminders arrive at the right local time: online check-in, departure, checking out of the hotel, documents to sort.",
+  "With the other apps: the trip (and each flight or train if you want) in the calendar of your choice, what's left to do in a task list, a note of the trip.",
+  "Ask AI suggests questions for each page (“Check this day”, “Prepare the packing”, “Suggest a budget”…) and every change can be undone in one click.",
+]

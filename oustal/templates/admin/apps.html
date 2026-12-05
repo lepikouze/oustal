@@ -1,0 +1,48 @@
+{% extends "admin/_layout.html" %}
+{% macro forced_note(var) %}<span class="o-help o-forced">{{ icon('lock', 12) }}{{ t('settings.forced', var=var) }}</span>{% endmacro %}
+{% block admin_content %}
+{% set env_store = forced.get('store.url') %}
+<section class="o-panel">
+  <div class="o-panel-head">{{ icon('package', 16) }}{{ t('admin.apps.registry') }}</div>
+  <form method="post" action="/admin/apps">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <p class="o-help">{{ t('admin.apps.help') }}</p>
+      {% if env_store %}
+      <input type="hidden" name="kind" value="forgejo">
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('admin.apps.url') }}</span><input class="o-input" value="{{ store.url }}" readonly aria-readonly="true" data-forced="OUSTAL_STORE_URL">{{ forced_note('OUSTAL_STORE_URL') }}</label>
+        <label class="o-field"><span class="o-label">{{ t('admin.apps.owner') }}</span><input class="o-input" value="{{ store.owner }}" readonly aria-readonly="true" data-forced="OUSTAL_STORE_OWNER">{{ forced_note('OUSTAL_STORE_OWNER') }}</label>
+        <label class="o-field"><span class="o-label">{{ t('admin.apps.token') }}</span><input class="o-input" value="{{ '••••••••' if store.has_token else '' }}" placeholder="{{ t('admin.apps.token.none') }}" readonly aria-readonly="true">{% if store.has_token %}{{ forced_note('OUSTAL_STORE_TOKEN') }}{% endif %}</label>
+      </div>
+      {% else %}
+      <div class="o-field"><span class="o-label">{{ t('admin.apps.kind') }}</span>
+        <label class="o-check"><input type="radio" name="kind" value="forgejo"{% if store.kind != 'local' %} checked{% endif %}><span>{{ t('admin.apps.forgejo') }}</span></label>
+        <label class="o-check"><input type="radio" name="kind" value="local"{% if store.kind == 'local' %} checked{% endif %}><span>{{ t('admin.apps.local') }}</span></label>
+      </div>
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('admin.apps.url') }}</span><input class="o-input" name="url" value="{{ store.url }}" placeholder="https://git.example.org" inputmode="url"></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.apps.owner') }}</span><input class="o-input" name="owner" value="{{ store.owner }}" placeholder="louis"></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.apps.token') }}</span><input class="o-input" type="password" name="token" autocomplete="off" placeholder="{{ t('field.secret_kept') if store.has_token else '' }}"><span class="o-help">{{ t('admin.apps.token.help') }}</span></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.apps.dir') }}</span><input class="o-input" name="dir" value="{{ store.dir }}" placeholder="/data/registry"></label>
+      </div>
+      {% endif %}
+      {% if env_dir %}<p class="o-help">{{ t('admin.apps.env_dir', dir=env_dir) }}</p>{% endif %}
+    </div>
+    <div class="o-panel-foot">
+      <button class="o-btn o-btn--sm" type="submit" name="action" value="test">{{ t('admin.apps.test') }}</button>
+      {% if not env_store %}<button class="o-btn o-btn--primary o-btn--sm" type="submit" name="action" value="save">{{ t('action.save') }}</button>{% endif %}
+    </div>
+  </form>
+</section>
+{% if bundled %}
+<section class="o-panel" data-bundled>
+  <div class="o-panel-head">{{ icon('package-check', 16) }}{{ t('admin.apps.bundled') }}</div>
+  <div class="o-panel-body">
+    <p class="o-help">{{ t('admin.apps.bundled.help') }}</p>
+    <div class="o-list">{% for b in bundled %}<div class="o-row"><span class="o-row-main">{{ b.id }}</span><span class="o-mono o-small">{{ b.version }}</span></div>{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
+<div class="o-callout">{{ icon('info', 16) }}<span class="o-grow">{{ t('admin.apps.store_link') }}</span><a class="o-btn o-btn--sm" href="/apps/store">{{ t('store.title') }}</a></div>
+{% endblock %}

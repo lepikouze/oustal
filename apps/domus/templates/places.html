@@ -1,0 +1,48 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@domus/_macros.html" import dialog with context %}
+{% block domus %}
+<div class="dm-page">
+  {% if not cards %}
+  {% call empty('house', t('domus.empty.title'), t('domus.empty.desc')) %}
+    <button type="button" class="o-btn o-btn--primary" data-dialog="dm-new" data-testid="new-place">{{ icon('plus', 16) }}{{ t('domus.menu.new_place') }}</button>
+  {% endcall %}
+  {% else %}
+  <div class="dm-headrow"><h1 class="dm-h1">{{ t('domus.places.title') }}</h1><span class="dm-grow"></span>
+    <form class="dm-search dm-search--page" method="get" action="{{ app_base }}/search" role="search">{{ icon('search', 15) }}<input class="o-input dm-search-input" type="search" name="q" placeholder="{{ t('domus.search.ph') }}" aria-label="{{ t('domus.search.label') }}"></form>
+    <button type="button" class="o-btn" data-dialog="dm-new" data-testid="new-place">{{ icon('plus', 16) }}{{ t('domus.menu.new_place') }}</button></div>
+  <div class="dm-cards">
+    {% for c in cards %}
+    <a class="dm-card" href="{{ app_base }}/p/{{ c.id }}/plan" data-testid="place-card">
+      <span class="dm-card-emoji" aria-hidden="true">{{ c.emoji }}</span>
+      <span class="dm-card-body"><span class="dm-card-title">{{ c.name }}</span>
+        <span class="dm-meta"><span>{{ t('domus.kind.' ~ c.kind) }}</span><span>{{ t('domus.n_rooms', n=c.rooms) }}</span><span>{{ t('domus.n_items', n=c['items']) }}</span>
+          {% if c.role != 'owner' %}<span>{{ icon('users', 12) }}{{ t('domus.role.' ~ c.role) }}</span>{% endif %}</span>
+        {% if c.next %}<span class="dm-card-next">{{ icon('wrench' if c.next.kind == 'upkeep' else 'shield-alert', 12) }}{{ c.next.title }} · {{ when(c.next.date) }}</span>{% endif %}
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="dm-muted dm-small"><a class="dm-link" href="{{ app_base }}/export.csv">{{ icon('file-down', 13) }}{{ t('domus.export.all') }}</a></p>
+  {% endif %}
+</div>
+
+{% call dialog('dm-new', t('domus.menu.new_place'), app_base ~ '/new', t('domus.place.create'), auto=open_new, testid='new-create') %}
+  <label class="o-field"><span class="o-label">{{ t('domus.place.name') }}</span>
+    <input class="o-input" name="name" maxlength="80" required value="{{ prefill }}" placeholder="{{ t('domus.place.name_ph') }}" autofocus data-testid="new-name"></label>
+  <div class="dm-row2">
+    <label class="o-field"><span class="o-label">{{ t('domus.place.kind') }}</span>
+      <select class="o-select" name="kind" data-testid="new-kind">{% for k in kinds %}<option value="{{ k }}">{{ t('domus.kind.' ~ k) }}</option>{% endfor %}</select></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.place.emoji') }}</span>
+      <select class="o-select" name="emoji"><option value="">{{ t('domus.place.emoji_auto') }}</option>{% for e in emojis %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="o-field"><span class="o-label">{{ t('domus.place.address') }}</span>
+    <input class="o-input" name="address" maxlength="200" placeholder="{{ t('domus.place.address_ph') }}"></label>
+  {% if people %}
+  <fieldset class="dm-fieldset"><legend class="o-label">{{ t('domus.place.share') }}</legend><input type="hidden" name="share_sent" value="1">
+    {% for p in people %}<label class="o-check"><input type="checkbox" name="share[]" value="{{ p.id }}" checked>{{ p.name }}</label>{% endfor %}
+    <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.place.share_hint') }}</p>
+  </fieldset>
+  {% endif %}
+{% endcall %}
+{% endblock %}

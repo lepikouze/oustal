@@ -1,0 +1,54 @@
+{
+ "hello.tab.home": "Home",
+ "hello.tab.about": "About",
+ "hello.new": "New greeting",
+ "hello.add": "Add",
+ "hello.field.text": "Your greeting",
+ "hello.field.placeholder": "Hello, house!",
+ "hello.field.mood": "Mood",
+ "hello.empty": "No greeting yet.",
+ "hello.version": "Version {version}",
+ "hello.card.title": "Hello",
+ "hello.card.link": "Open",
+ "hello.card.empty": "No greeting today.",
+ "hello.search.detail": "A greeting from Hello",
+ "hello.notify.title": "Hello",
+ "hello.notify.body": {
+  "one": "You have {n} greeting.",
+  "other": "You have {n} greetings."
+ },
+ "hello.about": "Hello is Oustal's demo app: its own SQLite database, migrations, a page, a Today card, AI actions and search.",
+ "hello.mood.smile": "Smile",
+ "hello.mood.sun": "Sunny",
+ "hello.mood.heart": "Love",
+ "hello.mood.coffee": "Coffee",
+ "hello.section": "Hello",
+ "hello.field.due_on": "For (optional)",
+ "hello.field.due_time": "At (optional)",
+ "hello.planned": "planned for {date} {time}",
+ "hello.said": "said",
+ "hello.due.on": "Due {date}",
+ "hello.due.today": "Today",
+ "hello.day.summary": {
+  "one": "{n} greeting to say",
+  "other": "{n} greetings to say"
+ },
+ "hello.tile.left": "to say",
+ "hello.tile.overdue": {
+  "one": "{n} overdue",
+  "other": "{n} overdue"
+ },
+ "hello.attn.overdue": {
+  "one": "{n} overdue greeting",
+  "other": "{n} overdue greetings"
+ },
+ "hello.attn.now": "Say it now: {text}",
+ "hello.reminder.body": "Time to say it.",
+ "hello.recent.detail": "Greeting",
+ "hello.cmd.new": "New greeting",
+ "hello.cmd.hint": "Type \"greeting …\"",
+ "hello.cmd.preview": "Add the greeting \"{text}\"",
+ "hello.cmd.done": "Greeting added: \"{text}\"",
+ "hello.done": "Said: {text}",
+ "hello.cmd.when": "For {when}"
+}

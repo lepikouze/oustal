@@ -1,0 +1,21 @@
+{
+ "hello.tab.home": "Home",
+ "hello.tab.about": "About",
+ "hello.new": "New greeting",
+ "hello.add": "Add",
+ "hello.field.text": "Your greeting",
+ "hello.field.placeholder": "Hello, house!",
+ "hello.field.mood": "Mood",
+ "hello.empty": "No greeting yet.",
+ "hello.version": "Version {version}",
+ "hello.card.title": "Hello",
+ "hello.card.link": "Open",
+ "hello.card.empty": "No greeting today.",
+ "hello.search.detail": "A greeting from Hello",
+ "hello.notify.title": "Hello",
+ "hello.notify.body": {
+  "one": "You have {n} greeting.",
+  "other": "You have {n} greetings."
+ },
+ "hello.about": "Hello is Oustal's demo app: its own SQLite database, migrations, a page, a Today card, AI actions and search."
+}

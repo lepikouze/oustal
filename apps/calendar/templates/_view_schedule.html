@@ -1,0 +1,29 @@
+{% set g = cv.grid %}
+<div class="cal-sched">
+  {% for day in g.groups %}
+  <div class="cal-sched-day{% if day.is_today %} is-today{% endif %}">
+    <a class="cal-sched-date" href="{{ app_base }}/?view=day&d={{ day.iso }}"><span class="cal-sched-wd">{{ day.weekday }}</span><span class="cal-sched-num">{{ day.date.day }}</span><span class="cal-sched-mo">{{ day.month }}</span></a>
+    <div class="cal-sched-items">
+      {% for it in day.entries %}
+      {% if it.kind == 'holiday' %}
+      <div class="cal-sched-row cal-sched-row--holiday"><span class="cal-sched-icon">{{ icon('party-popper', 16) }}</span><div class="cal-sched-text"><div class="cal-sched-title">{{ it.title }}</div><div class="cal-sched-sub">{{ t('cal.public_holiday') }}</div></div></div>
+      {% elif it.kind == 'meal' %}
+      <a class="cal-sched-row cal-sched-row--meal" href="{{ it.link }}" data-meal><span class="cal-sched-icon">{{ icon('utensils', 16) }}</span><div class="cal-sched-text"><div class="cal-sched-title">{{ it.title }}</div><div class="cal-sched-sub">{{ t('cal.meal') }} · {{ it.slot }}</div></div></a>
+      {% elif it.kind == 'task' %}
+      <a class="cal-sched-row cal-sched-row--task{% if it.done %} is-done{% endif %}" href="{{ it.link }}"><span class="cal-taskdot cal-taskdot--lg" aria-hidden="true"></span><div class="cal-sched-text"><div class="cal-sched-title">{{ it.title }}</div><div class="cal-sched-sub">{{ t('cal.task') }} · {{ it.list }}{% if it.sort %} · {{ it.sort }}{% endif %}</div></div></a>
+      {% else %}
+      <a class="cal-sched-row" href="{{ app_base }}{{ it.link }}" data-event="{{ it.id }}" data-occ="{{ it.stamp }}" data-recurring="{{ '1' if it.recurring else '' }}">
+        <span class="cal-sched-dot {{ it.color }} {{ it.label_class }}{% if it.label_class %} has-label{% endif %}" aria-hidden="true"></span>
+        <div class="cal-sched-text"><div class="cal-sched-title">{{ it.title }}</div>
+          <div class="cal-sched-sub">{{ it.when }}{% if it.location %} · {{ it.location }}{% endif %}{% if it.recurring %} · {{ icon('repeat', 12) }}{% endif %}</div></div>
+        <span class="cal-sched-cal cal-ellipsis">{{ it.calendar }}</span>
+      </a>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="cal-empty">{{ icon('calendar', 22) }}<div class="cal-empty-title">{{ t('cal.empty.schedule') }}</div><p>{{ t('cal.empty.schedule_desc') }}</p></div>
+  {% endfor %}
+  <a class="o-btn o-btn--ghost cal-showmore" href="{{ app_base }}/?view=schedule&d={{ cv.iso }}&days={{ g.next_days }}">{{ t('cal.show_more') }}</a>
+</div>

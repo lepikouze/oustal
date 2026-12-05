@@ -1,0 +1,66 @@
+{% extends "@meals/_base.html" %}
+{% from "@meals/_macros.html" import csrf_field with context %}
+{% block meals %}
+<div class="ml-page ml-edit">
+  <h1 class="ml-title ml-title--sm">{{ t('meals.edit_title') if recipe else t('meals.new') }}</h1>
+  {% if not recipe %}
+  <nav class="o-segmented ml-modes" aria-label="{{ t('meals.new') }}">
+    <a class="{% if mode != 'import' %}is-current{% endif %}" href="{{ app_base }}/new{% if draft.title %}?title={{ draft.title|urlencode }}{% endif %}">{{ icon('pencil', 14) }}{{ t('meals.mode.manual') }}</a>
+    <a class="{% if mode == 'import' %}is-current{% endif %}" href="{{ app_base }}/new?mode=import">{{ icon('link', 14) }}{{ t('meals.mode.import') }}</a>
+  </nav>
+  {% if import_error == 'none' %}
+  <div class="ml-callout ml-callout--warn" role="alert">{{ icon('triangle-alert', 16) }}<div><strong>{{ t('meals.import.none') }}</strong><p>{{ t('meals.import.none_desc') }}</p></div></div>
+  {% elif import_error %}
+  <div class="ml-callout ml-callout--warn" role="alert">{{ icon('triangle-alert', 16) }}<div><strong>{{ t('meals.import.err.' ~ import_error) }}</strong></div></div>
+  {% endif %}
+  {% if mode == 'import' %}
+  <form class="ml-import" method="post" action="{{ app_base }}/import" data-fetch data-import-form>
+    {{ csrf_field() }}
+    <label class="o-field"><span class="o-label">{{ t('meals.import.url') }}</span>
+      <input class="o-input" type="url" name="url" required placeholder="https://www.exemple.fr/recette/…" value="{{ draft.source_url }}" autocomplete="off"></label>
+    <p class="ml-help">{{ t('meals.import.help') }}</p>
+    <div class="ml-row-end"><button class="o-btn o-btn--primary" type="submit" data-busy-label="{{ t('meals.import.busy') }}">{{ icon('download', 16) }}{{ t('meals.import.go') }}</button></div>
+  </form>
+  {% endif %}
+  {% endif %}
+  {% if recipe or mode != 'import' %}
+  <form class="ml-form" method="post" action="{{ app_base }}{{ '/r/' ~ recipe.id ~ '/edit' if recipe else '/new' }}" enctype="multipart/form-data">
+    {{ csrf_field() }}
+    <div class="ml-form-grid">
+      <div class="ml-form-main">
+        <label class="o-field"><span class="o-label">{{ t('meals.f.title') }}</span><input class="o-input" name="title" maxlength="200" required value="{{ draft.title }}" placeholder="{{ t('meals.f.title_ph') }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('meals.f.description') }}</span><textarea class="o-textarea" name="description" rows="2" placeholder="{{ t('meals.f.description_ph') }}">{{ draft.description }}</textarea></label>
+        <div class="ml-form-row">
+          <label class="o-field"><span class="o-label">{{ t('meals.servings') }}</span><input class="o-input ml-num" type="number" name="servings" min="1" max="100" value="{{ draft.servings or 4 }}"></label>
+          <label class="o-field"><span class="o-label">{{ t('meals.f.prep') }}</span><input class="o-input ml-num" type="number" name="prep_min" min="0" max="10000" value="{{ draft.prep_min or '' }}"></label>
+          <label class="o-field"><span class="o-label">{{ t('meals.f.cook') }}</span><input class="o-input ml-num" type="number" name="cook_min" min="0" max="10000" value="{{ draft.cook_min or '' }}"></label>
+        </div>
+        <label class="o-field"><span class="o-label">{{ t('meals.ingredients') }}</span>
+          <textarea class="o-textarea ml-mono-ish" name="ingredients" rows="9" placeholder="{{ t('meals.f.ingredients_ph') }}">{{ draft.ingredients_text }}</textarea>
+          <span class="o-help">{{ t('meals.f.ingredients_help') }}</span></label>
+        <label class="o-field"><span class="o-label">{{ t('meals.steps') }}</span>
+          <textarea class="o-textarea" name="steps" rows="9" placeholder="{{ t('meals.f.steps_ph') }}">{{ draft.steps_text }}</textarea>
+          <span class="o-help">{{ t('meals.f.steps_help') }}</span></label>
+        <label class="o-field"><span class="o-label">{{ t('meals.notes') }}</span><textarea class="o-textarea" name="notes" rows="2">{{ draft.notes }}</textarea></label>
+      </div>
+      <aside class="ml-form-side">
+        <div class="o-field"><span class="o-label">{{ t('meals.f.photo') }}</span>
+          {% if recipe and recipe.has_photo %}<img class="ml-form-photo" src="{{ app_base }}/r/{{ recipe.id }}/photo?v={{ recipe.photo_rev }}" alt="" width="280" height="180">
+          <label class="ml-check"><input type="checkbox" name="remove_photo" value="1">{{ t('meals.f.remove_photo') }}</label>{% endif %}
+          <input class="o-input ml-file" type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif">
+          <span class="o-help">{{ t('meals.f.photo_help') }}</span></div>
+        <label class="o-field"><span class="o-label">{{ t('meals.f.source') }}</span><input class="o-input" type="url" name="source_url" maxlength="1000" value="{{ draft.source_url }}" placeholder="https://…"></label>
+        <div class="o-field"><span class="o-label">{{ t('meals.tags') }}</span>
+          <div class="ml-tagpick">{% for tg in tags %}<label class="ml-tagopt o-tagc-{{ tg.tone }}"><input type="checkbox" name="tags" value="{{ tg.id }}"{% if tg.id in mine %} checked{% endif %}><span class="o-tagdot"></span>{{ tg.name }}</label>{% endfor %}</div>
+          <input class="o-input" name="new_tag" maxlength="80" placeholder="{{ t('meals.new_tag_ph') }}" aria-label="{{ t('meals.new_tag') }}"></div>
+        <label class="o-field"><span class="o-label">{{ t('meals.f.keywords') }}</span><input class="o-input" name="keywords" maxlength="400" value="{{ draft.keywords }}" placeholder="{{ t('meals.f.keywords_ph') }}"></label>
+      </aside>
+    </div>
+    <div class="ml-form-foot">
+      <a class="o-btn" href="{{ app_base }}{{ '/r/' ~ recipe.id if recipe else '/' }}">{{ t('action.cancel') }}</a>
+      <button class="o-btn o-btn--primary" type="submit">{{ icon('check', 16) }}{{ t('meals.save') if recipe else t('meals.create') }}</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

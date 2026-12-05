@@ -1,0 +1,13 @@
+# Notes: quick notes and checklists on coloured cards (pin, archive, trash), labels common to every app (decision 13),
+# notes shared with other accounts, Today card, palette search and commands, actions for the assistant.
+id = "notes"
+version = "1.7.0"
+core_api = ">=1.11,<2"
+name = { fr = "Notes", en = "Notes" }
+tagline = { fr = "Notes rapides et listes à cocher", en = "Quick notes and checklists" }
+description = { fr = "Notez une idée, une liste de courses ou un code d'accès sur une carte colorée ; épinglez ce qui compte, étiquetez, archivez, et partagez une note avec quelqu'un de la maison pour la modifier à deux.", en = "Jot down an idea, a shopping list or a door code on a coloured card; pin what matters, label, archive, and share a note with someone in the house to edit it together." }
+category = "productivity"
+icon = "lightbulb"
+color = "#E2A320"
+entrypoint = "notes:APP"
+provides = ["today", "commands", "recents", "assistant", "search"]

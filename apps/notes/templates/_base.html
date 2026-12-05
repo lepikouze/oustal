@@ -1,0 +1,105 @@
+{#- The frame of every Notes page: stylesheet and script, the rail (Notes, labels, Archive, Trash), the main area,
+    the note dialog, "Edit labels", "Turn into tasks" and the menus of the cards. -#}
+{% extends "app_shell.html" %}
+{% from "@notes/_macros.html" import color_grid with context %}
+{% block app_content %}
+<link rel="stylesheet" href="{{ app_base }}/static/{{ app.version }}/notes.css">
+<div class="nt-app{% if prefs.view == 'list' %} is-list{% endif %}" id="notes-main" data-base="{{ app_base }}" data-view="{{ view }}" data-label="{{ label or '' }}"
+     data-t-undo="{{ t('notes.undo') }}" data-t-error="{{ t('notes.error') }}" data-t-saving="{{ t('notes.saving') }}"
+     data-t-saved="{{ t('app.saved') }}" data-t-too-long="{{ t('notes.too_long') }}" data-t-gone="{{ t('notes.gone') }}"
+     data-t-selected="{{ t('notes.selected') }}" data-t-selected-one="{{ t('notes.selected', n=1) }}" data-t-add-tasks="{{ t('notes.tasks.add_n') }}" data-t-add-tasks-one="{{ t('notes.tasks.add_n', n=1) }}" data-t-make="{{ t('notes.labels.make') }}"
+     data-t-remove-item="{{ t('notes.item.remove') }}" data-t-tick="{{ t('notes.item.tick') }}" data-t-untick="{{ t('notes.item.untick') }}"
+     data-t-image-added="{{ t('notes.image.added') }}" data-t-image-bad="{{ t('notes.image.bad') }}" data-t-image-big="{{ t('notes.image.big') }}"
+     data-t-item="{{ t('notes.item.placeholder') }}" data-t-move="{{ t('notes.item.move') }}" data-t-ticked-n="{{ t('notes.ticked_n') }}" data-t-ticked-n-one="{{ t('notes.ticked_n', n=1) }}">
+  <nav class="nt-rail" id="nt-rail" aria-label="{{ app.name }}">
+    <a class="nt-rail-row{% if view == 'home' and not searching %} is-current{% endif %}" href="{{ app_base }}/">{{ icon('lightbulb', 18) }}<span class="nt-grow">{{ t('notes.nav.notes') }}</span></a>
+    <a class="nt-rail-row{% if view == 'reminders' %} is-current{% endif %}" href="{{ app_base }}/reminders" data-rail-reminders>{{ icon('bell', 18) }}<span class="nt-grow">{{ t('notes.nav.reminders') }}</span>{% if rail.reminders %}<span class="nt-rail-count">{{ rail.reminders }}</span>{% endif %}</a>
+    <div class="nt-rail-labels" id="nt-rail-labels" data-region>
+      {% if rail.labels %}
+      <div class="nt-rail-head">{{ t('notes.nav.labels') }}</div>
+      {% for l in rail.labels %}
+      <a class="nt-rail-row{% if view == 'label' and label == l.tag.id %} is-current{% endif %}" href="{{ app_base }}/label/{{ l.tag.id }}"><span class="nt-rail-tag o-tagc-{{ l.tag.tone }}">{{ icon('tag', 18) }}</span><span class="nt-grow nt-ellipsis">{{ l.tag.name }}</span><span class="nt-rail-count">{{ l.count }}</span></a>
+      {% endfor %}
+      {% endif %}
+    </div>
+    <button type="button" class="nt-rail-row" data-dialog="nt-labels">{{ icon('pencil', 18) }}<span class="nt-grow">{{ t('notes.nav.edit_labels') }}</span></button>
+    <div class="nt-rail-sep"></div>
+    <a class="nt-rail-row{% if view == 'archive' %} is-current{% endif %}" href="{{ app_base }}/archive">{{ icon('archive', 18) }}<span class="nt-grow">{{ t('notes.nav.archive') }}</span></a>
+    <a class="nt-rail-row{% if view == 'trash' %} is-current{% endif %}" href="{{ app_base }}/trash">{{ icon('trash-2', 18) }}<span class="nt-grow">{{ t('notes.nav.trash') }}</span></a>
+  </nav>
+  <div class="nt-main">
+    {% block notes %}{% endblock %}
+  </div>
+</div>
+
+{#- The open note (a dialog; open in the page itself when the address is /n/<id>, which also works without JavaScript). -#}
+<dialog id="nt-note" class="o-dialog nt-dialog" aria-label="{{ t('notes.note') }}"{% if open_note %} open data-open-on-load{% endif %}>
+  <div class="nt-dialog-inner" data-note-body>{% if open_note %}{% set e = open_note %}{% set mode = 'note' %}{% include "@notes/_editor.html" %}{% endif %}</div>
+</dialog>
+
+{#- Edit labels: rename, colour, delete (they are the core's tags: a change shows in every app). -#}
+{#- "Suggest a title": the model's proposal, applied only with "Use this" (core API 1.5 ctx.ai). -#}
+<dialog id="nt-title-dlg" class="o-dialog o-dialog--md" aria-labelledby="nt-title-dlg-title" data-working="{{ t('notes.ai.working') }}" data-undo="{{ t('notes.ai.undo') }}" data-applied="{{ t('notes.ai.applied') }}">
+  <div class="o-dialog-head"><div class="o-dialog-title" id="nt-title-dlg-title">{{ icon('sparkles', 16, 'o-accent') }} {{ t('notes.ai.suggest_title') }}</div>
+    <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+  <div class="o-dialog-body"><p class="nt-title-proposal" data-proposal></p><p class="o-help" data-proposal-error hidden></p><p class="o-help">{{ t('notes.ai.nothing_changes') }}</p></div>
+  <div class="o-dialog-foot"><button type="button" class="o-btn o-btn--ghost" data-proposal-retry>{{ icon('refresh-cw', 14) }}{{ t('notes.ai.retry') }}</button><span class="o-spacer"></span>
+    <button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button type="button" class="o-btn o-btn--primary" data-proposal-use>{{ t('notes.ai.use') }}</button></div>
+</dialog>
+
+<dialog id="nt-labels" class="o-dialog nt-labels-dialog" aria-labelledby="nt-labels-title">
+  <div class="o-dialog-head"><div class="o-dialog-title" id="nt-labels-title">{{ t('notes.labels.edit') }}</div>
+    <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+  <div class="o-dialog-body" id="nt-labels-body" data-region>
+    {% for l in rail.all_labels %}
+    <div class="nt-lrow" data-tag="{{ l.tag.id }}">
+      <button type="button" class="nt-lrow-dot o-tagc-{{ l.tag.tone }}" data-tag-colors aria-label="{{ t('notes.labels.color') }}" title="{{ t('notes.labels.color') }}"><span class="o-tagdot"></span></button>
+      <form class="nt-lrow-form" method="post" action="{{ app_base }}/labels/{{ l.tag.id }}" data-rename>
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+        <input class="nt-lrow-name" name="name" value="{{ l.tag.name }}" maxlength="40" aria-label="{{ t('notes.labels.name') }}" data-orig="{{ l.tag.name }}">
+      </form>
+      <span class="nt-lrow-count">{{ l.count or '' }}</span>
+      <button type="button" class="nt-iconbtn nt-iconbtn--sm" data-tag-delete aria-label="{{ t('notes.labels.delete') }}" title="{{ t('notes.labels.delete') }}">{{ icon('trash-2', 16) }}</button>
+      <div class="nt-lrow-colors" hidden data-tag-palette>
+        {% for i in range(10) %}<button type="button" class="nt-tagswatch o-tagc-{{ i }}{% if l.tag.tone == i %} is-current{% endif %}" data-tag-color="{{ i }}" aria-label="{{ t('notes.tagcolor.' ~ i) }}" title="{{ t('notes.tagcolor.' ~ i) }}"><span class="o-tagdot"></span></button>{% endfor %}
+      </div>
+      <form class="nt-lrow-confirm" method="post" action="{{ app_base }}/labels/{{ l.tag.id }}/delete" hidden data-tag-confirm>
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/">
+        <span class="nt-grow">{{ t('notes.labels.delete_q', name=l.tag.name) }}</span>
+        <button type="button" class="o-btn o-btn--ghost o-btn--sm" data-tag-keep>{{ t('notes.labels.keep') }}</button>
+        <button type="submit" class="o-btn o-btn--danger o-btn--sm">{{ t('notes.labels.delete') }}</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="nt-muted nt-center">{{ t('notes.labels.none') }}</p>
+    {% endfor %}
+    <p class="nt-labels-foot">{{ t('notes.labels.foot') }}</p>
+  </div>
+</dialog>
+
+{#- Turn into tasks (decision 19): filled from /n/<id>/to-tasks when the Tasks app is there. -#}
+<dialog id="nt-tasks" class="o-dialog nt-tasks-dialog" aria-labelledby="nt-tasks-title">
+  <div class="o-dialog-head"><div class="o-dialog-title" id="nt-tasks-title">{{ t('notes.tasks.title') }}</div>
+    <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+  <div data-tasks-body></div>
+</dialog>
+
+{#- Menus of the cards (one each, moved next to the card that opened them). -#}
+<div id="nt-card-color" popover class="o-menu nt-pop-color" data-placement="bottom-start" role="menu">
+  {{ color_grid(none) }}
+</div>
+<div id="nt-card-more" popover class="o-menu" data-placement="bottom-start" role="menu">
+  <button type="button" class="o-menu-row" role="menuitem" data-card-act="pin">{{ icon('pin', 16) }}<span data-pin-label data-pin="{{ t('notes.pin') }}" data-unpin="{{ t('notes.unpin') }}">{{ t('notes.pin') }}</span></button>
+  <button type="button" class="o-menu-row" role="menuitem" data-card-act="labels">{{ icon('tag', 16) }}<span>{{ t('notes.labels.change') }}</span></button>
+  <button type="button" class="o-menu-row" role="menuitem" data-card-act="share">{{ icon('user-plus', 16) }}<span>{{ t('notes.share') }}</span></button>
+  <button type="button" class="o-menu-row" role="menuitem" data-card-act="copy">{{ icon('copy', 16) }}<span>{{ t('notes.copy') }}</span></button>
+  <div class="o-menu-sep"></div>
+  <button type="button" class="o-menu-row o-menu-row--danger" role="menuitem" data-card-act="trash">{{ icon("trash-2", 16) }}<span data-trash-label data-owner="{{ t('notes.delete') }}" data-member="{{ t('notes.remove_mine') }}">{{ t('notes.delete') }}</span></button>
+</div>
+
+<template id="nt-draft-text">{% set e = draft %}{% set mode = 'draft' %}{% include "@notes/_editor.html" %}</template>
+<template id="nt-draft-list">{% set e = draft_list %}{% set mode = 'draft' %}{% include "@notes/_editor.html" %}</template>
+<template id="nt-item-tpl">{% from "@notes/_macros.html" import item_row with context %}{{ item_row({'id': '', 'text': '', 'checked': 0, 'depth': 0, 'parent_id': ''}, '', 'draft') }}</template>
+<template id="nt-i-x">{{ icon('x', 12) }}</template>
+<script src="{{ app_base }}/static/{{ app.version }}/notes.js" defer></script>
+{% endblock %}

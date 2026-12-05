@@ -1,0 +1,56 @@
+{% macro csrf_field() -%}<input type="hidden" name="_csrf" value="{{ csrf }}">{%- endmacro %}
+
+{#- A recipe card of the list: photo (or a soft placeholder), title, time and servings, favourite star, tags. -#}
+{% macro card(r, tag_by_id) -%}
+<a class="ml-card" href="{{ app_base }}/r/{{ r.id }}" data-recipe-card="{{ r.id }}">
+  <span class="ml-card-photo{% if not r.has_photo %} ml-card-photo--none{% endif %}">
+    {% if r.has_photo %}<img src="{{ app_base }}/r/{{ r.id }}/photo?v={{ r.photo_rev }}" alt="" loading="lazy" width="320" height="200">
+    {% else %}{{ icon('chef-hat', 28) }}{% endif %}
+    {% if r.fav %}<span class="ml-card-fav" title="{{ t('meals.fav') }}">{{ icon('star', 14) }}</span>{% endif %}
+  </span>
+  <span class="ml-card-body">
+    <span class="ml-card-title">{{ r.title }}</span>
+    <span class="ml-card-meta">
+      {% if r.total_min %}<span>{{ icon('clock', 13) }}{{ minutes(r.total_min) }}</span>{% endif %}
+      <span>{{ icon('users', 13) }}{{ r.servings }}</span>
+      {% if r.origin == 'ai' %}<span class="ml-ai-mark">{{ icon('sparkles', 12) }}{{ t('meals.origin.ai') }}</span>{% endif %}
+    </span>
+    {% if r.tag_ids %}<span class="ml-card-tags">{% for tid in r.tag_ids %}{% set tg = tag_by_id.get(tid) %}{% if tg %}<span class="ml-tag o-tagc-{{ tg.tone }}"><span class="o-tagdot"></span>{{ tg.name }}</span>{% endif %}{% endfor %}</span>{% endif %}
+  </span>
+</a>
+{%- endmacro %}
+
+{#- The servings stepper and the ingredients, scaled (also served alone to the page script). -#}
+{% macro ingredients(r, s, cook=False) -%}
+<div class="ml-ings" id="ml-ings" data-servings="{{ s.servings }}" data-base-servings="{{ r.servings }}">
+  <div class="ml-ings-head">
+    <h2 class="ml-h2">{{ t('meals.ingredients') }}</h2>
+    <div class="ml-stepper" role="group" aria-label="{{ t('meals.servings') }}">
+      <a class="ml-step-btn{% if s.servings <= 1 %} is-off{% endif %}" href="?s={{ [s.servings - 1, 1]|max }}" data-servings-to="{{ [s.servings - 1, 1]|max }}" aria-label="{{ t('meals.servings_less') }}">{{ icon('minus', 16) }}</a>
+      <span class="ml-step-val" data-servings-label>{{ t('meals.servings_n', n=s.servings) }}</span>
+      <a class="ml-step-btn" href="?s={{ [s.servings + 1, 100]|min }}" data-servings-to="{{ [s.servings + 1, 100]|min }}" aria-label="{{ t('meals.servings_more') }}">{{ icon('plus', 16) }}</a>
+    </div>
+  </div>
+  {% if s.scaled %}<p class="ml-scaled-note">{{ t('meals.scaled_from', n=r.servings) }} · <a href="?s={{ r.servings }}" data-servings-to="{{ r.servings }}">{{ t('meals.reset_servings') }}</a></p>{% endif %}
+  {% for g in s.groups %}
+  {% if g.section %}<h3 class="ml-h3">{{ g.section }}</h3>{% endif %}
+  <ul class="ml-ing-list">
+    {% for i in g["items"] %}
+    <li class="ml-ing" title="{{ i.original }}">{% if cook %}<label class="ml-ing-check"><input type="checkbox" class="o-check">{% endif %}
+      <span class="ml-ing-text">{% if i.qty %}<strong class="ml-qty">{{ i.qty }}</strong> {% endif %}{{ i.food }}{% if i.note %} <span class="ml-ing-note">{{ i.note }}</span>{% endif %}</span>
+    {% if cook %}</label>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="ml-muted">{{ t('meals.no_ingredients') }}</p>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro times(r) -%}
+<ul class="ml-facts">
+  {% if r.prep_min %}<li><span class="ml-fact-label">{{ t('meals.prep') }}</span><span class="ml-fact-val">{{ minutes(r.prep_min) }}</span></li>{% endif %}
+  {% if r.cook_min %}<li><span class="ml-fact-label">{{ t('meals.cook_time') }}</span><span class="ml-fact-val">{{ minutes(r.cook_min) }}</span></li>{% endif %}
+  {% if r.total_min %}<li><span class="ml-fact-label">{{ t('meals.total') }}</span><span class="ml-fact-val">{{ minutes(r.total_min) }}</span></li>{% endif %}
+  <li><span class="ml-fact-label">{{ t('meals.servings') }}</span><span class="ml-fact-val" data-servings-fact>{{ r.servings }}</span></li>
+</ul>
+{%- endmacro %}

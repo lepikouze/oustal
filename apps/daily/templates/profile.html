@@ -1,0 +1,83 @@
+{#- Profile and settings: topics (weight, keywords), excluded words, proposals from the reactions (applied only with a
+    click), summary times, the "urgent" topic. -#}
+{% extends "@daily/_base.html" %}
+{% block daily %}
+<div class="dl-page">
+  {% if proposals %}
+  <section class="dl-card" id="proposals">
+    <h2 class="dl-card-h">{{ icon('lightbulb', 16) }}{{ t('daily.proposals.title') }}</h2>
+    <p class="dl-help">{{ t('daily.proposals.help') }}</p>
+    <ul class="dl-proposals">
+      {% for p in proposals %}
+      <li class="dl-proposal">
+        <span class="dl-grow">{{ t('daily.proposals.' ~ p.kind, name=p.name, old=p.current, new=p.value) }}</span>
+        <form method="post" action="{{ app_base }}/proposals/{{ p.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="apply" value="1">
+          <button class="o-btn o-btn--sm o-btn--rect o-btn--primary" type="submit">{{ t('daily.proposals.apply') }}</button></form>
+        <form method="post" action="{{ app_base }}/proposals/{{ p.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="apply" value="0">
+          <button class="o-btn o-btn--sm o-btn--rect o-btn--ghost" type="submit">{{ t('daily.proposals.dismiss') }}</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="dl-card" id="topics">
+    <h2 class="dl-card-h">{{ icon('hash', 16) }}{{ t('daily.topics.title') }}</h2>
+    <p class="dl-help">{{ t('daily.topics.help') }}</p>
+    <div class="dl-topics">
+      {% for tp in topics %}
+      <div class="dl-topic">
+        <form class="dl-topic-form" method="post" action="{{ app_base }}/topics/{{ tp.id }}">
+          <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/profile">
+          <input class="o-input o-input--sm dl-topic-name" name="name" value="{{ tp.name }}" maxlength="40" aria-label="{{ t('daily.topics.name') }}">
+          <label class="dl-weight">{{ t('daily.weight') }}<input class="o-input o-input--sm" type="number" name="weight" min="0" max="3" step="0.1" value="{{ tp.weight }}" aria-label="{{ t('daily.weight_of', name=tp.name) }}"></label>
+          <input class="o-input o-input--sm dl-grow" name="keywords" value="{{ tp.keywords }}" placeholder="{{ t('daily.topics.keywords_ph') }}" aria-label="{{ t('daily.topics.keywords_of', name=tp.name) }}">
+          <button class="o-btn o-btn--sm o-btn--rect" type="submit">{{ t('daily.save') }}</button>
+        </form>
+        <form method="post" action="{{ app_base }}/topics/{{ tp.id }}/delete" data-confirm="{{ t('daily.topics.delete_q', name=tp.name) }}" data-confirm-label="{{ t('daily.delete') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/profile">
+          <button class="dl-iconbtn" type="submit" aria-label="{{ t('daily.topics.delete', name=tp.name) }}" title="{{ t('daily.delete') }}">{{ icon('trash-2', 16) }}</button>
+        </form>
+      </div>
+      {% endfor %}
+      <form class="dl-topic-form dl-topic-new" method="post" action="{{ app_base }}/topics">
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/profile">
+        <input class="o-input o-input--sm dl-topic-name" name="name" maxlength="40" required placeholder="{{ t('daily.topics.new_ph') }}" aria-label="{{ t('daily.topics.name') }}">
+        <label class="dl-weight">{{ t('daily.weight') }}<input class="o-input o-input--sm" type="number" name="weight" min="0" max="3" step="0.1" value="1" aria-label="{{ t('daily.weight') }}"></label>
+        <input class="o-input o-input--sm dl-grow" name="keywords" placeholder="{{ t('daily.topics.keywords_ph') }}" aria-label="{{ t('daily.topics.keywords') }}">
+        <button class="o-btn o-btn--sm o-btn--rect o-btn--primary" type="submit">{{ icon('plus', 14) }}{{ t('daily.topics.add') }}</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="dl-card" id="excluded">
+    <h2 class="dl-card-h">{{ icon('ban', 16) }}{{ t('daily.excluded.title') }}</h2>
+    <form class="dl-stack" method="post" action="{{ app_base }}/profile">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/profile">
+      <input class="o-input" name="excluded" value="{{ prof.excluded }}" placeholder="{{ t('daily.excluded.ph') }}" aria-label="{{ t('daily.excluded.title') }}">
+      <p class="dl-help">{{ t('daily.excluded.help') }}</p>
+      <div><button class="o-btn o-btn--rect" type="submit">{{ t('daily.save') }}</button></div>
+    </form>
+  </section>
+
+  <section class="dl-card" id="settings">
+    <h2 class="dl-card-h">{{ icon('settings', 16) }}{{ t('daily.settings.title') }}</h2>
+    <form class="dl-stack" method="post" action="{{ app_base }}/profile">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/profile">
+      <div class="dl-row-gap">
+        <label class="o-field"><span class="o-label">{{ t('daily.settings.morning') }}</span><input class="o-input" type="time" name="morning" value="{{ prof.morning }}" required></label>
+        <label class="o-field"><span class="o-label">{{ t('daily.settings.evening') }}</span><input class="o-input" type="time" name="evening" value="{{ prof.evening }}" required></label>
+      </div>
+      <p class="dl-help">{{ t('daily.settings.times_help') }}{% if not ai_ok %} {{ t('daily.settings.no_ai') }}{% endif %}</p>
+      <label class="o-field"><span class="o-label">{{ t('daily.settings.urgent') }}</span>
+        <select class="o-select" name="urgent_topic_id">
+          <option value="">{{ t('daily.settings.urgent_none') }}</option>
+          {% for tp in topics %}<option value="{{ tp.id }}"{% if prof.urgent_topic_id == tp.id %} selected{% endif %}>{{ tp.name }}</option>{% endfor %}
+        </select></label>
+      <p class="dl-help">{{ t('daily.settings.urgent_help') }}</p>
+      <div><button class="o-btn o-btn--primary o-btn--rect" type="submit">{{ t('daily.save') }}</button></div>
+    </form>
+  </section>
+
+</div>
+{% endblock %}

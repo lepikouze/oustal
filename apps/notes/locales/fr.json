@@ -1,0 +1,394 @@
+{
+ "notes.add": "Ajouter",
+ "notes.archive": "Archiver",
+ "notes.card.all_pinned": "Toutes les épinglées",
+ "notes.card.all_ticked": "Tout est coché",
+ "notes.card.changed": "Nouveaux changements",
+ "notes.card.changed_by": "{name} a fait des changements",
+ "notes.card.empty": "Note vide",
+ "notes.card.empty_list": "Liste vide",
+ "notes.card.left": {
+  "one": "{n} restant",
+  "other": "{n} restants"
+ },
+ "notes.card.more": "+ {n} de plus",
+ "notes.card.open": "Ouvrir",
+ "notes.card.shared_with_you": "partagée avec vous",
+ "notes.card.ticked": {
+  "one": "+ {n} élément coché",
+  "other": "+ {n} éléments cochés"
+ },
+ "notes.card.title": "Notes",
+ "notes.cmd.done": "Note ajoutée : {title}",
+ "notes.cmd.hint": "Écrire une note dans Notes",
+ "notes.cmd.list_done": {
+  "one": "Liste ajoutée ({n} élément)",
+  "other": "Liste ajoutée ({n} éléments)"
+ },
+ "notes.cmd.list_hint": "Une liste à cocher dans Notes (une virgule = un élément)",
+ "notes.cmd.list_preview": {
+  "one": "Nouvelle liste de {n} élément",
+  "other": "Nouvelle liste de {n} éléments"
+ },
+ "notes.cmd.new": "Nouvelle note",
+ "notes.cmd.new_list": "Nouvelle liste",
+ "notes.cmd.preview": "Nouvelle note « {text} »",
+ "notes.color": "Couleur",
+ "notes.colors.blossom": "Fleur",
+ "notes.colors.chalk": "Craie",
+ "notes.colors.clay": "Argile",
+ "notes.colors.coral": "Corail",
+ "notes.colors.default": "Pas de couleur",
+ "notes.colors.dusk": "Crépuscule",
+ "notes.colors.fog": "Brume",
+ "notes.colors.mint": "Menthe",
+ "notes.colors.peach": "Pêche",
+ "notes.colors.sage": "Sauge",
+ "notes.colors.sand": "Sable",
+ "notes.colors.storm": "Orage",
+ "notes.conflict": "{name} a modifié cette note pendant que vous écriviez.",
+ "notes.conflict.keep": "Garder la mienne",
+ "notes.conflict.reload": "Voir leur version",
+ "notes.conflict_self": "Cette note a été modifiée ailleurs (un autre onglet ?) pendant que vous écriviez.",
+ "notes.copy": "Faire une copie",
+ "notes.delete": "Supprimer la note",
+ "notes.delete_ticked": "Supprimer les éléments cochés",
+ "notes.discard": "Abandonner",
+ "notes.done": "Terminé",
+ "notes.edited": "Modifiée {when}",
+ "notes.edited_by": "Modifiée {when} par {name}",
+ "notes.empty.archive": "Les notes archivées apparaissent ici",
+ "notes.empty.archive_desc": "Archivez une note pour la ranger sans la supprimer.",
+ "notes.empty.filters": "Aucune note ne correspond",
+ "notes.empty.home": "Les notes que vous ajoutez apparaissent ici",
+ "notes.empty.home_desc": "Cliquez sur « Créer une note… » ci-dessus pour en écrire une.",
+ "notes.empty.home_desc_phone": "Touchez + pour en écrire une, ou le bouton liste pour une liste à cocher.",
+ "notes.empty.label": "Aucune note avec cette étiquette",
+ "notes.empty.label_desc": "Les notes que vous étiquetez « {name} » apparaissent ici.",
+ "notes.empty.search": "Rien ne correspond à « {q} »",
+ "notes.empty.search_desc": "Essayez d'autres mots, ou retirez les filtres.",
+ "notes.empty.trash": "Aucune note dans la corbeille",
+ "notes.empty.trash_desc": "Les notes supprimées y restent 30 jours.",
+ "notes.error": "Ça n'a pas marché. Réessayez.",
+ "notes.filter.lists": "Listes",
+ "notes.filter.shared": "Partagées",
+ "notes.fmt.bold": "Gras",
+ "notes.fmt.clear": "Effacer la mise en forme",
+ "notes.fmt.h1": "Titre 1",
+ "notes.fmt.h2": "Titre 2",
+ "notes.fmt.italic": "Italique",
+ "notes.fmt.link": "Lien",
+ "notes.fmt.underline": "Souligné",
+ "notes.forever": "Supprimer définitivement",
+ "notes.forever_detail": "Elle ne pourra pas être récupérée.",
+ "notes.forever_q": "Supprimer définitivement cette note ?",
+ "notes.format": "Mise en forme",
+ "notes.gone": "Cette note n'est plus là : elle a été supprimée ou n'est plus partagée avec vous.",
+ "notes.hide_checkboxes": "Masquer les cases à cocher",
+ "notes.in_trash": "Cette note est dans la corbeille.",
+ "notes.item.move": "Déplacer",
+ "notes.item.placeholder": "Élément de liste",
+ "notes.item.remove": "Retirer",
+ "notes.item.tick": "Cocher",
+ "notes.item.untick": "Décocher",
+ "notes.labels.change": "Changer les étiquettes",
+ "notes.labels.color": "Couleur de l'étiquette",
+ "notes.labels.delete": "Supprimer l'étiquette",
+ "notes.labels.delete_q": "Supprimer « {name} » partout ?",
+ "notes.labels.edit": "Modifier les étiquettes",
+ "notes.labels.find": "Trouver ou créer une étiquette",
+ "notes.labels.first": "Tapez un nom pour créer votre première étiquette.",
+ "notes.labels.foot": "Les étiquettes sont communes à vos autres apps : un changement ici se voit partout où l'étiquette est utilisée.",
+ "notes.labels.keep": "La garder",
+ "notes.labels.make": "Créer « {name} »",
+ "notes.labels.name": "Nom de l'étiquette",
+ "notes.labels.none": "Pas encore d'étiquette. Ajoutez-en une à une note, elle apparaîtra ici.",
+ "notes.labels.remove": "Retirer l'étiquette {name}",
+ "notes.labels.rename_failed": "Impossible de la renommer. Une étiquette porte-t-elle déjà ce nom ?",
+ "notes.labels.title": "Étiquettes",
+ "notes.link.add": "Ajouter le lien",
+ "notes.link.placeholder": "Collez ou tapez un lien",
+ "notes.link.remove": "Retirer le lien",
+ "notes.menu.download": "Télécharger mes notes",
+ "notes.menu.new_list": "Nouvelle liste",
+ "notes.more": "Plus",
+ "notes.nav.archive": "Archives",
+ "notes.nav.edit_labels": "Modifier les étiquettes",
+ "notes.nav.labels": "Étiquettes",
+ "notes.nav.notes": "Notes",
+ "notes.nav.trash": "Corbeille",
+ "notes.new": "Nouvelle note",
+ "notes.new_list": "Nouvelle liste",
+ "notes.note": "Note",
+ "notes.notify.shared": "{name} a partagé « {title} » avec vous",
+ "notes.others": "Autres",
+ "notes.owner_note": "Note de {name}",
+ "notes.people": "Personnes",
+ "notes.people_on": "Personnes sur cette note",
+ "notes.pin": "Épingler",
+ "notes.pinned": "Épinglées",
+ "notes.recent.list": "Liste",
+ "notes.recent.note": "Note",
+ "notes.remove_mine": "Retirer de mes notes",
+ "notes.restore": "Restaurer",
+ "notes.save": "Enregistrer",
+ "notes.saving": "Enregistrement…",
+ "notes.search.archived": "Archivée",
+ "notes.search.clear": "Effacer la recherche",
+ "notes.search.placeholder": "Rechercher dans vos notes",
+ "notes.search.title": "Recherche",
+ "notes.sel.clear": "Annuler la sélection",
+ "notes.select": "Sélectionner « {title} »",
+ "notes.select_short": "Sélectionner",
+ "notes.selected": {
+  "one": "{n} sélectionnée",
+  "other": "{n} sélectionnées"
+ },
+ "notes.share": "Partager",
+ "notes.share.add": "Ajouter des personnes",
+ "notes.share.can_edit": "Peut modifier",
+ "notes.share.desc": "Seules les personnes que vous ajoutez voient cette note. Elles peuvent aussi la modifier, et la quitter quand elles veulent.",
+ "notes.share.desc_member": "Seules les personnes ajoutées par {name} voient cette note. Tout le monde peut la modifier.",
+ "notes.share.leave": "Quitter",
+ "notes.share.leave_note": "Quitter la note",
+ "notes.share.leave_q": "Quitter « {title} » ? Elle disparaît de vos notes ; {name} la garde.",
+ "notes.share.nobody": "Personne d'autre n'utilise cet Oustal pour l'instant.",
+ "notes.share.owner": "Propriétaire",
+ "notes.share.remove": "Retirer {name}",
+ "notes.share.you": "(vous)",
+ "notes.shared": "Partagée",
+ "notes.shared_with": "Partagée avec {name}",
+ "notes.shared_with_n": "Partagée avec {n} personnes",
+ "notes.show_checkboxes": "Afficher les cases à cocher",
+ "notes.sort_az": "Trier de A à Z",
+ "notes.tagcolor.0": "Rouille",
+ "notes.tagcolor.1": "Ambre",
+ "notes.tagcolor.2": "Olive",
+ "notes.tagcolor.3": "Vert",
+ "notes.tagcolor.4": "Sarcelle",
+ "notes.tagcolor.5": "Bleu",
+ "notes.tagcolor.6": "Violet",
+ "notes.tagcolor.7": "Pourpre",
+ "notes.tagcolor.8": "Rose",
+ "notes.tagcolor.9": "Pierre",
+ "notes.take": "Créer une note…",
+ "notes.tasks.add_n": {
+  "one": "Ajouter {n} tâche",
+  "other": "Ajouter {n} tâches"
+ },
+ "notes.tasks.desc": "Chaque ligne cochée devient une tâche dans Tâches & rappels.",
+ "notes.tasks.inbox": "Boîte de réception",
+ "notes.tasks.list": "Dans la liste",
+ "notes.tasks.nothing": "Rien à transformer : la note est vide ou tout est coché.",
+ "notes.tasks.shopping_list": "Courses",
+ "notes.tasks.title": "Transformer en tâches",
+ "notes.ticked_n": {
+  "one": "{n} élément coché",
+  "other": "{n} éléments cochés"
+ },
+ "notes.title": "Titre",
+ "notes.to_tasks": "Transformer en tâches",
+ "notes.toast.archived": "Note archivée",
+ "notes.toast.archived_n": {
+  "one": "{n} note archivée",
+  "other": "{n} notes archivées"
+ },
+ "notes.toast.copied": "Copie créée",
+ "notes.toast.created": "Note ajoutée",
+ "notes.toast.deleted": "Note supprimée définitivement",
+ "notes.toast.deleted_n": {
+  "one": "{n} note supprimée définitivement",
+  "other": "{n} notes supprimées définitivement"
+ },
+ "notes.toast.emptied": "Corbeille vidée",
+ "notes.toast.label_deleted": "Étiquette supprimée",
+ "notes.toast.left": "Retirée de vos notes",
+ "notes.toast.pinned": "Note épinglée",
+ "notes.toast.restored": "Note restaurée",
+ "notes.toast.restored_n": {
+  "one": "{n} note restaurée",
+  "other": "{n} notes restaurées"
+ },
+ "notes.toast.shared": "Partagée avec {names}",
+ "notes.toast.sorted": "Liste triée",
+ "notes.toast.tasks_added": {
+  "one": "{n} tâche ajoutée dans Tâches & rappels",
+  "other": "{n} tâches ajoutées dans Tâches & rappels"
+ },
+ "notes.toast.tasks_removed": "Tâches retirées",
+ "notes.toast.ticked_deleted": {
+  "one": "{n} élément coché supprimé",
+  "other": "{n} éléments cochés supprimés"
+ },
+ "notes.toast.trashed": "Note mise à la corbeille",
+ "notes.toast.trashed_n": {
+  "one": "{n} note mise à la corbeille",
+  "other": "{n} notes mises à la corbeille"
+ },
+ "notes.toast.unarchived": "Note désarchivée",
+ "notes.toast.unarchived_n": {
+  "one": "{n} note désarchivée",
+  "other": "{n} notes désarchivées"
+ },
+ "notes.toast.unpinned": "Note désépinglée",
+ "notes.toast.unticked": "Tout est décoché",
+ "notes.too_long": "Cette note est trop longue (20 000 caractères au plus).",
+ "notes.trash.banner": "Les notes de la corbeille sont supprimées au bout de 30 jours.",
+ "notes.trash.empty": "Vider la corbeille",
+ "notes.trash.empty_detail": "Toutes les notes de la corbeille seront supprimées définitivement. C'est irréversible.",
+ "notes.trash.empty_q": "Vider la corbeille ?",
+ "notes.unarchive": "Désarchiver",
+ "notes.undo": "Annuler",
+ "notes.unpin": "Désépingler",
+ "notes.untick_all": "Tout décocher",
+ "notes.untitled": "Note sans titre",
+ "notes.view.grid": "Affichage en grille",
+ "notes.view.list": "Affichage en liste",
+ "notes.ai.suggest_title": "Suggérer un titre",
+ "notes.ai.working": "Le modèle réfléchit…",
+ "notes.ai.use": "Utiliser celui-ci",
+ "notes.ai.retry": "Réessayer",
+ "notes.ai.nothing_changes": "Rien ne change tant que vous n'avez pas choisi « Utiliser celui-ci », et vous pourrez annuler ensuite.",
+ "notes.ai.failed": "Le modèle n'a pas pu proposer de titre. Réessayez.",
+ "notes.ai.empty": "La note est vide.",
+ "notes.ai.applied": "Titre appliqué.",
+ "notes.ai.undo": "Annuler",
+ "notes.nav.reminders": "Rappels",
+ "notes.empty.reminders": "Aucun rappel",
+ "notes.empty.reminders_desc": "« Me le rappeler » sur une note : le rappel arrive dans vos notifications (et sur Telegram) au bon moment.",
+ "notes.readonly": "Note partagée en lecture seule par {name} : vous pouvez la lire, l'épingler, l'étiqueter et vous la rappeler, pas la modifier.",
+ "notes.reminder.title": "Me le rappeler",
+ "notes.reminder.change": "Modifier le rappel",
+ "notes.reminder.later": "Plus tard aujourd'hui",
+ "notes.reminder.tomorrow": "Demain",
+ "notes.reminder.today": "Aujourd'hui",
+ "notes.reminder.next_week": "La semaine prochaine",
+ "notes.reminder.day": "Jour",
+ "notes.reminder.time": "Heure",
+ "notes.reminder.repeat": "Répétition",
+ "notes.reminder.repeat.none": "Ne se répète pas",
+ "notes.reminder.repeat.daily": "Tous les jours",
+ "notes.reminder.repeat.weekly": "Toutes les semaines",
+ "notes.reminder.repeat.monthly": "Tous les mois",
+ "notes.reminder.repeat.yearly": "Tous les ans",
+ "notes.reminder.save": "Enregistrer",
+ "notes.reminder.remove": "Supprimer le rappel",
+ "notes.reminder.help": "Sans heure : à 9 h. Le rappel n'est que pour vous, même sur une note partagée.",
+ "notes.reminder.set": "Rappel enregistré.",
+ "notes.reminder.removed": "Rappel supprimé.",
+ "notes.reminder.notify": "Rappel : {title}",
+ "notes.wd.0": "lun.",
+ "notes.wd.1": "mar.",
+ "notes.wd.2": "mer.",
+ "notes.wd.3": "jeu.",
+ "notes.wd.4": "ven.",
+ "notes.wd.5": "sam.",
+ "notes.wd.6": "dim.",
+ "notes.mon.1": "janv.",
+ "notes.mon.2": "févr.",
+ "notes.mon.3": "mars",
+ "notes.mon.4": "avr.",
+ "notes.mon.5": "mai",
+ "notes.mon.6": "juin",
+ "notes.mon.7": "juil.",
+ "notes.mon.8": "août",
+ "notes.mon.9": "sept.",
+ "notes.mon.10": "oct.",
+ "notes.mon.11": "nov.",
+ "notes.mon.12": "déc.",
+ "notes.image.add": "Ajouter une image",
+ "notes.image.alt": "Image de la note",
+ "notes.image.remove": "Supprimer l'image",
+ "notes.image.added": "Image ajoutée.",
+ "notes.image.removed": "Image supprimée.",
+ "notes.image.bad": "Ce fichier n'est pas une image JPEG, PNG, GIF ou WebP.",
+ "notes.image.big": "Image trop lourde (10 Mo au plus).",
+ "notes.ask.home": [
+  {
+   "label": "Trouve ma liste de courses"
+  },
+  {
+   "label": "Crée une liste…",
+   "fill": "Crée une liste à cocher : "
+  },
+  {
+   "label": "Note pour plus tard…",
+   "fill": "Crée une note : "
+  },
+  {
+   "label": "Résume mes notes sur…",
+   "fill": "Résume mes notes sur "
+  },
+  {
+   "label": "Qu'ai-je noté récemment ?",
+   "send": "Quelles sont mes dernières notes ? Résume-les en une ligne chacune."
+  }
+ ],
+ "notes.ask.note": [
+  {
+   "label": "Résume cette note"
+  },
+  {
+   "label": "Transforme-la en liste à cocher",
+   "send": "Crée une liste à cocher à partir de cette note, un élément par ligne, avec le même titre."
+  },
+  {
+   "label": "Ajoute à la fin…",
+   "fill": "Ajoute à la fin de cette note : "
+  },
+  {
+   "label": "Rends-la plus claire",
+   "send": "Propose une version plus claire et mieux rangée de cette note, sans rien changer dans la note."
+  }
+ ],
+ "notes.ask.list": [
+  {
+   "label": "Qu'est-ce qu'il reste ?",
+   "send": "Qu'est-ce qui n'est pas encore coché dans cette liste ?"
+  },
+  {
+   "label": "Trie cette liste",
+   "send": "Trie les éléments de cette liste dans un ordre logique (par rayon si ce sont des courses), sans en enlever."
+  },
+  {
+   "label": "Ajoute…",
+   "fill": "Ajoute à cette liste : "
+  },
+  {
+   "label": "Coche tout",
+   "send": "Coche tous les éléments de cette liste."
+  },
+  {
+   "label": "Résume cette note"
+  }
+ ],
+ "notes.ask.to_tasks": [
+  {
+   "label": "Fais-en des tâches",
+   "send": "Fais des tâches avec ce qu'il y a à faire dans cette note, une tâche par chose à faire."
+  }
+ ],
+ "notes.ask.label": [
+  {
+   "label": "Résume les notes de cette étiquette",
+   "send": "Résume les notes de cette étiquette en quelques points."
+  },
+  {
+   "label": "Crée une note avec cette étiquette…",
+   "fill": "Crée une note avec cette étiquette : "
+  },
+  {
+   "label": "Trouve dans ces notes…",
+   "fill": "Dans les notes de cette étiquette, trouve "
+  }
+ ],
+ "notes.ask.archive": [
+  {
+   "label": "Trouve une note sur…",
+   "fill": "Trouve une note, même archivée, sur "
+  },
+  {
+   "label": "Trouve ma liste de courses"
+  }
+ ]
+}

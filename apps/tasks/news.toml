@@ -1,0 +1,78 @@
+# What changed in Tasks & reminders, for the people who use it (plain French and English, newest first).
+# The technical history for developers is in CHANGELOG.md.
+
+[[release]]
+version = "1.5.0"
+date = "2026-12-01"
+fr = [
+  "« Demander à l'IA » propose des questions qui vont avec la page : « Planifier ma journée » sur Aujourd'hui, « Qu'est-ce qui m'attend cette semaine ? » sur À venir, « Résume cette liste » sur une liste, « Découpe-la en étapes » sur une tâche ouverte.",
+  "Le bouton « Planifier ma journée » a quitté la page Aujourd'hui : il est dans « Demander à l'IA », même quand il y a peu de tâches.",
+  "« Qu'ai-je fait cette semaine ? » : l'IA retrouve tout ce que vous avez coché depuis lundi.",
+]
+en = [
+  "“Ask AI” suggests questions that fit the page: “Plan my day” on Today, “What's ahead this week?” on Upcoming, “Sum up this list” on a list, “Break it into steps” on an open task.",
+  "The “Plan my day” button left the Today page: it is in “Ask AI”, even with only a few tasks.",
+  "“What did I get done this week?”: the AI finds everything you ticked off since Monday.",
+]
+
+[[release]]
+version = "1.4.0"
+date = "2026-11-29"
+fr = [
+  "Vous pouvez chercher vos tâches par étiquette, aussi en demandant à l'IA.",
+  "Dans la recherche, « #courses » trouve les tâches qui portent cette étiquette, avec ou sans accents.",
+  "Dans le Calendrier, décocher une étiquette masque aussi les tâches datées qui la portent.",
+]
+en = [
+  "You can look for your tasks by tag, also by asking the AI.",
+  "In search, “#groceries” finds the tasks with that tag, with or without accents.",
+  "In the Calendar, unticking a tag also hides the dated tasks that carry it.",
+]
+
+[[release]]
+version = "1.3.0"
+date = "2026-11-28"
+fr = [
+  "Une liste peut être partagée en lecture seule : la personne voit les tâches sans pouvoir les modifier.",
+  "Les étiquettes sont les mêmes dans tout Oustal (Tâches, Notes, Calendrier), avec leurs couleurs. Vos anciennes étiquettes sont reprises.",
+]
+en = [
+  "A list can be shared read-only: the other person sees the tasks but cannot change them.",
+  "Tags are the same across Oustal (Tasks, Notes, Calendar), with their colours. Your old tags are kept.",
+]
+
+[[release]]
+version = "1.2.0"
+date = "2026-11-28"
+fr = [
+  "« Planifier ma journée » apparaît sur Aujourd'hui quand plusieurs tâches attendent : l'IA vous aide à les ordonner.",
+  "L'assistant demande avant de supprimer des tâches, et ce qu'il a changé peut être annulé.",
+  "« Demander à l'IA » sait quelle tâche est ouverte à l'écran.",
+]
+en = [
+  "“Plan my day” shows on Today when several tasks are waiting: the AI helps you put them in order.",
+  "The assistant asks before deleting tasks, and what it changed can be undone.",
+  "“Ask AI” knows which task is open on screen.",
+]
+
+[[release]]
+version = "1.1.0"
+date = "2026-11-28"
+fr = ["Les tâches datées apparaissent dans le Calendrier, et l'assistant peut lire une semaine de tâches d'un coup."]
+en = ["Dated tasks show in the Calendar, and the assistant can read a whole week of tasks at once."]
+
+[[release]]
+version = "1.0.0"
+date = "2026-11-28"
+fr = [
+  "Première version : des listes, des tâches avec date, heure, rappels et répétitions, les vues Aujourd'hui et À venir.",
+  "Ajout rapide en français ou en anglais : « acheter du pain demain 18h ».",
+  "Les listes se partagent avec les autres comptes de la maison ; les rappels arrivent dans la boîte de réception et sur Telegram.",
+  "Les tâches du jour sont sur la page Aujourd'hui, dans le résumé du matin et dans la recherche.",
+]
+en = [
+  "First version: lists, tasks with a date, time, reminders and repeats, the Today and Upcoming views.",
+  "Quick add in French or English: “buy bread tomorrow 6pm”.",
+  "Lists can be shared with the other accounts of the house; reminders arrive in the inbox and on Telegram.",
+  "Today's tasks are on the Today page, in the morning summary and in search.",
+]

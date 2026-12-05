@@ -1,0 +1,90 @@
+# What changed in the Calendar, for the people who use it (plain French and English, newest first).
+# The technical history for developers is in CHANGELOG.md.
+
+[[release]]
+version = "1.5.1"
+date = "2026-12-04"
+fr = [
+  "Avec la barre latérale et « Demander à l'IA » ouverts, l'agenda garde sa grille lisible : la colonne des agendas passe derrière un bouton quand la place manque.",
+]
+en = [
+  "With the sidebar and “Ask AI” both open, the calendar keeps a readable grid: the calendars column moves behind a button when room runs short.",
+]
+
+[[release]]
+version = "1.5.0"
+date = "2026-12-01"
+fr = [
+  "« Demander à l'IA » propose des questions qui vont avec la page : « Trouve un créneau libre d'une heure cette semaine » sur la semaine, « Résume mon mois » sur le mois, « Décale-le d'une heure » ou « Prépare une tâche pour la veille » sur un événement.",
+  "L'IA sait quels jours vous regardez : « Résume la période affichée » parle de ces jours-là.",
+]
+en = [
+  "“Ask AI” suggests questions that fit the page: “Find a free hour this week” on the week, “Sum up my month” on the month, “Push it back an hour” or “Make a task for the day before” on an event.",
+  "The AI knows which days you are looking at: “Sum up the days shown” is about those days.",
+]
+
+[[release]]
+version = "1.4.0"
+date = "2026-11-30"
+fr = ["« Repas » dans « Afficher aussi » : les repas prévus dans Meals apparaissent dans toutes les vues du calendrier. Ils ne sont pas envoyés vers Google ou iCloud."]
+en = ["“Meals” in “Also show”: the meals planned in Meals show in every calendar view. They are not sent to Google or iCloud."]
+
+[[release]]
+version = "1.3.0"
+date = "2026-11-29"
+fr = [
+  "Un rendez-vous créé, modifié ou supprimé ici part tout de suite vers Google, iCloud ou votre serveur. Les changements faits ailleurs arrivent toutes les 5 à 10 minutes.",
+  "L'icône de synchronisation à côté d'un agenda est un bouton : un clic synchronise maintenant.",
+  "Décocher une étiquette masque aussi les tâches datées qui la portent.",
+  "Vous pouvez chercher vos rendez-vous par étiquette, aussi en demandant à l'IA.",
+  "Correction : en fin de journée, la semaine s'ouvrait avec la première heure coupée.",
+]
+en = [
+  "An event created, changed or deleted here goes to Google, iCloud or your server at once. Changes made elsewhere come in every 5 to 10 minutes.",
+  "The sync icon next to a calendar is a button: one click syncs now.",
+  "Unticking a tag also hides the dated tasks that carry it.",
+  "You can look for your events by tag, also by asking the AI.",
+  "Fix: late in the day, the week opened with its first hour cut off.",
+]
+
+[[release]]
+version = "1.2.0"
+date = "2026-11-28"
+fr = [
+  "Vos comptes Google, iCloud et CalDAV apparaissent sur la page de votre compte, avec leur état.",
+  "Le partage se règle comme dans Tâches et Notes : disponibilités seulement, lecture, ou lecture et écriture.",
+]
+en = [
+  "Your Google, iCloud and CalDAV accounts show on your account page, with their status.",
+  "Sharing works like in Tasks and Notes: free/busy only, read, or read and write.",
+]
+
+[[release]]
+version = "1.1.0"
+date = "2026-11-28"
+fr = [
+  "L'assistant demande avant de supprimer un rendez-vous, et un rendez-vous qu'il a créé peut être annulé.",
+  "Correction : la première heure de la semaine était cachée sous la ligne « toute la journée ».",
+]
+en = [
+  "The assistant asks before deleting an event, and an event it created can be undone.",
+  "Fix: the week's first hour was hidden under the all-day row.",
+]
+
+[[release]]
+version = "1.0.0"
+date = "2026-11-28"
+fr = [
+  "Première version : vues jour, semaine, mois et planning, rendez-vous avec lieu, rappels et répétitions.",
+  "Ajout rapide en français ou en anglais : « dentiste jeudi 10h ».",
+  "Glisser pour déplacer ou allonger un rendez-vous ; agendas partagés avec la maison.",
+  "Synchronisation avec Google Agenda, iCloud ou un serveur CalDAV, et abonnement depuis le téléphone.",
+  "Les rendez-vous du jour sont sur la page Aujourd'hui et dans le résumé du matin ; les tâches datées s'affichent aussi.",
+]
+en = [
+  "First version: day, week, month and schedule views, events with a place, reminders and repeats.",
+  "Quick add in French or English: “dentist Thursday 10am”.",
+  "Drag to move or stretch an event; calendars shared with the house.",
+  "Sync with Google Calendar, iCloud or a CalDAV server, and a subscription for your phone.",
+  "Today's events are on the Today page and in the morning summary; dated tasks show too.",
+]

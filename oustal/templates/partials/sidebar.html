@@ -1,0 +1,124 @@
+{% from "partials/ui.html" import avatar, csrf_field with context %}
+<aside class="o-sidebar" aria-label="{{ t('nav.sidebar') }}">
+  <div class="o-side-head">
+    <a class="o-logo" href="/today" aria-label="Oustal">
+      <span class="o-logo-mark">O</span><span class="o-logo-name">Oustal</span>
+    </a>
+    <form method="post" action="/account/sidebar" class="js-collapse o-collapse-btn">
+      {{ csrf_field() }}<input type="hidden" name="back" value="{{ path }}">
+      <button type="submit" class="o-side-iconbtn" data-collapse title="{{ t('nav.collapse') }}" aria-label="{{ t('nav.collapse') }}">
+        <span class="o-expand-only">{{ icon('panel-left-close', 16) }}</span><span class="o-rail-only">{{ icon('panel-left-open', 16) }}</span>
+      </button>
+    </form>
+  </div>
+
+  <div class="o-side-block">
+    <div class="o-split">
+      <a class="o-split-main" href="/chat" title="{{ t('nav.new_chat') }}">{{ icon('message-square-plus', 16) }}<span class="o-split-label">{{ t('nav.new_chat') }}</span></a>
+      <button type="button" class="o-split-more" popovertarget="o-newchat-menu" aria-expanded="false" aria-label="{{ t('nav.more_chats') }}" title="{{ t('nav.more_chats') }}">{{ icon('chevron-down', 16) }}</button>
+    </div>
+    <div id="o-newchat-menu" popover class="o-menu o-menu--rich" data-placement="bottom-start" data-rail-placement="right-start">
+      <a class="o-menu-rich" href="/chat?temporary=1">{{ icon('ghost', 16) }}<span><b>{{ t('nav.temporary_chat') }}</b><small>{{ t('nav.temporary_chat.help') }}</small></span></a>
+    </div>
+    <button type="button" class="o-side-search" data-search title="{{ t('nav.search') }}">{{ icon('search', 14) }}<span>{{ t('nav.search') }}</span><kbd>Ctrl K</kbd></button>
+  </div>
+
+  <nav class="o-nav" aria-label="{{ t('nav.main') }}">
+    <a class="o-nav-row{% if active == 'today' %} is-current{% endif %}" href="/today" title="{{ t('nav.today') }}">{{ icon('sun', 16) }}<span class="o-nav-label">{{ t('nav.today') }}</span></a>
+    <a class="o-nav-row{% if active == 'ai-task' %} is-current{% endif %}" href="/ai-task" title="{{ t('nav.ai_task') }}">{{ icon('workflow', 16) }}<span class="o-nav-label">{{ t('nav.ai_task') }}</span></a>
+    <a class="o-nav-row{% if active == 'apps' %} is-current{% endif %}" href="/apps" title="{{ t('nav.apps') }}">{{ icon('blocks', 16) }}<span class="o-nav-label">{{ t('nav.apps') }}</span></a>
+    {% if pins %}<span class="o-nav-sep" aria-hidden="true"></span>{% endif %}
+    {% for p in pins %}
+    <a class="o-nav-row{% if active == 'app:' ~ p.id %} is-current{% endif %}" href="/apps/{{ p.id }}/" title="{{ p.name }}" data-pin="{{ p.id }}">{{ icon(p.icon, 16) }}<span class="o-nav-label">{{ p.name }}</span>{% if p.badge %}<span class="o-count">{{ p.badge }}</span>{% endif %}{% if p.id in (unseen_news or ()) %}<span class="o-newdot" data-news-dot title="{{ t('news.new') }}"><span class="o-sr">{{ t('news.new') }}</span></span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+
+  <div class="o-recents o-scroll" data-recents>
+    {% if recents %}
+      {% for key, rows in recents %}
+      <div class="o-section-label">{{ t('nav.recents.' ~ key) }}</div>
+      {% for r in rows %}
+      <div class="o-recent-chat{% if active == 'chat:' ~ r.id %} is-current{% endif %}" data-chat-id="{{ r.id }}">
+        <a class="o-nav-row" href="/chat/{{ r.id }}" title="{{ r.title or t('nav.new_chat') }}"><span class="o-nav-label">{{ r.title or t('nav.new_chat') }}</span></a>
+        <button type="button" class="o-recent-more" popovertarget="o-recent-menu" aria-expanded="false" aria-label="{{ t('chat.actions') }}" title="{{ t('chat.actions') }}" data-chat-title="{{ r.title }}">{{ icon('ellipsis', 14) }}</button>
+      </div>
+      {% endfor %}
+      {% endfor %}
+    {% else %}
+      <div class="o-section-label">{{ icon('clock', 12) }}{{ t('nav.recents') }}</div>
+      <p class="o-recents-empty">{{ t('nav.recents.empty') }}</p>
+    {% endif %}
+  </div>
+  <div id="o-recent-menu" popover class="o-menu" data-placement="bottom-end" role="menu">
+    <button type="button" class="o-menu-row" role="menuitem" data-recent-rename>{{ icon('pencil', 16) }}{{ t('chat.rename') }}</button>
+    <form method="post" action="" class="o-menu-form" data-recent-delete data-confirm="{{ t('chat.delete.question') }}" data-confirm-label="{{ t('action.delete') }}" data-detail-tpl="{{ t('chat.delete.detail', title='{title}') }}">
+      {{ csrf_field() }}<input type="hidden" name="back" value="{{ path }}"><button type="submit" class="o-menu-row o-menu-row--danger" role="menuitem">{{ icon('trash-2', 16) }}{{ t('chat.delete') }}</button></form>
+  </div>
+  <dialog id="o-recent-rename" class="o-dialog" aria-labelledby="o-recent-rename-title">
+    <form method="post" action="">
+      {{ csrf_field() }}<input type="hidden" name="back" value="{{ path }}">
+      <div class="o-dialog-head"><div class="o-dialog-title" id="o-recent-rename-title">{{ t('chat.rename') }}</div>
+        <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+      <div class="o-dialog-body"><label class="o-field"><span class="o-label">{{ t('chat.rename.label') }}</span><input class="o-input" name="title" maxlength="80" required></label></div>
+      <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button type="submit" class="o-btn o-btn--primary">{{ t('action.save') }}</button></div>
+    </form>
+  </dialog>
+
+  {% if reminder %}
+  <div class="o-dock">
+    <div class="o-dock-card">
+      <a class="o-dock-body" href="{{ reminder.link }}">
+        <span class="o-dock-icon{% if reminder.late %} o-dock-icon--warn{% endif %}">{{ icon('bell', 16) }}</span>
+        <span class="o-user-text"><span class="o-dock-title">{{ reminder.title }}</span><span class="o-dock-detail">{% if reminder.late %}{{ t('reminder.late', when=reminder.when) }}{% else %}{{ t('reminder.at', when=reminder.when) }}{% endif %}</span></span>
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="o-user">
+    <div class="o-user-row">
+      <button type="button" class="o-user-btn" popovertarget="o-account-menu" aria-expanded="false" aria-haspopup="menu" aria-label="{{ t('nav.account_menu') }}{% if core_news_new %} · {{ t('news.new') }}{% endif %}">
+        <span class="o-user-av">{{ avatar(user) }}{% if core_news_new %}<span class="o-newdot o-newdot--corner" data-core-news-dot></span>{% endif %}</span>
+        <span class="o-user-text">
+          <span class="o-user-name"><span>{{ user.name }}</span>{% if user.is_admin %}<span class="o-badge-role">{{ t('role.admin') }}</span>{% endif %}</span>
+          {% if user.email %}<span class="o-user-mail">{{ user.email }}</span>{% endif %}
+        </span>
+        <span class="o-chev">{{ icon('chevron-up', 16) }}</span>
+      </button>
+      <button type="button" class="o-bell" popovertarget="o-inbox" aria-expanded="false" title="{{ t('nav.notifications') }}" aria-label="{{ t('nav.notifications') }}">
+        {{ icon('bell', 16) }}{% if unread %}<span class="o-count o-count--corner" data-unread>{{ unread if unread < 100 else '99+' }}</span>{% endif %}
+      </button>
+    </div>
+    <div id="o-account-menu" popover class="o-menu o-menu--account" role="menu" data-placement="top-inset" data-anchor=".o-user" data-rail-placement="right-end">
+      <a class="o-menu-row" role="menuitem" href="/account">{{ icon('shield-check', 16) }}{{ t('nav.account') }}</a>
+      {% if user.is_admin %}<a class="o-menu-row" role="menuitem" href="/admin">{{ icon('settings', 16) }}{{ t('nav.settings') }}</a>{% endif %}
+      <a class="o-menu-row" role="menuitem" href="/notifications">{{ icon('inbox', 16) }}{{ t('nav.notifications') }}</a>
+      <a class="o-menu-row" role="menuitem" href="/about" data-about-link>{{ icon('info', 16) }}<span class="o-grow">{{ t('about.title') }}</span>{% if core_news_new %}<span class="o-newchip" data-core-news-dot>{{ t('news.new') }}</span>{% endif %}</a>
+      <form method="post" action="/account/theme" class="js-theme o-theme-row">
+        {{ csrf_field() }}<input type="hidden" name="back" value="{{ path }}">
+        <span>{{ t('theme.label') }}</span>
+        <span class="o-theme-toggle" role="group" aria-label="{{ t('theme.label') }}">
+          <button type="submit" name="theme" value="light" aria-pressed="{{ 'true' if theme == 'light' else 'false' }}" title="{{ t('theme.light') }}" aria-label="{{ t('theme.light') }}">{{ icon('sun', 14) }}</button>
+          <button type="submit" name="theme" value="dark" aria-pressed="{{ 'true' if theme == 'dark' else 'false' }}" title="{{ t('theme.dark') }}" aria-label="{{ t('theme.dark') }}">{{ icon('moon', 14) }}</button>
+          <button type="submit" name="theme" value="system" aria-pressed="{{ 'true' if theme == 'system' else 'false' }}" title="{{ t('theme.system') }}" aria-label="{{ t('theme.system') }}">{{ icon('monitor', 14) }}</button>
+        </span>
+      </form>
+      <form method="post" action="/auth/logout" class="o-menu-form">{{ csrf_field() }}<button type="submit" class="o-menu-row" role="menuitem">{{ icon('log-out', 16) }}{{ t('nav.logout') }}</button></form>
+      <div class="o-version">Oustal v{{ version }}</div>
+    </div>
+    <div id="o-inbox" popover class="o-menu o-inbox" data-placement="top-inset" data-anchor=".o-user" data-rail-placement="right-end">
+      <div class="o-inbox-head"><span>{{ t('nav.notifications') }}</span>
+        {% if unread %}<form method="post" action="/notifications/read" class="o-menu-form">{{ csrf_field() }}<input type="hidden" name="back" value="{{ path }}"><button class="o-btn o-btn--ghost o-btn--sm" type="submit">{{ t('notif.mark_all') }}</button></form>{% endif %}
+      </div>
+      {% for n in inbox %}
+      <a class="o-inbox-item" href="/notifications/{{ n.id }}/open">
+        <span class="o-inbox-dot{% if n.read_at %} o-inbox-dot--read{% endif %}"></span>
+        <span class="o-user-text"><span class="o-row-title">{{ n.title }}</span>{% if n.body %}<span class="o-row-sub">{{ n.body }}</span>{% endif %}<span class="o-small o-muted">{{ ago(n.created_at) }}</span></span>
+      </a>
+      {% else %}
+      <div class="o-inbox-empty">{{ t('notif.empty') }}</div>
+      {% endfor %}
+      <div class="o-inbox-head"><a class="o-card-link" href="/notifications">{{ t('notif.see_all') }} {{ icon('chevron-right', 12) }}</a></div>
+    </div>
+  </div>
+</aside>

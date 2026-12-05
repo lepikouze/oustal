@@ -1,0 +1,97 @@
+{% extends "@meals/_base.html" %}
+{% from "@meals/_macros.html" import ingredients, times, csrf_field with context %}
+{% block meals %}
+<article class="ml-page ml-recipe" data-recipe="{{ r.id }}" data-text-url="{{ app_base }}/r/{{ r.id }}/text" data-title="{{ r.title }}">
+  <header class="ml-hero{% if not r.has_photo %} ml-hero--nophoto{% endif %}">
+    {% if r.has_photo %}<img class="ml-hero-photo" src="{{ app_base }}/r/{{ r.id }}/photo?v={{ r.photo_rev }}" alt="{{ r.title }}" width="640" height="420">{% endif %}
+    <div class="ml-hero-text">
+      <a class="ml-back ml-noprint" href="{{ app_base }}/">{{ icon('arrow-left', 14) }}{{ t('meals.tab.recipes') }}</a>
+      <h1 class="ml-title">{{ r.title }}</h1>
+      {% if r.description %}<p class="ml-desc">{{ r.description }}</p>{% endif %}
+      {{ times(r) }}
+      <div class="ml-hero-tags">
+        {% for tg in my_tags %}<span class="ml-tag o-tagc-{{ tg.tone }}"><span class="o-tagdot"></span>{{ tg.name }}</span>{% endfor %}
+        {% if r.origin == 'ai' %}<span class="ml-ai-mark">{{ icon('sparkles', 12) }}{{ t('meals.origin.ai') }}</span>{% endif %}
+        <button type="button" class="ml-linkbtn ml-noprint" data-dialog="ml-tags-dlg">{{ icon('tag', 13) }}{{ t('meals.tags_edit') }}</button>
+      </div>
+      <div class="ml-actions ml-noprint">
+        <a class="o-btn o-btn--primary" href="{{ app_base }}/r/{{ r.id }}/cook?s={{ s.servings }}" data-keep-servings>{{ icon('chef-hat', 16) }}{{ t('meals.cook') }}</a>
+        <button type="button" class="o-btn" data-dialog="ml-plan-dlg">{{ icon('calendar-plus', 16) }}{{ t('meals.add_to_plan') }}</button>
+        <form method="post" action="{{ app_base }}/r/{{ r.id }}/shopping" data-fetch>
+          {{ csrf_field() }}<input type="hidden" name="servings" value="{{ s.servings }}" data-servings-input><input type="hidden" name="next" value="/r/{{ r.id }}">
+          <button class="o-btn" type="submit">{{ icon('shopping-basket', 16) }}{{ t('meals.add_to_list') }}</button>
+        </form>
+        <form method="post" action="{{ app_base }}/r/{{ r.id }}/favourite" data-fetch data-fav-form>
+          {{ csrf_field() }}<input type="hidden" name="on" value="{{ '0' if fav else '1' }}"><input type="hidden" name="next" value="/r/{{ r.id }}">
+          <button class="o-btn ml-favbtn{% if fav %} is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if fav else 'false' }}" title="{{ t('meals.fav') }}" aria-label="{{ t('meals.fav') }}">{{ icon('star', 16) }}</button>
+        </form>
+        <button type="button" class="o-btn" popovertarget="ml-recipe-menu" aria-label="{{ t('meals.more') }}" title="{{ t('meals.more') }}">{{ icon('ellipsis', 16) }}</button>
+        <div id="ml-recipe-menu" popover class="o-menu" data-placement="bottom-end" role="menu">
+          <a class="o-menu-row" role="menuitem" href="{{ app_base }}/r/{{ r.id }}/edit">{{ icon('pencil', 16) }}{{ t('meals.edit') }}</a>
+          <form method="post" action="{{ app_base }}/r/{{ r.id }}/duplicate" data-fetch>{{ csrf_field() }}
+            <button class="o-menu-row" role="menuitem" type="submit" data-action="duplicate">{{ icon('copy', 16) }}{{ t('meals.duplicate') }}</button></form>
+          <div class="o-menu-sep"></div>
+          <button type="button" class="o-menu-row" role="menuitem" data-share>{{ icon('share-2', 16) }}{{ t('meals.share') }}</button>
+          <button type="button" class="o-menu-row" role="menuitem" data-copy-text>{{ icon('clipboard', 16) }}{{ t('meals.copy_text') }}</button>
+          <a class="o-menu-row" role="menuitem" href="{{ app_base }}/r/{{ r.id }}/download.md?s={{ s.servings }}" data-keep-servings data-action="download">{{ icon('file-down', 16) }}{{ t('meals.download') }}</a>
+          <a class="o-menu-row" role="menuitem" href="{{ app_base }}/r/{{ r.id }}/print?s={{ s.servings }}&pdf=1&go=1" data-keep-servings data-action="pdf">{{ icon('file-text', 16) }}{{ t('meals.pdf') }}</a>
+          <a class="o-menu-row" role="menuitem" href="{{ app_base }}/r/{{ r.id }}/print?s={{ s.servings }}&go=1" data-keep-servings data-action="print">{{ icon('printer', 16) }}{{ t('meals.print') }}</a>
+          <div class="o-menu-sep"></div>
+          <form method="post" action="{{ app_base }}/r/{{ r.id }}/delete" data-fetch>{{ csrf_field() }}
+            <button class="o-menu-row o-menu-row--danger" role="menuitem" type="submit" data-action="delete">{{ icon('trash-2', 16) }}{{ t('meals.delete') }}</button></form>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="ml-body">
+    <section class="ml-col-ings" aria-label="{{ t('meals.ingredients') }}">{{ ingredients(r, s) }}</section>
+    <section class="ml-col-steps" aria-labelledby="ml-steps-h">
+      <h2 class="ml-h2" id="ml-steps-h">{{ t('meals.steps') }}</h2>
+      {% if s.steps %}
+      <ol class="ml-steps">
+        {% for st in s.steps %}
+        {% if st.section %}<li class="ml-step-section" aria-hidden="true">{{ st.section }}</li>{% endif %}
+        <li class="ml-step"><span class="ml-step-n">{{ st.n }}</span><p>{{ st.text }}</p></li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="ml-muted">{{ t('meals.no_steps') }}</p>{% endif %}
+      {% if r.notes %}<h2 class="ml-h2">{{ t('meals.notes') }}</h2><p class="ml-notes">{{ r.notes }}</p>{% endif %}
+      {% if r.source_url %}<p class="ml-source">{{ icon('link', 14) }}<a href="{{ r.source_url }}" rel="noopener noreferrer" target="_blank">{{ r.source_url|truncate(70, True, '…') }}</a></p>{% endif %}
+    </section>
+  </div>
+</article>
+
+<dialog id="ml-plan-dlg" class="o-dialog ml-dialog" aria-labelledby="ml-plan-title">
+  <form method="post" action="{{ app_base }}/r/{{ r.id }}/plan" data-fetch>
+    {{ csrf_field() }}<input type="hidden" name="next" value="/r/{{ r.id }}">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="ml-plan-title">{{ t('meals.add_to_plan') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('meals.day') }}</span>
+        <select class="o-select" name="day">{% for d in days %}<option value="{{ d.iso }}">{{ d.label }}</option>{% endfor %}</select></label>
+      <div class="o-field"><span class="o-label">{{ t('meals.slot') }}</span>
+        <div class="ml-radios">{% for key, label in slots %}<label class="ml-radio"><input type="radio" name="slot" value="{{ key }}"{% if key == 'dinner' or (loop.last and 'dinner' not in slots|map('first')) %} checked{% endif %}>{{ label }}</label>{% endfor %}</div></div>
+      <label class="o-field"><span class="o-label">{{ t('meals.servings') }}</span>
+        <input class="o-input ml-num" type="number" name="servings" min="1" max="100" value="{{ s.servings }}" data-servings-input></label>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit">{{ t('meals.add') }}</button></div>
+  </form>
+</dialog>
+
+<dialog id="ml-tags-dlg" class="o-dialog ml-dialog" aria-labelledby="ml-tags-title">
+  <form method="post" action="{{ app_base }}/r/{{ r.id }}/tags">
+    {{ csrf_field() }}<input type="hidden" name="next" value="/r/{{ r.id }}">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="ml-tags-title">{{ t('meals.tags') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <p class="ml-help">{{ t('meals.tags_help') }}</p>
+      <div class="ml-tagpick">{% for tg in tags %}<label class="ml-tagopt o-tagc-{{ tg.tone }}"><input type="checkbox" name="tags[]" value="{{ tg.id }}"{% if tg.id in mine %} checked{% endif %}><span class="o-tagdot"></span>{{ tg.name }}</label>{% endfor %}</div>
+      <label class="o-field"><span class="o-label">{{ t('meals.new_tag') }}</span><input class="o-input" name="new_tag" maxlength="40" placeholder="{{ t('meals.new_tag_ph') }}"></label>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit">{{ t('meals.save') }}</button></div>
+  </form>
+</dialog>
+{% endblock %}

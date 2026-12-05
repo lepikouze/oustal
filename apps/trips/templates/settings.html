@@ -1,0 +1,163 @@
+{% extends "@trips/_base.html" %}
+{% from "partials/ui.html" import csrf_field with context %}
+{% from "@trips/_macros.html" import head as trip_head with context %}
+{% block trips %}
+{% set ro = not trip.can_edit %}
+<div class="tp-page tp-settings">
+  {{ trip_head(trip, data, head) }}
+
+  <section class="tp-section tp-card-box" id="trip">
+    <h2 class="tp-h2">{{ icon('settings', 18) }}{{ t('trips.set.trip') }}</h2>
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/settings" data-fetch>{{ csrf_field() }}
+      <fieldset class="tp-fieldset-plain"{% if ro %} disabled{% endif %}>
+      <div class="tp-row2">
+        <label class="o-field tp-span2"><span class="o-label">{{ t('trips.new.title') }}</span><input class="o-input" name="title" maxlength="120" required value="{{ data.title }}"></label>
+      </div>
+      <div class="tp-row3">
+        <label class="o-field"><span class="o-label">{{ t('trips.new.start') }}</span><input class="o-input" type="date" name="start" value="{{ data.start_date or '' }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('trips.new.end') }}</span><input class="o-input" type="date" name="end" value="{{ data.end_date or '' }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('trips.new.emoji') }}</span>
+          <select class="o-select" name="emoji">{% for e in emojis %}<option value="{{ e }}"{% if e == data.emoji %} selected{% endif %}>{{ e }}</option>{% endfor %}{% if data.emoji not in emojis %}<option value="{{ data.emoji }}" selected>{{ data.emoji }}</option>{% endif %}</select></label>
+      </div>
+      <div class="tp-row3">
+        <label class="o-field"><span class="o-label">{{ t('trips.set.status') }}</span>
+          <select class="o-select" name="status">{% for s in statuses %}<option value="{{ s }}"{% if s == data.status %} selected{% endif %}>{{ t('trips.status.' ~ s) }}</option>{% endfor %}</select></label>
+        <label class="o-field"><span class="o-label">{{ t('trips.currency') }}</span>
+          <select class="o-select" name="currency">{% for c in currencies %}<option value="{{ c }}"{% if c == data.currency %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label class="o-field"><span class="o-label">{{ t('trips.set.passport_months') }}</span><input class="o-input" type="number" name="passport_months" min="0" max="24" value="{{ data.passport_months if data.passport_months is not none else 6 }}"></label>
+      </div>
+      <label class="o-field"><span class="o-label">{{ t('trips.notes') }}</span><textarea class="o-input" name="notes" rows="3" maxlength="4000">{{ data.notes or '' }}</textarea></label>
+      {% if not ro %}<button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('trips.save') }}</button>{% endif %}
+      </fieldset>
+    </form>
+  </section>
+
+  <section class="tp-section tp-card-box" id="places">
+    <h2 class="tp-h2">{{ icon('map-pin', 18) }}{{ t('trips.set.places') }}</h2>
+    <p class="tp-hint">{{ t('trips.set.places_hint') }}</p>
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/destinations" data-fetch>{{ csrf_field() }}
+      <fieldset class="tp-fieldset-plain"{% if ro %} disabled{% endif %}>
+      <datalist id="tp-zones">{% for z in zones %}<option value="{{ z }}"></option>{% endfor %}</datalist>
+      {% for dd in data.destinations + [none] %}
+      <div class="tp-dest">
+        <input class="o-input" name="dname[]" maxlength="120" value="{{ dd.name if dd else '' }}" placeholder="{{ t('trips.set.place_ph') }}" aria-label="{{ t('trips.set.place') }}">
+        <input class="o-input" name="dtz[]" maxlength="60" list="tp-zones" value="{{ dd.tz if dd else '' }}" placeholder="Europe/Lisbon" aria-label="{{ t('trips.bk.zone') }}">
+        <input class="o-input" type="date" name="dstart[]" value="{{ dd.start_date if dd and dd.start_date else '' }}" aria-label="{{ t('trips.set.place_from') }}">
+        <input class="o-input" type="date" name="dend[]" value="{{ dd.end_date if dd and dd.end_date else '' }}" aria-label="{{ t('trips.set.place_to') }}">
+      </div>
+      {% endfor %}
+      {% if not ro %}<button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('trips.save') }}</button>{% endif %}
+      </fieldset>
+    </form>
+  </section>
+
+  <section class="tp-section tp-card-box" id="travellers">
+    <h2 class="tp-h2">{{ icon('users', 18) }}{{ t('trips.set.travellers') }}</h2>
+    <ul class="tp-rows">
+      {% for x in data.travellers %}
+      <li class="tp-item">
+        <span class="tp-av tp-av{{ loop.index0 % 8 }}">{{ v.initials(x.name) }}</span>
+        <div class="tp-item-body"><div class="tp-item-title">{{ x.name }}{% if x.user_id == user.id %} <span class="o-chip">{{ t('trips.set.me') }}</span>{% endif %}</div>
+          <span class="tp-meta"><span>{{ t('trips.kind.' ~ x.kind) }}</span>{% if x.passport_country %}<span>{{ x.passport_country }}</span>{% endif %}</span></div>
+        {% if not ro %}
+        <button type="button" class="o-btn o-btn--ghost o-btn--sm tp-more" data-dialog="tp-tr-{{ x.id }}" aria-label="{{ t('trips.edit') }}">{{ icon('pencil', 16) }}</button>
+        <dialog id="tp-tr-{{ x.id }}" class="o-dialog tp-dialog" aria-label="{{ t('trips.edit') }}">
+          <form method="post" action="{{ app_base }}/t/{{ trip.id }}/travellers/{{ x.id }}" data-fetch>{{ csrf_field() }}
+            <div class="o-dialog-head"><div class="o-dialog-title">{{ x.name }}</div><button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+            <div class="o-dialog-body">
+              <label class="o-field"><span class="o-label">{{ t('trips.set.name') }}</span><input class="o-input" name="name" maxlength="60" required value="{{ x.name }}"></label>
+              <div class="tp-row2">
+                <label class="o-field"><span class="o-label">{{ t('trips.set.kind') }}</span><select class="o-select" name="kind">{% for k in kinds %}<option value="{{ k }}"{% if k == x.kind %} selected{% endif %}>{{ t('trips.kind.' ~ k) }}</option>{% endfor %}</select></label>
+                <label class="o-field"><span class="o-label">{{ t('trips.set.nationality') }}</span><input class="o-input" name="passport_country" maxlength="60" value="{{ x.passport_country or '' }}"></label>
+              </div>
+              <input type="hidden" name="is_me_sent" value="1">
+              <label class="o-check"><input type="checkbox" name="is_me" value="1"{% if x.user_id == user.id %} checked{% endif %}>{{ t('trips.set.is_me') }}</label>
+            </div>
+            <div class="o-dialog-foot">
+              <button class="o-btn o-btn--ghost tp-danger" type="submit" name="delete" value="1" formnovalidate>{{ icon('trash-2', 14) }}{{ t('trips.set.remove') }}</button>
+              <span class="tp-grow"></span><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+              <button class="o-btn o-btn--primary" type="submit">{{ t('trips.save') }}</button></div>
+          </form>
+        </dialog>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if not ro %}
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/travellers" class="tp-inline-form" data-fetch>{{ csrf_field() }}
+      <input class="o-input" name="name" maxlength="60" required placeholder="{{ t('trips.set.add_traveller') }}" aria-label="{{ t('trips.set.name') }}">
+      <select class="o-select" name="kind" aria-label="{{ t('trips.set.kind') }}">{% for k in kinds %}<option value="{{ k }}">{{ t('trips.kind.' ~ k) }}</option>{% endfor %}</select>
+      <button class="o-btn o-btn--sm" type="submit">{{ icon('plus', 14) }}{{ t('trips.add') }}</button>
+    </form>
+    {% endif %}
+  </section>
+
+  <section class="tp-section tp-card-box" id="sharing">
+    <h2 class="tp-h2">{{ icon('share-2', 18) }}{{ t('trips.set.sharing') }}</h2>
+    <p class="tp-hint">{{ t('trips.set.owner', who=owner.name if owner else '—') }}</p>
+    {% if trip.is_owner %}
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/sharing" data-fetch>{{ csrf_field() }}
+      {% for p in people %}
+      <label class="tp-share-row"><span class="tp-grow">{{ p.name }}</span>
+        <select class="o-select tp-sel-sm" name="role_{{ p.id }}" aria-label="{{ p.name }}">
+          <option value="">{{ t('trips.role.none') }}</option><option value="read"{% if roles.get(p.id) == 'read' %} selected{% endif %}>{{ t('trips.role.read') }}</option>
+          <option value="write"{% if roles.get(p.id) == 'write' %} selected{% endif %}>{{ t('trips.role.write') }}</option></select></label>
+      {% else %}<p class="tp-muted tp-small">{{ t('trips.set.nobody') }}</p>
+      {% endfor %}
+      {% if people %}<button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('trips.save') }}</button>{% endif %}
+    </form>
+    {% else %}<p class="tp-muted tp-small">{{ t('trips.set.shared_with_you', role=t('trips.role.' ~ trip.role)) }}</p>{% endif %}
+  </section>
+
+  <section class="tp-section tp-card-box" id="calendar">
+    <h2 class="tp-h2">{{ icon('calendar-plus', 18) }}{{ t('trips.set.calendar') }}</h2>
+    {% if not has_calendar %}<p class="tp-muted tp-small">{{ t('trips.set.no_calendar_app') }}</p>
+    {% elif not cal_mine %}<p class="tp-hint">{{ t('trips.set.calendar_other') }}</p>
+    {% elif ro %}<p class="tp-muted tp-small">{{ t('trips.err.read_only') }}</p>
+    {% else %}
+    <p class="tp-hint">{{ t('trips.set.calendar_hint') }}</p>
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/calendar" data-fetch>{{ csrf_field() }}
+      <label class="o-field"><span class="o-label">{{ t('trips.set.calendar_pick') }}</span>
+        <select class="o-select" name="calendar_id" data-testid="cal-pick"><option value="">{{ t('trips.set.calendar_none') }}</option>
+          {% for c in calendars %}<option value="{{ c.id }}"{% if trip.cal_calendar_id == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label class="o-check"><input type="checkbox" name="journeys" value="1"{% if trip.cal_journeys or trip.cal_calendar_id is none %} checked{% endif %}>{{ t('trips.set.calendar_journeys') }}</label>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" data-testid="cal-save">{{ t('trips.save') }}</button>
+    </form>
+    {% endif %}
+  </section>
+
+  <section class="tp-section tp-card-box" id="apps">
+    <h2 class="tp-h2">{{ icon('list-todo', 18) }}{{ t('trips.set.other_apps') }}</h2>
+    {% if has_tasks %}
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/tasks" class="tp-inline-form" data-fetch>{{ csrf_field() }}
+      <label class="o-check"><input type="checkbox" name="packing" value="1">{{ t('trips.tasks.with_packing') }}</label>
+      <button class="o-btn o-btn--sm" type="submit">{{ icon('list-todo', 14) }}{{ t('trips.tasks.send') }}</button></form>
+    <p class="tp-hint">{{ t('trips.tasks.hint') }}</p>
+    {% else %}<p class="tp-muted tp-small">{{ t('trips.tasks.missing') }}</p>{% endif %}
+    {% if not has_notes %}<p class="tp-muted tp-small">{{ t('trips.note.missing') }}</p>{% endif %}
+  </section>
+
+  <section class="tp-section tp-card-box" id="tags">
+    <h2 class="tp-h2">{{ icon('tag', 18) }}{{ t('trips.tags') }}</h2>
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/tags" data-fetch>{{ csrf_field() }}
+      <div class="tp-checks">{% for tg in tags %}<label class="o-check o-tagc-{{ tg.tone }}"><input type="checkbox" name="tags[]" value="{{ tg.id }}"{% if tg.id in my_tags %} checked{% endif %}><span class="o-tagdot"></span>{{ tg.name }}</label>{% endfor %}</div>
+      <div class="tp-inline-form"><input class="o-input" name="new_tag" maxlength="40" placeholder="{{ t('trips.tags_new') }}" aria-label="{{ t('trips.tags_new') }}">
+        <button class="o-btn o-btn--sm" type="submit">{{ t('trips.save') }}</button></div>
+      <p class="tp-hint">{{ t('trips.tags_hint') }}</p>
+    </form>
+  </section>
+
+  <section class="tp-section tp-card-box" id="more">
+    <h2 class="tp-h2">{{ icon('copy', 18) }}{{ t('trips.set.duplicate') }}</h2>
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/duplicate" class="tp-inline-form" data-fetch>{{ csrf_field() }}
+      <input class="o-input" name="title" maxlength="120" value="{{ data.title }}" aria-label="{{ t('trips.new.title') }}">
+      <input class="o-input" type="date" name="start" aria-label="{{ t('trips.set.duplicate_start') }}" title="{{ t('trips.set.duplicate_start') }}">
+      <button class="o-btn o-btn--sm" type="submit">{{ icon('copy', 14) }}{{ t('trips.set.duplicate_go') }}</button></form>
+    <p class="tp-hint">{{ t('trips.set.duplicate_hint') }}</p>
+    {% if trip.is_owner %}
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/delete" data-confirm="{{ t('trips.set.delete_confirm', title=data.title) }}" data-confirm-detail="{{ t('trips.set.delete_detail') }}" data-confirm-label="{{ t('trips.delete') }}">{{ csrf_field() }}
+      <button class="o-btn o-btn--sm o-btn--danger-text" type="submit">{{ icon('trash-2', 14) }}{{ t('trips.set.delete') }}</button></form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

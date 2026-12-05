@@ -1,0 +1,15 @@
+# Meals: the household's recipe box, week menu and shopping list, in the spirit of Mealie (no nutrition tracking).
+# Recipes typed by hand or imported from a web page (schema.org JSON-LD), scaled servings, cooking mode, a week menu
+# shown on Today and in the Calendar, a shopping list merged and sorted by aisle, help from the local model.
+id = "meals"
+version = "1.3.0"
+core_api = ">=1.11,<2"
+name = { fr = "Meals", en = "Meals" }
+tagline = { fr = "Recettes, menu de la semaine et liste de courses", en = "Recipes, the week's menu and the shopping list" }
+description = { fr = "Gardez les recettes de la maison (à la main ou importées d'un site de cuisine), ajustez les portions, cuisinez étape par étape, remplissez le menu de la semaine et faites la liste de courses toute seule : ingrédients additionnés et classés par rayon. Tout est commun au foyer.", en = "Keep the household's recipes (typed in or imported from a cooking site), scale the servings, cook step by step, fill the week's menu and let the shopping list make itself: ingredients added up and sorted by aisle. Everything is shared by the household." }
+category = "home"
+icon = "chef-hat"
+color = "#5E8C4A"
+entrypoint = "meals:APP"
+provides = ["today", "day", "commands", "recents", "assistant", "search", "jobs"]
+libraries = ["PIL"]

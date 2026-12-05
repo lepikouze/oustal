@@ -1,0 +1,11 @@
+{% for r in d.customise %}
+<li class="o-custom-row" data-key="{{ r.key }}">
+  <label class="o-custom-label"><input type="checkbox" name="show" value="{{ r.key }}"{% if r.shown %} checked{% endif %} data-toggle><span>{{ r.label }}</span></label>
+  {% if r.grid %}
+  <span class="o-custom-move">
+    <button type="submit" name="move" value="{{ r.key }}:up" data-move="up" aria-label="{{ t('today.customise.up', label=r.label) }}"{% if r.first %} disabled{% endif %}>{{ icon('chevron-up', 14) }}</button>
+    <button type="submit" name="move" value="{{ r.key }}:down" data-move="down" aria-label="{{ t('today.customise.down', label=r.label) }}"{% if r.last %} disabled{% endif %}>{{ icon('chevron-down', 14) }}</button>
+  </span>
+  {% endif %}
+</li>
+{% endfor %}

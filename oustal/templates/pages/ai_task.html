@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar, csrf_field with context %}
+{% from "partials/aitask_forms.html" import task_dialog, item_dialog with context %}
+{% block title %}{{ t('nav.ai_task') }} · Oustal{% endblock %}
+{% block main %}
+{% call topbar(t('nav.ai_task'), t('aitask.sub.' ~ tab)) %}
+  {% if tab == 'tasks' %}<button type="button" class="o-btn o-btn--primary" data-dialog="task-new">{{ icon('plus', 16) }}<span>{{ t('aitask.new') }}</span></button>
+  {% elif tab == 'commands' %}<button type="button" class="o-btn o-btn--primary" data-dialog="item-new-command">{{ icon('plus', 16) }}<span>{{ t('library.new_command') }}</span></button>
+  {% elif tab == 'prompts' %}<button type="button" class="o-btn o-btn--primary" data-dialog="item-new-prompt">{{ icon('plus', 16) }}<span>{{ t('library.new_prompt') }}</span></button>{% endif %}
+{% endcall %}
+<div class="o-page o-page--wide o-aitask">
+  <nav class="o-segtabs" aria-label="{{ t('nav.ai_task') }}">
+    {% for k in ('tasks', 'commands', 'prompts', 'history') %}<a class="o-segtab{% if k == tab %} is-current{% endif %}{% if k == 'history' %} o-segtab--log{% endif %}" href="/ai-task?tab={{ k }}"{% if k == tab %} aria-current="page"{% endif %}>{{ t('aitask.tab.' ~ k) }}</a>{% endfor %}
+  </nav>
+
+  {% if tab == 'tasks' %}
+    {% if not tasks %}
+    <div class="o-empty o-aitask-empty">
+      <span class="o-empty-icon">{{ icon('calendar-clock', 20) }}</span>
+      <div class="o-empty-title">{{ t('aitask.empty.title') }}</div>
+      <p class="o-empty-desc">{{ t('aitask.empty.desc') }}</p>
+      <div class="o-empty-actions"><button type="button" class="o-btn o-btn--primary" data-dialog="task-new">{{ icon('plus', 16) }}{{ t('aitask.new') }}</button></div>
+    </div>
+    <div class="o-starters">
+      <div class="o-section-label o-starters-label">{{ t('aitask.starters') }}</div>
+      <div class="o-starter-grid">
+        {% for s in starters %}<button type="button" class="o-starter" data-dialog="task-starter-{{ s.key }}"><b>{{ s.title }}</b><span>{{ s.sub }}</span></button>{% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="o-taskgrid">
+      {% for task in tasks %}
+      <article class="o-taskcard" data-task="{{ task.id }}">
+        <div class="o-taskcard-top">
+          <a class="o-taskcard-title" href="/ai-task/{{ task.id }}">{{ task.title }}</a>
+          <button type="button" class="o-iconbtn o-iconbtn--sm" popovertarget="task-menu-{{ task.id }}" aria-expanded="false" aria-label="{{ t('aitask.actions') }}" title="{{ t('aitask.actions') }}">{{ icon('ellipsis-vertical', 16) }}</button>
+          <div id="task-menu-{{ task.id }}" popover class="o-menu" data-placement="bottom-end" role="menu">
+            <button type="button" class="o-menu-row" role="menuitem" data-dialog="task-edit-{{ task.id }}">{{ icon('pencil', 16) }}{{ t('aitask.edit') }}</button>
+            <form method="post" action="/ai-task/{{ task.id }}/action" class="o-menu-form">{{ csrf_field() }}<button type="submit" name="action" value="duplicate" class="o-menu-row" role="menuitem">{{ icon('copy', 16) }}{{ t('aitask.duplicate') }}</button></form>
+            <form method="post" action="/ai-task/{{ task.id }}/action" class="o-menu-form" data-confirm="{{ t('aitask.delete.question') }}" data-confirm-detail="{{ t('aitask.delete.detail', title=task.title) }}" data-confirm-label="{{ t('action.delete') }}">{{ csrf_field() }}<button type="submit" name="action" value="delete" class="o-menu-row o-menu-row--danger" role="menuitem">{{ icon('trash-2', 16) }}{{ t('action.delete') }}</button></form>
+          </div>
+        </div>
+        <div class="o-taskcard-sched">{{ task.schedule }}{% if task.apps_list %}<span class="o-chip o-chip--sm">{{ icon('blocks', 12) }}{{ t('aitask.apps_badge', n=task.apps_list|length) }}</span>{% endif %}</div>
+        <div class="o-taskcard-foot">
+          <span class="o-taskcard-state">
+            {% if task.last_status %}<span class="o-runpill o-runpill--{{ task.last_status }}">{{ t('aitask.status.' ~ task.last_status) }}</span>{% else %}<span class="o-muted">{{ t('aitask.no_runs') }}</span>{% endif %}
+            {% if task.enabled %}<span class="o-muted">{{ t('aitask.next_in', when=task.next_in) }}</span>{% else %}<span class="o-paused">{{ t('aitask.paused') }}</span>{% endif %}
+          </span>
+          <form method="post" action="/ai-task/{{ task.id }}/action" class="o-taskcard-actions">{{ csrf_field() }}
+            <button type="submit" name="action" value="{{ 'pause' if task.enabled else 'resume' }}" class="o-btn o-btn--ghost o-btn--sm">{{ t('aitask.pause') if task.enabled else t('aitask.resume') }}</button>
+            <button type="submit" name="action" value="run" class="o-btn o-btn--sm o-btn--accent-text">{{ icon('play', 14) }}{{ t('aitask.run_now') }}</button>
+          </form>
+        </div>
+      </article>
+      {{ task_dialog('task-edit-' ~ task.id, task, back='/ai-task') }}
+      {% endfor %}
+    </div>
+    {% endif %}
+    {{ task_dialog('task-new') }}
+    {% for s in starters %}{{ task_dialog('task-starter-' ~ s.key, s) }}{% endfor %}
+
+  {% elif tab in ('commands', 'prompts') %}
+    {% set items = commands if tab == 'commands' else prompts %}
+    {% if not items %}
+    <div class="o-empty">
+      <span class="o-empty-icon">{{ icon('zap', 20) }}</span>
+      <div class="o-empty-title">{{ t('library.empty.' ~ tab) }}</div>
+      <p class="o-empty-desc">{{ t('library.empty.' ~ tab ~ '.desc') }}</p>
+      <div class="o-empty-actions"><button type="button" class="o-btn o-btn--primary" data-dialog="item-new-{{ 'command' if tab == 'commands' else 'prompt' }}">{{ icon('plus', 16) }}{{ t('library.new_command') if tab == 'commands' else t('library.new_prompt') }}</button></div>
+    </div>
+    {% else %}
+    <div class="o-itemlist">
+      {% for it in items %}
+      <article class="o-itemcard{% if not it.enabled %} is-off{% endif %}" data-item="{{ it.id }}">
+        <div class="o-itemcard-main">
+          <div class="o-itemcard-top"><b>{{ it.name }}</b>
+            {% if it.kind != 'prompt' %}<span class="o-chip o-chip--sm">{{ icon('zap', 12) }}{{ t('library.badge.' ~ it.kind) }}</span>{% endif %}
+            {% if not it.enabled %}<span class="o-chip o-chip--sm">{{ t('library.off') }}</span>{% endif %}
+            {% if it.shared and it.mine %}<span class="o-chip o-chip--sm">{{ icon('users', 12) }}{{ t('library.shared_badge') }}</span>{% elif not it.mine %}<span class="o-chip o-chip--sm">{{ icon('users', 12) }}{{ t('library.from', name=it.owner_name) }}</span>{% endif %}
+          </div>
+          {% if it.kind == 'prompt' %}<p class="o-itemcard-body">{{ it.body }}</p>{% endif %}
+          <div class="o-phrases">{% for p in it.phrases %}<span class="o-phrase{% if p in it.dups %} is-dup{% endif %}">{{ p }}</span>{% else %}<span class="o-muted o-small">{{ t('library.menu_only') }}</span>{% endfor %}</div>
+          {% if it.dups %}<div class="o-dupwarn">{{ icon('triangle-alert', 14) }}<span>{{ t('library.dup', phrase=it.dups[0]) }}</span></div>{% endif %}
+        </div>
+        <div class="o-itemcard-actions">
+          {% if it.kind != 'prompt' %}<button type="button" class="o-btn o-btn--sm o-btn--accent-text" data-run-item="{{ it.id }}" data-confirm-run="{{ '1' if it.confirm else '' }}" data-name="{{ it.name }}"{% if not it.enabled %} disabled{% endif %}>{{ icon('play', 14) }}{{ t('library.run') }}</button>{% endif %}
+          {% if it.mine %}<button type="button" class="o-iconbtn o-iconbtn--sm" data-dialog="item-edit-{{ it.id }}" aria-label="{{ t('library.edit') }}" title="{{ t('library.edit') }}">{{ icon('pencil', 16) }}</button>{% endif %}
+        </div>
+      </article>
+      {% if it.mine %}{{ item_dialog('item-edit-' ~ it.id, it) }}{% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    {{ item_dialog('item-new-command', None, 'automation') if tab == 'commands' else item_dialog('item-new-prompt', None, 'prompt') }}
+
+  {% else %}
+    {% if not history %}
+    <div class="o-empty">
+      <span class="o-empty-icon">{{ icon('history', 20) }}</span>
+      <div class="o-empty-title">{{ t('library.history.empty') }}</div>
+      <p class="o-empty-desc">{{ t('library.history.empty.desc') }}</p>
+    </div>
+    {% else %}
+    <ul class="o-histlist">
+      {% for h in history %}
+      <li class="o-hist{% if not h.ok %} is-bad{% endif %}">
+        <span class="o-hist-icon">{{ icon('check', 14) if h.ok else icon('x', 14) }}</span>
+        <div class="o-grow-min"><b>{{ h.name }}</b> <span class="o-muted o-small">{{ t('library.source.' ~ h.source) }}</span>
+          {% if h.utterance %}<i class="o-hist-said">« {{ h.utterance }} »</i>{% endif %}
+          {% if h.detail %}<p class="o-hist-detail">{{ h.detail }}</p>{% endif %}</div>
+        <span class="o-muted o-small">{{ ago(h.created_at) }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

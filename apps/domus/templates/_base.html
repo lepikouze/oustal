@@ -1,0 +1,43 @@
+{#- The frame of every Domus page: the app bar of the page (on a place's pages, tabs that lead to that place and a main
+    button that adds what the tab is about), the place's header with the switch between places and the search, the
+    undo banner (after a change made without JavaScript), then the page. Every page works without JavaScript; the
+    script makes actions answer in place with an "Undo" toast, opens the dialogs asked for in the address, and runs
+    the AI reading and the plan editor. -#}
+{% extends "app_shell.html" %}
+{% set app_spec = page_spec or app_spec %}
+{% from "partials/ui.html" import csrf_field with context %}
+{% block app_content %}
+<link rel="stylesheet" href="{{ app_base }}/static/{{ app.version }}/domus.css">
+<div class="dm-root" id="dm-root" data-base="{{ app_base }}" data-t-undo="{{ t('domus.undo') }}" data-t-error="{{ t('domus.error') }}"
+     data-t-open="{{ t('domus.open') }}" data-t-busy="{{ t('domus.busy') }}" data-t-reading="{{ t('domus.ai.reading') }}" data-csrf="{{ csrf }}">
+{% if banner %}
+<div class="dm-banner" role="status">{{ icon('circle-check', 16) }}<span class="dm-grow">{{ banner.message }}</span>
+  <form method="post" action="{{ banner.undo }}">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit">{{ icon('undo-2', 14) }}{{ t('domus.undo') }}</button></form>
+</div>
+{% endif %}
+{% if place %}
+<div class="dm-placebar">
+  <button type="button" class="dm-switch" popovertarget="dm-places" aria-label="{{ t('domus.places.switch') }}" data-testid="place-switch">
+    <span class="dm-switch-emoji" aria-hidden="true">{{ place.emoji }}</span>
+    <span class="dm-switch-name">{{ place.name }}</span>{{ icon('chevrons-up-down', 14) }}</button>
+  <div id="dm-places" popover class="o-menu" data-placement="bottom-start" role="menu">
+    {% for p in places %}<a class="o-menu-row{% if p.id == place.id %} is-current{% endif %}" role="menuitem" href="{{ app_base }}/p/{{ p.id }}/{{ page_tab if page_tab in ('plan', 'rooms', 'items', 'papers', 'care') else 'plan' }}">
+      <span aria-hidden="true">{{ p.emoji }}</span>{{ p.name }}{% if p.role != 'owner' %} <span class="dm-muted dm-small">· {{ t('domus.role.' ~ p.role) }}</span>{% endif %}</a>{% endfor %}
+    <div class="o-menu-sep"></div>
+    <a class="o-menu-row" role="menuitem" href="{{ app_base }}/places">{{ icon('house', 16) }}{{ t('domus.menu.places') }}</a>
+    <a class="o-menu-row" role="menuitem" href="{{ app_base }}/?new=1">{{ icon('plus', 16) }}{{ t('domus.menu.new_place') }}</a>
+  </div>
+  {% if place.role == 'read' %}<span class="o-chip" title="{{ t('domus.role.read_hint') }}">{{ icon('eye', 13) }}{{ t('domus.role.read') }}</span>
+  {% elif place.role == 'write' %}<span class="o-chip">{{ icon('users', 13) }}{{ t('domus.role.shared') }}</span>{% endif %}
+  <span class="dm-grow"></span>
+  {% if not search_page %}<form class="dm-search" method="get" action="{{ app_base }}/search" role="search">
+    {{ icon('search', 15) }}<input class="o-input dm-search-input" type="search" name="q" value="{{ q or '' }}" placeholder="{{ t('domus.search.ph') }}"
+      aria-label="{{ t('domus.search.label') }}" data-testid="search">
+  </form>{% endif %}
+</div>
+{% endif %}
+{% block domus %}{% endblock %}
+</div>
+<script src="{{ app_base }}/static/{{ app.version }}/domus.js" defer></script>
+{% block scripts %}{% endblock %}
+{% endblock %}

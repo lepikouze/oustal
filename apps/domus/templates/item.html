@@ -1,0 +1,117 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@domus/_macros.html" import dialog, item_fields, paper_row, upkeep_row with context %}
+{% block domus %}
+<div class="dm-page">
+  <section class="dm-head">
+    {% if it.photo_paper_id %}<a class="dm-photo" href="{{ app_base }}/p/{{ place.id }}/f/{{ it.photo_paper_id }}"><img src="{{ app_base }}/p/{{ place.id }}/f/{{ it.photo_paper_id }}?thumb=1" alt="{{ t('domus.item.photo') }}" width="72" height="72"></a>
+    {% else %}<span class="dm-head-ic">{{ icon('box' if it.kind == 'loose' else cat_icon.get(it.category or '', 'package'), 24) }}</span>{% endif %}
+    <div class="dm-grow">
+      <p class="dm-crumb" data-testid="item-where">{{ where }}</p>
+      <h1 class="dm-h1">{{ it.name }}{% if it.qty > 1 %} <span class="dm-qty">× {{ it.qty }}</span>{% endif %}</h1>
+      <p class="dm-meta">
+        {% if it.category %}<span>{{ t('domus.cat.' ~ it.category) }}</span>{% endif %}
+        {% if it.kind == 'loose' %}<span>{{ t('domus.loose.short') }}</span>{% endif %}
+        {% if it.state != 'in_use' %}<span class="o-chip">{{ t('domus.state.' ~ it.state) }}</span>{% endif %}
+        {% if wstate == 'soon' %}<span class="o-chip o-chip--warn" data-testid="warranty">{{ icon('shield-alert', 12) }}{{ t('domus.item.w_soon', day=day(wend)) }}</span>
+        {% elif wstate == 'running' %}<span class="o-chip o-chip--ok" data-testid="warranty">{{ icon('shield-check', 12) }}{{ t('domus.item.w_until', day=day(wend)) }}</span>
+        {% elif wstate == 'ended' %}<span class="o-chip" data-testid="warranty">{{ icon('shield-off', 12) }}{{ t('domus.item.w_ended', day=day(wend)) }}</span>{% endif %}
+        {% for tid in mine %}{% for tg in tags if tg.id == tid %}<span class="o-chip o-tagc-{{ tg.tone }}"><span class="o-tagdot"></span>{{ tg.name }}</span>{% endfor %}{% endfor %}
+      </p>
+    </div>
+    {% if place.can_edit %}
+    <div class="dm-actions">
+      {% if it.kind == 'loose' %}<button type="button" class="o-btn o-btn--sm o-btn--primary" data-dialog="dm-edit" data-testid="complete">{{ icon('file-pen-line', 14) }}{{ t('domus.loose.complete') }}</button>
+      {% else %}<button type="button" class="o-btn o-btn--sm" data-dialog="dm-edit" data-testid="item-edit">{{ icon('pencil', 14) }}{{ t('domus.edit') }}</button>{% endif %}
+      <button type="button" class="o-btn o-btn--sm" data-dialog="dm-move" data-testid="item-move">{{ icon('move-right', 14) }}{{ t('domus.item.move') }}</button>
+      <button type="button" class="o-btn o-btn--ghost o-btn--sm" popovertarget="dm-im" aria-label="{{ t('domus.more') }}">{{ icon('ellipsis', 16) }}</button>
+      <div id="dm-im" popover class="o-menu" data-placement="bottom-end" role="menu">
+        <button type="button" class="o-menu-row" role="menuitem" data-dialog="dm-tags">{{ icon('tag', 16) }}{{ t('domus.tags') }}</button>
+        <button type="button" class="o-menu-row" role="menuitem" data-dialog="dm-photo">{{ icon('camera', 16) }}{{ t('domus.item.photo_set') }}</button>
+        <a class="o-menu-row" role="menuitem" href="{{ app_base }}/p/{{ place.id }}/care?add=1&item={{ it.id }}">{{ icon('wrench', 16) }}{{ t('domus.care.add') }}</a>
+        <a class="o-menu-row" role="menuitem" href="{{ app_base }}/p/{{ place.id }}/care?repair=1&item={{ it.id }}">{{ icon('hammer', 16) }}{{ t('domus.care.repair') }}</a>
+        <div class="o-menu-sep"></div>
+        <form method="post" action="{{ app_base }}/p/{{ place.id }}/i/{{ it.id }}" data-fetch>{{ csrf_field() }}<input type="hidden" name="delete" value="1"><input type="hidden" name="next" value="/p/{{ place.id }}/items">
+          <button class="o-menu-row dm-danger" role="menuitem" type="submit" data-testid="item-delete">{{ icon('trash-2', 16) }}{{ t('domus.delete') }}</button></form>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="dm-two">
+    <section class="dm-box">
+      <h2 class="dm-h2">{{ icon('info', 16) }}{{ t('domus.item.details') }}</h2>
+      <dl class="dm-dl">
+        {% if it.brand %}<dt>{{ t('domus.field.brand') }}</dt><dd>{{ it.brand }}</dd>{% endif %}
+        {% if it.model %}<dt>{{ t('domus.field.model') }}</dt><dd>{{ it.model }}</dd>{% endif %}
+        {% if it.serial %}<dt>{{ t('domus.field.serial') }}</dt><dd class="dm-mono">{{ it.serial }}</dd>{% endif %}
+        {% if it.bought_on %}<dt>{{ t('domus.field.bought_on') }}</dt><dd>{{ day(it.bought_on) }}</dd>{% endif %}
+        {% if it.bought_at %}<dt>{{ t('domus.field.bought_at') }}</dt><dd>{{ it.bought_at }}</dd>{% endif %}
+        {% if it.price %}<dt>{{ t('domus.field.price') }}</dt><dd>{{ money(it.price) }}</dd>{% endif %}
+        {% if wend %}<dt>{{ t('domus.field.warranty_end') }}</dt><dd>{{ day(wend) }}{% if it.warranty_months %} ({{ t('domus.item.months', n=it.warranty_months) }}){% endif %}</dd>{% endif %}
+        {% if it.category == 'clothing' %}
+          {% if it.clothing_type %}<dt>{{ t('domus.field.clothing_type') }}</dt><dd>{{ t('domus.cloth.' ~ it.clothing_type) }}</dd>{% endif %}
+          {% if it.colour %}<dt>{{ t('domus.field.colour') }}</dt><dd>{{ it.colour }}</dd>{% endif %}
+          {% if it.style %}<dt>{{ t('domus.field.style') }}</dt><dd>{{ t('domus.style.' ~ it.style) }}</dd>{% endif %}
+        {% endif %}
+      </dl>
+      {% if not (it.brand or it.model or it.serial or it.bought_on or it.price) %}<p class="dm-muted dm-small">{{ t('domus.item.no_details') }}</p>{% endif %}
+      {% if it.notes %}<p class="dm-notes">{{ it.notes }}</p>{% endif %}
+    </section>
+
+    <section class="dm-box">
+      <div class="dm-box-head"><h2 class="dm-h2">{{ icon('file-text', 16) }}{{ t('domus.tab.papers') }}</h2><span class="dm-grow"></span>
+        {% if place.can_edit %}<button type="button" class="o-btn o-btn--sm" data-dialog="dm-paper" data-testid="item-paper-add">{{ icon('paperclip', 14) }}{{ t('domus.paper.attach') }}</button>{% endif %}</div>
+      {% if papers %}<ul class="dm-list dm-list--tight">{% for p in papers %}{{ paper_row(p, place.id) }}{% endfor %}</ul>
+      {% else %}<p class="dm-muted dm-small">{{ t('domus.item.no_papers') }}</p>{% endif %}
+    </section>
+  </div>
+
+  {% if upkeep or history %}
+  <div class="dm-two">
+    <section class="dm-section"><h2 class="dm-h3">{{ t('domus.tab.care') }}</h2>
+      {% if upkeep %}<ul class="dm-list">{% for u in upkeep %}{{ upkeep_row(u, place, logic.upkeep_state(u, today)) }}{% endfor %}</ul>
+      {% else %}<p class="dm-muted dm-small">{{ t('domus.care.none_item') }}</p>{% endif %}</section>
+    <section class="dm-section"><h2 class="dm-h3">{{ t('domus.care.history') }}</h2>
+      {% if history %}<ul class="dm-timeline">{% for n in history %}<li><span class="dm-muted dm-small">{{ short(n.day) }}</span> {{ n.title }}{% if n.who %} · {{ n.who }}{% endif %}{% if n.cost %} · {{ money(n.cost) }}{% endif %}</li>{% endfor %}</ul>
+      {% else %}<p class="dm-muted dm-small">{{ t('domus.care.no_history') }}</p>{% endif %}</section>
+  </div>
+  {% endif %}
+</div>
+
+{% if place.can_edit %}
+{% call dialog('dm-edit', t('domus.loose.complete') if it.kind == 'loose' else t('domus.item.edit'), app_base ~ '/p/' ~ place.id ~ '/i/' ~ it.id, t('domus.save'), auto=open_edit, wide=True, testid='item-edit-save') %}
+  {% if it.kind == 'loose' %}<input type="hidden" name="kind" value="thing"><p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.loose.complete_hint') }}</p>{% endif %}
+  {{ item_fields(it, data, categories) }}
+{% endcall %}
+{% call dialog('dm-move', t('domus.item.move'), app_base ~ '/p/' ~ place.id ~ '/i/' ~ it.id ~ '/move', t('domus.item.move_btn'), auto=open_move, testid='move-save') %}
+  <label class="o-field"><span class="o-label">{{ t('domus.item.move_to') }}</span>
+    <select class="o-select" name="to" data-testid="move-to">
+      {% for tg in targets %}<optgroup label="{{ tg.place.emoji }} {{ tg.place.name }}">
+        <option value="{{ tg.place.id }}">{{ tg.place.name }} — {{ t('domus.item.nowhere') }}</option>
+        {% for r in tg.rooms %}<option value="{{ tg.place.id }}:r{{ r.id }}"{% if tg.place.id == place.id and r.id == it.room_id and not it.spot_id %} selected{% endif %}>{{ r.name }}</option>
+          {% for s in r.spots %}<option value="{{ tg.place.id }}:s{{ s.id }}"{% if s.id == it.spot_id %} selected{% endif %}>&nbsp;&nbsp;{{ r.name }} › {{ s.name }}</option>{% endfor %}{% endfor %}
+      </optgroup>{% endfor %}
+    </select></label>
+{% endcall %}
+{% call dialog('dm-tags', t('domus.tags'), app_base ~ '/p/' ~ place.id ~ '/i/' ~ it.id ~ '/tags', t('domus.save')) %}
+  <div class="dm-checks">{% for tg in tags %}<label class="o-check"><input type="checkbox" name="tags[]" value="{{ tg.id }}"{% if tg.id in mine %} checked{% endif %}><span class="o-tagdot o-tagc-{{ tg.tone }}"></span>{{ tg.name }}</label>{% endfor %}</div>
+  <label class="o-field"><span class="o-label">{{ t('domus.tag_new') }}</span><input class="o-input" name="new_tag" maxlength="40"></label>
+  <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.tags_hint') }}</p>
+{% endcall %}
+{% call dialog('dm-photo', t('domus.item.photo_set'), app_base ~ '/p/' ~ place.id ~ '/i/' ~ it.id ~ '/photo', t('domus.save'), multipart=True) %}
+  <input class="o-input" type="file" name="file" accept="image/*,.heic" capture="environment" required>
+  <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.item.photo_hint') }}</p>
+{% endcall %}
+{% call dialog('dm-paper', t('domus.paper.attach'), app_base ~ '/p/' ~ place.id ~ '/papers', t('domus.paper.send'), multipart=True, testid='paper-save') %}
+  <input type="hidden" name="attach" value="i{{ it.id }}"><input type="hidden" name="next" value="/p/{{ place.id }}/i/{{ it.id }}">
+  <input class="o-input" type="file" name="paper" accept="application/pdf,image/*,.heic" multiple required data-testid="paper-file">
+  <div class="dm-row2">
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.kind') }}</span>
+      <select class="o-select" name="kind">{% for k in paper_kinds %}<option value="{{ k }}"{% if k == 'invoice' %} selected{% endif %}>{{ t('domus.paper.' ~ k) }}</option>{% endfor %}</select></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.title') }}</span><input class="o-input" name="title" maxlength="120"></label>
+  </div>
+  <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.paper.limits') }}</p>
+{% endcall %}
+{% endif %}
+{% endblock %}

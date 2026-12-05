@@ -1,0 +1,68 @@
+{#- The reader: actions, title, why for you, AI summary and key points, the angles of each source, reader mode, the
+    original. ``r`` comes from views.reader. -#}
+{% from "@daily/_macros.html" import acts with context %}
+<div class="dl-rd" data-reader="{{ r.id }}" data-link="{{ r.link }}">
+  <div class="dl-rd-bar">
+    <a class="dl-iconbtn dl-rd-close" href="{{ app_base }}{{ back or '/' }}" data-close-reader aria-label="{{ t('daily.reader.close') }}" title="{{ t('daily.reader.close') }} (Esc)">{{ icon('arrow-left', 18) }}</a>
+    {{ acts(r, back or '/', True) }}
+    <span class="dl-grow"></span>
+    <a class="o-btn o-btn--sm o-btn--rect" href="{{ r.link }}" target="_blank" rel="noopener noreferrer" data-original>{{ icon('external-link', 14) }}{{ t('daily.reader.original') }}</a>
+  </div>
+  <div class="dl-rd-scroll">
+    <h2 class="dl-rd-title">{{ r.title }}</h2>
+    <p class="dl-rd-meta"><span class="dl-ico dl-ico--sm dl-c{{ r.color }}" aria-hidden="true">{{ r.initial }}</span>{{ r.source }} · {{ r.when }}{% if r.n_sources > 1 %} · <span class="dl-pill">{{ icon('layers', 12) }}{{ t('daily.n_sources', n=r.n_sources) }}</span>{% endif %}</p>
+    {% if r.why %}<p class="dl-why">{{ icon('target', 14) }}<span><strong>{{ t('daily.why.label') }}</strong> {{ r.why }}</span></p>{% endif %}
+
+    <section class="dl-rd-sec" aria-labelledby="dl-sum-{{ r.id }}">
+      <h3 class="dl-rd-h" id="dl-sum-{{ r.id }}">{{ icon('sparkles', 14) }}{{ t('daily.reader.summary') }}</h3>
+      {% if r.summary %}
+        <p class="dl-rd-sum">{{ r.summary }}</p>
+        {% if r.points %}<h3 class="dl-rd-h dl-rd-h--sub">{{ t('daily.reader.points') }}</h3><ul class="dl-points">{% for p in r.points %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+        {% if not r.summary_full %}<p class="dl-note dl-note--warn">{{ icon('triangle-alert', 14) }}{{ t('daily.reader.partial') }}</p>{% endif %}
+      {% else %}
+        <p class="dl-note">{{ icon('info', 14) }}{{ t('daily.reader.ai_down') if r.ai_down else t('daily.reader.no_summary') }}</p>
+        {% if r.extract %}<p class="dl-rd-sum dl-rd-sum--extract">{{ r.extract }}</p>{% endif %}
+      {% endif %}
+    </section>
+
+    <section class="dl-rd-sec">
+      <h3 class="dl-rd-h">{{ icon('layers', 14) }}{{ t('daily.reader.angles') }} <span class="dl-muted">{{ r.angles|length }}</span></h3>
+      <ol class="dl-angles">
+        {% for a in r.angles %}
+        <li class="dl-angle">
+          <span class="dl-angle-n">{{ loop.index }}</span>
+          <div class="dl-grow">
+            <div class="dl-angle-head"><span class="dl-angle-src">{{ a.source }}</span><time>{{ a.when }}</time>{% if a.read_state == 'full' %}<span class="dl-tag-full" title="{{ t('daily.reader.read_full') }}">{{ icon('check', 12) }}{{ t('daily.reader.read_full_short') }}</span>{% endif %}</div>
+            <a class="dl-angle-title" href="{{ a.link }}" target="_blank" rel="noopener noreferrer">{{ a.title }}</a>
+            {% if a.extract and loop.length > 1 %}<p class="dl-angle-ex">{{ a.extract }}</p>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <details class="dl-rd-sec dl-readmode"{% if open_readmode %} open{% endif %}>
+      <summary class="dl-rd-h">{{ icon('book-open', 14) }}{{ t('daily.reader.mode') }}{% if r.read_state != 'full' %} <span class="dl-muted">· {{ t('daily.reader.mode_partial') }}</span>{% endif %}</summary>
+      {% if r.body_html %}<div class="dl-prose">{{ r.body_html|safe }}</div>{% else %}<p class="dl-note">{{ t('daily.reader.mode_none') }}</p>{% endif %}
+      <p><a class="dl-link" href="{{ r.link }}" target="_blank" rel="noopener noreferrer">{{ t('daily.reader.original') }} {{ icon('external-link', 12) }}</a></p>
+    </details>
+
+    <section class="dl-rd-sec dl-rd-tags">
+      <h3 class="dl-rd-h">{{ icon('tag', 14) }}{{ t('daily.reader.tags') }}</h3>
+      <div class="dl-tags" data-tags>
+        {% for tg in r.tag_objs %}
+        <form method="post" action="{{ app_base }}/s/{{ r.id }}/tags" class="dl-tagchip o-tagc-{{ tg.tone }}" data-tag-form>
+          <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/s/{{ r.id }}"><input type="hidden" name="remove" value="{{ tg.id }}">
+          <span class="o-tagdot"></span>{{ tg.name }}<button type="submit" class="dl-tagx" aria-label="{{ t('daily.reader.untag', name=tg.name) }}">{{ icon('x', 12) }}</button>
+        </form>
+        {% endfor %}
+        <form method="post" action="{{ app_base }}/s/{{ r.id }}/tags" class="dl-tagadd" data-tag-form>
+          <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/s/{{ r.id }}">
+          <input class="o-input o-input--sm" name="name" maxlength="40" list="dl-taglist-{{ r.id }}" placeholder="{{ t('daily.reader.tag_add') }}" aria-label="{{ t('daily.reader.tag_add') }}">
+          <datalist id="dl-taglist-{{ r.id }}">{% for tg in r.all_tags %}<option value="{{ tg.name }}">{% endfor %}</datalist>
+        </form>
+      </div>
+      <p class="dl-help">{{ t('daily.reader.tags_help') }}</p>
+    </section>
+  </div>
+</div>

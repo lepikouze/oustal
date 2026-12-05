@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import csrf_field, pw_rules with context %}
+{% block title %}{{ t('setup.title') }} · Oustal{% endblock %}
+{% block bare %}
+<div class="o-auth">
+  <div class="o-auth-card">
+    <div class="o-auth-brand"><span class="o-logo-mark">O</span><span><b>Oustal</b><small>{{ t('brand.tagline') }}</small></span></div>
+    <h1 class="o-auth-title">{{ t('setup.title') }}</h1>
+    <p class="o-muted">{{ t('setup.intro') }}</p>
+    {% if error %}<div class="o-callout o-callout--danger" role="alert">{{ icon('circle-alert', 16) }}<span>{{ t(error) }}</span></div>{% endif %}
+    <form method="post" action="/setup" class="o-panel-body o-flush">
+      {{ csrf_field() }}
+      <label class="o-field"><span class="o-label">{{ t('field.username') }}</span><input class="o-input" name="username" autocomplete="username" required value="{{ (values or {}).username or '' }}" autofocus></label>
+      <label class="o-field"><span class="o-label">{{ t('field.display_name') }}</span><input class="o-input" name="display_name" value="{{ (values or {}).display_name or '' }}"></label>
+      <label class="o-field"><span class="o-label">{{ t('field.email') }}</span><input class="o-input" type="email" name="email" value="{{ (values or {}).email or '' }}"><span class="o-help">{{ t('setup.email_help') }}</span></label>
+      <label class="o-field"><span class="o-label">{{ t('field.password') }}</span><input class="o-input" type="password" name="password" autocomplete="new-password" required data-pw-rules="setup-rules"></label>
+      {{ pw_rules('setup-rules') }}
+      <label class="o-field"><span class="o-label">{{ t('field.confirm') }}</span><input class="o-input" type="password" name="confirm" autocomplete="new-password" required></label>
+      <button class="o-btn o-btn--primary o-btn--block" type="submit">{{ t('setup.submit') }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

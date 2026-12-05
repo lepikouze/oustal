@@ -1,0 +1,54 @@
+{
+ "hello.tab.home": "Accueil",
+ "hello.tab.about": "À propos",
+ "hello.new": "Nouveau mot",
+ "hello.add": "Ajouter",
+ "hello.field.text": "Votre mot",
+ "hello.field.placeholder": "Bonjour la maison !",
+ "hello.field.mood": "Humeur",
+ "hello.empty": "Aucun mot pour l'instant.",
+ "hello.version": "Version {version}",
+ "hello.card.title": "Bonjour",
+ "hello.card.link": "Ouvrir",
+ "hello.card.empty": "Aucun mot aujourd'hui.",
+ "hello.search.detail": "Un mot de Bonjour",
+ "hello.notify.title": "Bonjour",
+ "hello.notify.body": {
+  "one": "Vous avez {n} mot.",
+  "other": "Vous avez {n} mots."
+ },
+ "hello.about": "Bonjour est l'app de démonstration d'Oustal : sa propre base SQLite, ses migrations, une page, une carte pour Aujourd'hui, des actions pour l'IA et une recherche.",
+ "hello.mood.smile": "Sourire",
+ "hello.mood.sun": "Soleil",
+ "hello.mood.heart": "Tendresse",
+ "hello.mood.coffee": "Café",
+ "hello.section": "Bonjour",
+ "hello.field.due_on": "Pour le (facultatif)",
+ "hello.field.due_time": "À (facultatif)",
+ "hello.planned": "prévu le {date} {time}",
+ "hello.said": "dit",
+ "hello.due.on": "Prévu le {date}",
+ "hello.due.today": "Aujourd'hui",
+ "hello.day.summary": {
+  "one": "{n} mot à dire",
+  "other": "{n} mots à dire"
+ },
+ "hello.tile.left": "à dire",
+ "hello.tile.overdue": {
+  "one": "{n} en retard",
+  "other": "{n} en retard"
+ },
+ "hello.attn.overdue": {
+  "one": "{n} mot en retard",
+  "other": "{n} mots en retard"
+ },
+ "hello.attn.now": "À dire maintenant : {text}",
+ "hello.reminder.body": "C'est le moment de le dire.",
+ "hello.recent.detail": "Mot",
+ "hello.cmd.new": "Nouveau mot",
+ "hello.cmd.hint": "Tapez « mot … »",
+ "hello.cmd.preview": "Ajouter le mot « {text} »",
+ "hello.cmd.done": "Mot ajouté : « {text} »",
+ "hello.done": "Dit : {text}",
+ "hello.cmd.when": "Pour {when}"
+}

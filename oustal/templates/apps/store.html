@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar, csrf_field, news_list with context %}
+{% block title %}{{ t('store.title') }} · Oustal{% endblock %}
+{% block main %}
+{% call topbar(t('store.title'), t('store.sub')) %}
+  <a class="o-btn o-btn--sm" href="/apps">{{ icon('arrow-left', 16) }}<span>{{ t('nav.apps') }}</span></a>
+  {% if user.is_admin and configured %}<form method="post" action="/store/refresh">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit" title="{{ t('store.refresh') }}">{{ icon('refresh-cw', 16) }}<span>{{ t('store.refresh') }}</span></button></form>{% endif %}
+{% endcall %}
+<div class="o-page o-page--wide">
+  {% if user.is_admin and not configured %}
+  <div class="o-callout o-callout--warn">{{ icon('triangle-alert', 16) }}<span class="o-grow"><strong>{{ t('store.not_configured') }}</strong> {{ t('store.not_configured.desc') }}</span>
+    <a class="o-btn o-btn--sm" href="/admin?tab=apps">{{ t('store.configure') }}</a></div>
+  {% elif store_error and user.is_admin %}
+  <div class="o-callout o-callout--danger">{{ icon('circle-alert', 16) }}<span class="o-grow"><strong>{{ t(store_error.key) }}</strong> <span class="o-mono">{{ store_error.detail }}</span></span></div>
+  {% endif %}
+  {% if not user.is_admin %}<p class="o-muted">{{ t('store.member_help') }}</p>{% endif %}
+  {% if entries %}
+  <div class="o-store-grid">
+    {% for e in entries %}
+    <article class="o-store-card" id="app-{{ e.id }}" data-app="{{ e.id }}">
+      <div class="o-store-top">
+        <span class="o-store-icon app-c-{{ e.id }}">{{ icon(e.icon, 24) }}</span>
+        <div class="o-grow-min">
+          <div class="o-store-name">{{ e.name }}</div>
+          <div class="o-store-tag">{{ e.tagline }}</div>
+        </div>
+      </div>
+      <div class="o-store-meta">
+        {% if e.installed %}<span class="o-chip o-chip--ok" data-installed="{{ e.installed }}">{{ icon('check', 12) }}{{ t('store.installed', version=e.installed) }}</span>{% endif %}
+        {% if e.state == 'error' %}<span class="o-chip o-chip--danger">{{ t('store.state.error') }}</span>{% endif %}
+        {% if e.state == 'removed' and e.has_data %}<span class="o-chip">{{ icon('database', 12) }}{{ t('store.data_kept') }}</span>{% endif %}
+        {% if e.latest %}<span>{{ t('store.latest', version=e.latest) }}</span>{% endif %}
+        {% if e.bundled %}<span class="o-chip" data-bundled-chip>{{ icon('package-check', 12) }}{{ t('store.bundled') }}</span>{% endif %}
+        {% if e.installed and e.mine %}<span class="o-chip">{{ icon('layout-grid', 12) }}{{ t('store.on_your_page') }}</span>{% endif %}
+      </div>
+      {% if e.news %}
+      <details class="o-store-news" data-store-news{% if e.can_update %} open{% endif %}>
+        <summary>{{ icon('sparkles', 14) }}{% if e.can_update %}{{ t('store.news.update', current=e.installed, latest=e.latest) }}{% else %}{{ t('store.news.recent') }}{% endif %}{{ icon('chevron-down', 14, 'o-store-news-chev') }}</summary>
+        {{ news_list(e.news, compact=True) }}
+      </details>
+      {% endif %}
+      {% if e.error and user.is_admin %}<p class="o-help o-mono">{{ e.error }}</p>{% endif %}
+      <div class="o-store-actions">
+        {% if user.is_admin %}
+          {% if not e.installed and e.latest %}
+            <form method="post" action="/store/{{ e.id }}/install">{{ csrf_field() }}<button class="o-btn o-btn--sm o-btn--primary" type="submit" data-action="install">{{ icon('download', 16) }}{{ t('store.install') }}</button></form>
+          {% endif %}
+          {% if e.can_update %}
+            <form method="post" action="/store/{{ e.id }}/install">{{ csrf_field() }}<input type="hidden" name="version" value="{{ e.latest }}"><button class="o-btn o-btn--sm o-btn--primary" type="submit" data-action="update">{{ icon('circle-arrow-up', 16) }}{{ t('store.update', version=e.latest) }}</button></form>
+          {% endif %}
+          {% if e.previous %}
+            <form method="post" action="/store/{{ e.id }}/rollback" data-confirm="{{ t('store.rollback.confirm', version=e.previous) }}" data-confirm-detail="{{ t('store.rollback.detail') }}" data-confirm-label="{{ t('store.rollback', version=e.previous) }}">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit" data-action="rollback">{{ icon('undo-2', 16) }}{{ t('store.rollback', version=e.previous) }}</button></form>
+          {% endif %}
+          {% if e.installed %}
+            <a class="o-btn o-btn--sm" href="/apps/{{ e.id }}/">{{ t('action.open') }}</a>
+            <form method="post" action="/store/{{ e.id }}/remove" data-confirm="{{ t('store.remove.confirm', name=e.name) }}" data-confirm-detail="{{ t('store.remove.detail') }}" data-confirm-label="{{ t('store.remove') }}">{{ csrf_field() }}<button class="o-btn o-btn--sm o-btn--ghost o-btn--danger-text" type="submit" data-action="remove">{{ icon('trash-2', 16) }}{{ t('store.remove') }}</button></form>
+          {% endif %}
+          {% if e.versions|length > 1 %}
+          <details class="o-small o-store-versions">
+            <summary class="o-muted">{{ t('store.other_version') }}</summary>
+            <form method="post" action="/store/{{ e.id }}/install" class="o-store-actions">{{ csrf_field() }}
+              <select class="o-select" name="version" aria-label="{{ t('store.version') }}">{% for v in e.versions %}<option value="{{ v }}"{% if v == e.installed %} disabled{% endif %}>{{ v }}</option>{% endfor %}</select>
+              <button class="o-btn o-btn--sm" type="submit">{{ t('store.install_version') }}</button></form>
+          </details>
+          {% endif %}
+        {% else %}
+          {% if e.mine %}<a class="o-btn o-btn--sm" href="/apps/{{ e.id }}/">{{ t('action.open') }}</a>
+          {% else %}<form method="post" action="/my-apps/{{ e.id }}/add">{{ csrf_field() }}<button class="o-btn o-btn--sm o-btn--primary" type="submit">{{ icon('plus', 16) }}{{ t('store.add') }}</button></form>{% endif %}
+        {% endif %}
+        {% if user.is_admin and e.installed and not e.mine %}
+          <form method="post" action="/my-apps/{{ e.id }}/add">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit">{{ icon('plus', 16) }}{{ t('store.add') }}</button></form>
+        {% endif %}
+      </div>
+      {% if e.history %}
+      <ul class="o-store-history">
+        {% for h in e.history %}<li>{{ ago(h.created_at) }} · {{ t('store.event.' ~ h.kind) }} {% if h.from_version %}{{ h.from_version }}{% endif %}{% if h.from_version and h.to_version %} → {% endif %}{{ h.to_version }}{% if h.username %} · {{ h.username }}{% endif %}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% elif configured or not user.is_admin %}
+  <div class="o-empty"><span class="o-empty-icon">{{ icon('package', 20) }}</span><div class="o-empty-title">{{ t('store.empty') }}</div></div>
+  {% endif %}
+</div>
+{% endblock %}

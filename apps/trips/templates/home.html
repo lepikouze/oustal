@@ -1,0 +1,88 @@
+{% extends "@trips/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% macro card(t_) -%}
+<a class="tp-card tp-c{{ t_.color }}" href="{{ app_base }}/t/{{ t_.id }}/plan" data-trip-card="{{ t_.id }}">
+  <span class="tp-card-emoji" aria-hidden="true">{{ t_.emoji }}</span>
+  <span class="tp-card-body">
+    <span class="tp-card-title">{{ t_.title }}</span>
+    <span class="tp-card-meta">
+      {% if t_.start_date %}<span>{{ range_label(t_.start_date, t_.end_date) }}</span>{% else %}<span>{{ t('trips.no_dates') }}</span>{% endif %}
+      {% if t_.places and t_.places != t_.title %}<span>{{ icon('map-pin', 12) }}{{ t_.places }}</span>{% endif %}
+      {% if t_.travellers %}<span>{{ icon('users', 12) }}{{ t_.travellers|length }}</span>{% endif %}
+    </span>
+  </span>
+  <span class="tp-card-side">
+    {% if t_.status_now != 'done' %}<span class="o-chip{% if t_.status_now == 'active' %} o-chip--accent{% endif %}">{{ t_.countdown }}</span>{% endif %}
+    {% if t_.role != 'owner' %}<span class="tp-muted tp-small">{{ icon('users', 12) }}{{ t('trips.role.' ~ t_.role) }}</span>{% endif %}
+  </span>
+</a>
+{%- endmacro %}
+{% block trips %}
+<div class="tp-page">
+  {% if used_tags %}
+  <div class="tp-filters" role="group" aria-label="{{ t('trips.tags') }}">
+    <a class="tp-filter{% if tag is none %} is-on{% endif %}" href="{{ app_base }}/">{{ t('trips.all') }}</a>
+    {% for tg in used_tags %}<a class="tp-filter o-tagc-{{ tg.tone }}{% if tag == tg.id %} is-on{% endif %}" href="{{ app_base }}/?tag={{ tg.id }}"><span class="o-tagdot"></span>{{ tg.name }}</a>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if total == 0 %}
+  {% call empty('plane', t('trips.empty.title'), t('trips.empty.desc')) %}
+    <button type="button" class="o-btn o-btn--primary" data-dialog="tp-new">{{ icon('plus', 16) }}{{ t('trips.new') }}</button>
+  {% endcall %}
+  {% else %}
+    {% for key in ('now', 'soon', 'draft') %}{% if groups[key] %}
+    <section class="tp-section">
+      <h2 class="tp-h2">{{ t('trips.group.' ~ key) }}</h2>
+      <div class="tp-cards">{% for t_ in groups[key] %}{{ card(t_) }}{% endfor %}</div>
+    </section>
+    {% endif %}{% endfor %}
+    {% if groups.past %}
+    <section class="tp-section">
+      {% if show_past %}
+      <h2 class="tp-h2">{{ t('trips.group.past') }}</h2>
+      <div class="tp-cards">{% for t_ in groups.past %}{{ card(t_) }}{% endfor %}</div>
+      {% else %}
+      <a class="o-btn o-btn--ghost" href="{{ app_base }}/?show=past">{{ icon('history', 16) }}{{ t('trips.show_past', n=groups.past|length) }}</a>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if not (groups.now or groups.soon or groups.draft) %}
+    <p class="tp-muted">{{ t('trips.none_ahead') }} <button type="button" class="o-btn o-btn--sm" data-dialog="tp-new">{{ icon('plus', 14) }}{{ t('trips.new') }}</button></p>
+    {% endif %}
+  {% endif %}
+</div>
+
+<dialog id="tp-new" class="o-dialog tp-dialog" aria-labelledby="tp-new-title"{% if open_new %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ app_base }}/new" data-fetch>
+    {{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="tp-new-title">{{ t('trips.new') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('trips.new.where') }}</span>
+        <input class="o-input" name="destinations" maxlength="300" value="{{ prefill.title }}" placeholder="{{ t('trips.new.where_ph') }}" autofocus data-testid="new-where"></label>
+      <div class="tp-row2">
+        <label class="o-field"><span class="o-label">{{ t('trips.new.start') }}</span><input class="o-input" type="date" name="start" value="{{ prefill.start }}" data-testid="new-start"></label>
+        <label class="o-field"><span class="o-label">{{ t('trips.new.end') }}</span><input class="o-input" type="date" name="end" value="{{ prefill.end }}" data-testid="new-end"></label>
+      </div>
+      <label class="o-field"><span class="o-label">{{ t('trips.new.title') }}</span>
+        <input class="o-input" name="title" maxlength="120" placeholder="{{ t('trips.new.title_ph') }}"></label>
+      <div class="tp-row2">
+        <label class="o-field"><span class="o-label">{{ t('trips.new.emoji') }}</span>
+          <select class="o-select" name="emoji">{% for e in emojis %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select></label>
+        <label class="o-field"><span class="o-label">{{ t('trips.currency') }}</span>
+          <select class="o-select" name="currency">{% for c in currencies %}<option value="{{ c }}"{% if c == 'EUR' %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      </div>
+      <fieldset class="tp-fieldset"><legend class="o-label">{{ t('trips.new.who') }}</legend>
+        <label class="o-check"><input type="checkbox" name="me" value="1" checked>{{ t('trips.new.me') }}</label>
+        {% for p in people %}<label class="o-check"><input type="checkbox" name="accounts[]" value="{{ p.id }}">{{ p.name }}</label>{% endfor %}
+        {% if people %}<p class="tp-hint">{{ t('trips.new.share_hint') }}</p>{% endif %}
+        <label class="o-field"><span class="o-label">{{ t('trips.new.others') }}</span>
+          <input class="o-input" name="names" maxlength="300" placeholder="{{ t('trips.new.others_ph') }}"></label>
+      </fieldset>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit" data-testid="new-create">{{ t('trips.new.create') }}</button></div>
+  </form>
+</dialog>
+{% endblock %}

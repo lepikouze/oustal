@@ -1,0 +1,24 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<p class="o-help">{{ t('hermes.help') }}</p>
+{% for p in people %}
+<section class="o-panel" data-hermes="{{ p.username }}">
+  <div class="o-panel-head">{{ avatar(p) }}<span>{{ p.name }}</span><span class="o-spacer"></span>
+    {% if p.hermes.url %}<span class="o-chip o-chip--ok">{{ t('hermes.configured') }}</span>{% else %}<span class="o-chip">{{ t('hermes.not_configured') }}</span>{% endif %}</div>
+  <form method="post" action="/admin/hermes/{{ p.id }}">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('hermes.url') }}</span><input class="o-input" name="url" value="{{ p.hermes.url or '' }}" placeholder="http://hermes.local:8642/v1" inputmode="url"></label>
+        <label class="o-field"><span class="o-label">{{ t('hermes.token') }}</span><input class="o-input" type="password" name="token" autocomplete="off" placeholder="{{ t('field.secret_kept') if p.hermes.has_token else '' }}"><span class="o-help">{{ t('hermes.token.help') }}</span></label>
+      </div>
+    </div>
+    <div class="o-panel-foot">
+      {% if p.hermes.configured %}<button class="o-btn o-btn--sm o-btn--ghost o-btn--danger-text" type="submit" name="action" value="remove">{{ t('action.remove') }}</button><span class="o-spacer"></span>
+      <button class="o-btn o-btn--sm" type="submit" name="action" value="test">{{ t('hermes.test') }}</button>{% endif %}
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" name="action" value="save">{{ t('action.save') }}</button>
+    </div>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}

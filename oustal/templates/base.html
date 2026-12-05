@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{ lang }}" class="{% if theme == 'dark' %}dark{% elif theme == 'system' %}theme-system{% endif %}" data-theme="{{ theme }}"{% if user %} data-ask-scope="{{ ask_scope }}"{% if collapsed %} data-rail="1"{% endif %}{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="csrf" content="{{ csrf }}">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}Oustal{% endblock %}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/oustal.css?v={{ v }}">
+<link rel="stylesheet" href="/static/assistant.css?v={{ v }}">
+<link rel="stylesheet" href="/app-colors.css?v={{ apps_v }}">
+<script src="/static/oustal.js?v={{ v }}" defer></script>
+{% if user %}<script src="/static/early.js?v={{ v }}"></script>
+<script src="/static/assistant.js?v={{ v }}" defer></script>{% endif %}
+</head>
+<body>
+{% if user %}
+<div class="o-shell{% if collapsed %} is-collapsed{% endif %}">
+  {% include "partials/sidebar.html" %}
+  <div class="o-scrim" data-close-nav></div>
+  <main class="o-main o-scroll{% block main_class %}{% endblock %}" id="main">
+    {% block main %}{% endblock %}
+  </main>
+  {% include "partials/askai.html" %}
+  <div class="o-askai-scrim" data-ask-scrim hidden></div>
+  {% include "partials/toasts.html" %}
+</div>
+{% include "partials/search.html" %}
+<template id="o-icon-toast-ok">{{ icon('circle-check', 16) }}</template>
+<template id="o-icon-toast-err">{{ icon('circle-alert', 16) }}</template>
+<template id="o-icon-toast-x" title="{{ t('action.close') }}">{{ icon('x', 14) }}</template>
+{% include "partials/confirm.html" %}
+{% include "partials/chat_templates.html" %}
+{% else %}
+{% block bare %}{% endblock %}
+{% include "partials/toasts.html" %}
+{% endif %}
+</body>
+</html>

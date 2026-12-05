@@ -1,0 +1,79 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import csrf_field with context %}
+{% block domus %}
+<div class="dm-page dm-page--narrow">
+  <h1 class="dm-h1">{{ t('domus.menu.settings') }}</h1>
+  <section class="dm-box">
+    <h2 class="dm-h2">{{ icon('house', 16) }}{{ t('domus.settings.place') }}</h2>
+    {% if place.can_edit %}
+    <form method="post" action="{{ app_base }}/p/{{ place.id }}/settings" data-fetch class="dm-stack">{{ csrf_field() }}
+      <div class="dm-row2">
+        <label class="o-field"><span class="o-label">{{ t('domus.place.name') }}</span><input class="o-input" name="name" maxlength="80" required value="{{ place.name }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('domus.place.kind') }}</span>
+          <select class="o-select" name="kind">{% for k in kinds %}<option value="{{ k }}"{% if k == place.kind %} selected{% endif %}>{{ t('domus.kind.' ~ k) }}</option>{% endfor %}</select></label>
+        <label class="o-field"><span class="o-label">{{ t('domus.place.emoji') }}</span>
+          <select class="o-select" name="emoji">{% for e in emojis %}<option value="{{ e }}"{% if e == place.emoji %} selected{% endif %}>{{ e }}</option>{% endfor %}{% if place.emoji not in emojis %}<option selected>{{ place.emoji }}</option>{% endif %}</select></label>
+        <label class="o-field"><span class="o-label">{{ t('domus.place.address') }}</span><input class="o-input" name="address" maxlength="200" value="{{ place.address }}"></label>
+      </div>
+      <label class="o-field"><span class="o-label">{{ t('domus.field.notes') }}</span><textarea class="o-input dm-textarea" name="notes" rows="3">{{ place.notes }}</textarea></label>
+      <button class="o-btn o-btn--primary dm-self-start" type="submit">{{ t('domus.save') }}</button>
+    </form>
+    {% else %}
+    <p class="dm-muted">{{ t('domus.role.read_hint') }}</p>
+    {% endif %}
+  </section>
+
+  <section class="dm-box">
+    <h2 class="dm-h2">{{ icon('users', 16) }}{{ t('domus.settings.sharing') }}</h2>
+    {% if place.is_owner %}
+      {% if people %}
+      <form method="post" action="{{ app_base }}/p/{{ place.id }}/sharing" data-fetch class="dm-stack">{{ csrf_field() }}
+        {% for p in people %}
+        <label class="dm-share-row"><span class="dm-grow">{{ p.name }}</span>
+          <select class="o-select dm-sel-sm" name="role_{{ p.id }}" data-testid="role-{{ p.id }}">
+            <option value=""{% if not roles.get(p.id) %} selected{% endif %}>{{ t('domus.role.none') }}</option>
+            <option value="read"{% if roles.get(p.id) == 'read' %} selected{% endif %}>{{ t('domus.role.read') }}</option>
+            <option value="write"{% if roles.get(p.id) == 'write' %} selected{% endif %}>{{ t('domus.role.write') }}</option>
+          </select></label>
+        {% endfor %}
+        <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.settings.sharing_hint') }}</p>
+        <button class="o-btn dm-self-start" type="submit">{{ t('domus.save') }}</button>
+      </form>
+      {% else %}<p class="dm-muted dm-small">{{ t('domus.settings.alone') }}</p>{% endif %}
+    {% else %}
+    <p class="dm-muted dm-small">{{ t('domus.settings.shared_with_you', role=t('domus.role.' ~ place.role)) }}</p>
+    {% endif %}
+  </section>
+
+  {% if place.can_edit %}
+  <section class="dm-box">
+    <h2 class="dm-h2">{{ icon('calendar', 16) }}{{ t('domus.settings.calendar') }}</h2>
+    {% if calendars %}
+    <form method="post" action="{{ app_base }}/p/{{ place.id }}/calendar" data-fetch class="dm-inline-form">{{ csrf_field() }}
+      <select class="o-select" name="calendar_id" aria-label="{{ t('domus.settings.calendar') }}" data-testid="calendar">
+        <option value="">{{ t('domus.settings.no_calendar') }}</option>
+        {% for c in calendars %}<option value="{{ c.id }}"{% if place.cal_calendar_id == c.id and place.cal_user_id == user.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+      <button class="o-btn" type="submit">{{ t('domus.save') }}</button></form>
+    <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.settings.calendar_hint') }}</p>
+    {% else %}<p class="dm-muted dm-small">{{ t('domus.settings.no_calendar_app') }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="dm-box">
+    <h2 class="dm-h2">{{ icon('file-down', 16) }}{{ t('domus.menu.export') }}</h2>
+    <p class="dm-muted dm-small">{{ t('domus.export.hint') }}</p>
+    <div class="dm-actions"><a class="o-btn" href="{{ app_base }}/p/{{ place.id }}/export.csv" data-testid="export">{{ icon('download', 14) }}{{ t('domus.export.place', name=place.name) }}</a>
+      <a class="o-btn o-btn--ghost" href="{{ app_base }}/export.csv">{{ t('domus.export.all') }}</a></div>
+  </section>
+
+  {% if place.is_owner %}
+  <section class="dm-box dm-box--danger">
+    <h2 class="dm-h2">{{ icon('trash-2', 16) }}{{ t('domus.settings.delete') }}</h2>
+    <p class="dm-muted dm-small">{{ t('domus.settings.delete_hint') }}</p>
+    <form method="post" action="{{ app_base }}/p/{{ place.id }}/delete" data-fetch>{{ csrf_field() }}
+      <button class="o-btn dm-danger" type="submit" data-confirm="{{ t('domus.settings.delete_confirm', name=place.name) }}">{{ t('domus.settings.delete_btn') }}</button></form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

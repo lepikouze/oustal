@@ -1,0 +1,33 @@
+{#- "Ask AI" (decision 4 and the reference's app assistant): a panel at the right of any page, about that page. It
+    opens from the header button ([data-askai]); assistant.js loads the place's thread, streams answers and offers
+    "Undo these changes". Its place (ask_scope: the thread) and its suggestions (ask_prompts, core API 1.10: the app's
+    own for the page shown, else the core's) come from web.ask_place; when the page changes without a reload, the
+    panel asks /api/ask/prompts again, and when it was open on the page before, it opens again on the next one. -#}
+{% macro ask_prompt(p, cls) -%}
+<button type="button" class="{{ cls }}" data-suggest data-text="{{ p.text }}"{% if p.fill %} data-fill{% endif %}>{{ p.label }}</button>
+{%- endmacro %}
+<aside id="o-askai" class="o-aipanel" hidden aria-labelledby="o-askai-title" data-scope="{{ ask_scope }}">
+  <div class="o-aipanel-head">
+    <span class="o-aipanel-mark">{{ icon('sparkles', 16) }}</span>
+    <div class="o-grow-min"><div class="o-aipanel-title" id="o-askai-title">{{ t('ask.title', place=ask_place) }}</div></div>
+    <button type="button" class="o-iconbtn" data-ask-new title="{{ t('ask.new') }}" aria-label="{{ t('ask.new') }}">{{ icon('square-pen', 16) }}</button>
+    <button type="button" class="o-iconbtn" data-ask-open title="{{ t('ask.open_chat') }}" aria-label="{{ t('ask.open_chat') }}">{{ icon('maximize-2', 16) }}</button>
+    <button type="button" class="o-iconbtn" data-ask-close title="{{ t('ask.close') }}" aria-label="{{ t('ask.close') }}">{{ icon('x', 16) }}</button>
+  </div>
+  <div class="o-aipanel-body o-scroll" data-scroll>
+    <div class="o-aipanel-empty" data-empty>
+      <span class="o-aipanel-pill">{{ icon('sparkles', 18) }}</span>
+      <div class="o-aipanel-empty-title">{{ t('ask.empty.title', place=ask_place) }}</div>
+      <p>{{ t('ask.empty.desc') }}</p>
+      <div class="o-aipanel-suggest" data-prompts>
+        {% for p in ask_prompts %}{{ ask_prompt(p, 'o-suggest') }}{% endfor %}
+      </div>
+    </div>
+    <div class="o-chat-log" data-log></div>
+  </div>
+  <div class="o-aipanel-chips" data-chips role="group" aria-label="{{ t('ask.suggestions') }}" hidden>
+    {% for p in ask_prompts %}{{ ask_prompt(p, 'o-chip-prompt') }}{% endfor %}
+  </div>
+  {% set placeholder = t('ask.placeholder', place=ask_place) %}
+  {% include "partials/composer.html" %}
+</aside>

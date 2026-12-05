@@ -1,0 +1,21 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty with context %}
+{% block domus %}
+<div class="dm-page">
+  <form class="dm-search dm-search--big" method="get" action="{{ app_base }}/search" role="search">{{ icon('search', 18) }}
+    <input class="o-input" type="search" name="q" value="{{ q }}" placeholder="{{ t('domus.search.ph') }}" aria-label="{{ t('domus.search.label') }}" autofocus data-testid="search-big"></form>
+  {% if q and hits %}
+  <p class="dm-muted dm-small">{{ t('domus.search.count', n=hits|length, q=q) }}</p>
+  <ul class="dm-list" data-testid="hits">
+    {% for h in hits %}<li class="dm-row"><a class="dm-row-link" href="{{ app_base }}{{ h.link }}">
+      <span class="dm-ic">{{ icon(h.icon or 'package', 16) }}</span>
+      <span class="dm-row-main"><span class="dm-row-title">{{ h.title }}</span><span class="dm-row-sub dm-path" data-testid="hit-path">{{ h.where }}</span></span>
+      </a></li>{% endfor %}
+  </ul>
+  {% elif q %}
+  {% call empty('search-x', t('domus.search.none_title'), t('domus.search.none_desc', q=q)) %}{% endcall %}
+  {% else %}
+  <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.search.hint') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,90 @@
+{% extends "@trips/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@trips/_macros.html" import head as trip_head, subnav with context %}
+{% macro doc_fields(dc) -%}
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.doc.type') }}</span>
+    <select class="o-select" name="type">{% for x in doc_types %}<option value="{{ x }}"{% if (dc.type if dc else 'passport') == x %} selected{% endif %}>{{ t('trips.doc.type.' ~ x) }}</option>{% endfor %}</select></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.doc.who') }}</span>
+    <select class="o-select" name="traveller_id"><option value="">{{ t('trips.doc.everyone') }}</option>{% for x in data.travellers %}<option value="{{ x.id }}"{% if dc and dc.traveller_id == x.id %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+</div>
+<label class="o-field"><span class="o-label">{{ t('trips.doc.name') }}</span><input class="o-input" name="title" maxlength="120" value="{{ dc.title if dc else '' }}" placeholder="{{ t('trips.doc.name_ph') }}"></label>
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.doc.number') }}</span><input class="o-input" name="number" maxlength="40" autocomplete="off" placeholder="{{ ('•••• ' ~ dc.number_end) if dc and dc.number_end else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.doc.country') }}</span><input class="o-input" name="country" maxlength="60" value="{{ dc.country if dc else '' }}"></label>
+</div>
+<p class="tp-hint">{{ icon('shield-check', 12) }}{{ t('trips.doc.number_hint') }}</p>
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.doc.expires') }}</span><input class="o-input" type="date" name="expires" value="{{ dc.expires if dc and dc.expires else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.doc.status') }}</span>
+    <select class="o-select" name="status">{% for x in doc_statuses %}<option value="{{ x }}"{% if (dc.status if dc else 'done') == x %} selected{% endif %}>{{ t('trips.dstatus.' ~ x) }}</option>{% endfor %}</select></label>
+</div>
+<label class="o-field"><span class="o-label">{{ t('trips.doc.remind_on') }}</span><input class="o-input" type="date" name="remind_on" value="{{ dc.remind_on if dc and dc.remind_on else '' }}"></label>
+<label class="o-field"><span class="o-label">{{ t('trips.plan.url') }}</span><input class="o-input" type="url" name="url" maxlength="500" value="{{ dc.url if dc else '' }}" placeholder="https://"></label>
+<label class="o-field"><span class="o-label">{{ t('trips.notes') }}</span><textarea class="o-input" name="notes" rows="2" maxlength="1000">{{ dc.notes if dc else '' }}</textarea></label>
+{%- endmacro %}
+{% block trips %}
+<div class="tp-page">
+  {{ trip_head(trip, data, head) }}
+  <div class="tp-toolbar">{{ subnav(trip, 'documents') }}<span class="tp-grow"></span>
+    {% if trip.can_edit %}<button type="button" class="o-btn o-btn--sm o-btn--primary tp-show-sm" data-dialog="tp-doc-add">{{ icon('plus', 14) }}{{ t('trips.doc.add') }}</button>{% endif %}</div>
+  {% for g in general %}<div class="tp-alert tp-alert--warning">{{ icon('circle-alert', 14) }}<span>{{ g }}</span></div>{% endfor %}
+  <p class="tp-hint">{{ t('trips.doc.rules', months=data.passport_months if data.passport_months is not none else 6) }}</p>
+  {% if data.documents or data.travellers %}
+  {% for g in groups %}
+  <section class="tp-section">
+    <h2 class="tp-h3">{% if g.traveller %}<span class="tp-av tp-av{{ loop.index0 % 8 }}">{{ v.initials(g.traveller.name) }}</span>{{ g.traveller.name }}{% else %}{{ t('trips.doc.everyone') }}{% endif %}</h2>
+    {% if g.docs %}
+    <ul class="tp-rows">
+      {% for dc in g.docs %}
+      <li class="tp-item" id="doc-{{ dc.id }}">
+        <span class="tp-item-icon">{{ icon({'passport': 'book-open', 'id_card': 'id-card', 'visa': 'stamp', 'eta': 'stamp', 'insurance': 'shield-check', 'vaccination': 'syringe', 'driving_permit': 'car'}.get(dc.type, 'file-text'), 16) }}</span>
+        <div class="tp-item-body">
+          <div class="tp-item-title">{{ dc.title or t('trips.doc.type.' ~ dc.type) }} <span class="o-chip{% if dc.status == 'done' %} o-chip--ok{% elif dc.status == 'applied' %} o-chip--accent{% else %} o-chip--warn{% endif %}">{{ t('trips.dstatus.' ~ dc.status) }}</span></div>
+          <span class="tp-meta">
+            {% if dc.number_end %}<span class="tp-mono">•••• {{ dc.number_end }}</span>{% endif %}
+            {% if dc.country %}<span>{{ dc.country }}</span>{% endif %}
+            {% if dc.expires %}<span>{{ t('trips.doc.expires_on', day=day_label(dc.expires, weekday=False, year=True)) }}</span>{% endif %}
+            {% if dc.url %}<a href="{{ dc.url }}" target="_blank" rel="noopener noreferrer">{{ icon('external-link', 12) }}{{ t('trips.link') }}</a>{% endif %}
+          </span>
+          {% for x in by_doc.get(dc.id, []) %}<div class="tp-alert tp-alert--error">{{ icon('triangle-alert', 14) }}<span>{{ x }}</span></div>{% endfor %}
+          {% if dc.notes %}<p class="tp-notes">{{ dc.notes }}</p>{% endif %}
+        </div>
+        {% if trip.can_edit %}
+        <button type="button" class="o-btn o-btn--ghost o-btn--sm tp-more" data-dialog="tp-doc-{{ dc.id }}" aria-label="{{ t('trips.edit') }}" title="{{ t('trips.edit') }}">{{ icon('pencil', 16) }}</button>
+        <dialog id="tp-doc-{{ dc.id }}" class="o-dialog tp-dialog" aria-label="{{ t('trips.edit') }}">
+          <form method="post" action="{{ app_base }}/t/{{ trip.id }}/documents/{{ dc.id }}" data-fetch>{{ csrf_field() }}
+            <div class="o-dialog-head"><div class="o-dialog-title">{{ dc.title or t('trips.doc.type.' ~ dc.type) }}</div>
+              <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+            <div class="o-dialog-body">{{ doc_fields(dc) }}</div>
+            <div class="o-dialog-foot">
+              <button class="o-btn o-btn--ghost tp-danger" type="submit" name="delete" value="1" formnovalidate>{{ icon('trash-2', 14) }}{{ t('trips.delete') }}</button>
+              <span class="tp-grow"></span>
+              <button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+              <button class="o-btn o-btn--primary" type="submit">{{ t('trips.save') }}</button></div>
+          </form>
+        </dialog>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="tp-muted tp-small">{{ t('trips.doc.none_for') }}</p>{% endif %}
+  </section>
+  {% endfor %}
+  {% else %}
+  {% call empty('id-card', t('trips.doc.empty'), t('trips.doc.empty_desc')) %}{% endcall %}
+  {% endif %}
+  {% if trip.can_edit %}<button type="button" class="o-btn tp-add-btn" data-dialog="tp-doc-add">{{ icon('plus', 16) }}{{ t('trips.doc.add') }}</button>{% endif %}
+</div>
+{% if trip.can_edit %}
+<dialog id="tp-doc-add" class="o-dialog tp-dialog" aria-labelledby="tp-doc-add-title"{% if open_add %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/documents" data-fetch>{{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="tp-doc-add-title">{{ t('trips.doc.add') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">{{ doc_fields(none) }}</div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit">{{ t('trips.add') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,64 @@
+{#- Pieces shared by the tabs: a task row, a card of rows, the quick add box, the progress ring, a list badge. -#}
+
+{% macro list_chip(l) -%}
+<span class="tk-listchip">{% if l.emoji %}<span class="tk-emoji" aria-hidden="true">{{ l.emoji }}</span>{% else %}<span class="tk-dot tk-c-{{ l.color|replace('#','') }}" aria-hidden="true"></span>{% endif %}{{ l.name }}</span>
+{%- endmacro %}
+
+{% macro list_icon(l, size=16) -%}
+{% if l.is_inbox %}<span class="tk-lico">{{ icon('inbox', size) }}</span>{% elif l.emoji %}<span class="tk-lico tk-emoji" aria-hidden="true">{{ l.emoji }}</span>{% else %}<span class="tk-lico"><span class="tk-dot tk-c-{{ l.color|replace('#','') }}" aria-hidden="true"></span></span>{% endif %}
+{%- endmacro %}
+
+{% macro task_row(r, here, view="") -%}
+<div class="tk-row{% if r.done %} is-done{% endif %}{% if not r.can_edit %} is-ro{% endif %}" data-task="{{ r.id }}" data-due="{{ r.due or '' }}" data-title="{{ r.title }}"{% if r.can_edit and view == 'list' %} draggable="true" data-id="{{ r.id }}"{% elif r.can_edit and view == 'day' %} draggable="true"{% endif %}>
+  {% if view == 'list' and r.can_edit %}<span class="tk-grip" aria-hidden="true">{{ icon('grip-vertical', 16) }}</span>{% endif %}
+  {% if r.can_edit %}<form method="post" action="{{ app_base }}/t/{{ r.id }}/toggle" class="tk-check-form">
+    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+    <button type="submit" class="tk-check tk-p{{ r.priority }}" aria-pressed="{{ 'true' if r.done else 'false' }}" aria-label="{{ t('tasks.uncheck' if r.done else 'tasks.check', title=r.title) }}"><svg class="tk-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>
+  </form>{% else %}<span class="tk-check tk-check--ro tk-p{{ r.priority }}{% if r.done %} is-on{% endif %}" role="img" aria-label="{{ t('tasks.readonly') }}" title="{{ t('tasks.readonly') }}"><svg class="tk-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></span>{% endif %}
+  <a class="tk-row-main" href="{{ app_base }}/t/{{ r.id }}" data-open-task="{{ r.id }}">
+    <span class="tk-title">{{ r.title }}</span>
+    {% if r.due_label or r.repeat or r.alerts or r.steps or r.notes or r.tags or r.list %}
+    <span class="tk-meta">
+      {% if r.due_label %}<span class="tk-due {{ r.due_class }}">{{ r.due_label }}</span>{% endif %}
+      {% if r.repeat %}<span class="tk-mi" title="{{ t('tasks.meta.repeat') }}">{{ icon('repeat', 12) }}</span>{% endif %}
+      {% if r.alerts %}<span class="tk-mi" title="{{ t('tasks.meta.reminder') }}">{{ icon('bell', 12) }}</span>{% endif %}
+      {% if r.steps %}<span class="tk-mi">{{ icon('list-checks', 12) }}{{ r.steps }}</span>{% endif %}
+      {% if r.notes %}<span class="tk-mi" title="{{ t('tasks.meta.notes') }}">{{ icon('align-left', 12) }}</span>{% endif %}
+      {% for tag in r.tag_items %}<span class="tk-tag o-tagc-{{ tag.tone }}"><span class="o-tagdot"></span>{{ tag.name }}</span>{% endfor %}
+      {% if r.list %}{{ list_chip(r.list) }}{% endif %}
+    </span>
+    {% endif %}
+  </a>
+  {% if not r.done and r.can_edit %}<button type="button" class="tk-move" popovertarget="tk-move-menu" aria-label="{{ t('tasks.move.title') }}" title="{{ t('tasks.move.title') }}" data-move-task="{{ r.id }}">{{ icon('calendar-clock', 16) }}</button>{% endif %}
+  {% if r.priority == 3 and not r.done %}<span class="tk-flag" title="{{ t('tasks.priority.3') }}">{{ icon('flag', 14) }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro rows_card(rows, here, view="", sortable_url="") -%}
+<div class="tk-card"{% if sortable_url %} data-sortable="{{ sortable_url }}"{% endif %}>
+  {% for r in rows %}{{ task_row(r, here, view) }}{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro quick_add(placeholder, here, list_id="", day="", today=False, key="main", autofocus=False) -%}
+<form class="tk-quick" method="post" action="{{ app_base }}/add" data-quick="{{ key }}">
+  <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+  {% if list_id %}<input type="hidden" name="list_id" value="{{ list_id }}">{% endif %}
+  {% if day %}<input type="hidden" name="day" value="{{ day }}">{% endif %}
+  {% if today %}<input type="hidden" name="today" value="1">{% endif %}
+  <span class="tk-quick-plus" aria-hidden="true">{{ icon('plus', 16) }}</span>
+  <input class="tk-quick-input" name="text" maxlength="500" autocomplete="off" required placeholder="{{ placeholder }}" aria-label="{{ placeholder }}"{% if autofocus %} autofocus{% endif %}>
+  <button type="submit" class="tk-quick-send" aria-label="{{ t('tasks.add') }}" title="{{ t('tasks.add') }}">{{ icon('send-horizontal', 16) }}</button>
+</form>
+<div class="tk-chips" data-chips="{{ key }}" aria-live="polite"></div>
+{%- endmacro %}
+
+{% macro ring(p) -%}
+<div class="tk-ring" aria-label="{{ t('tasks.progress', done=p.done, total=p.total) }}">
+  <svg width="{{ p.size }}" height="{{ p.size }}" viewBox="0 0 {{ p.size }} {{ p.size }}" aria-hidden="true">
+    <circle class="tk-ring-bg" cx="{{ p.half }}" cy="{{ p.half }}" r="{{ p.r }}" stroke-width="{{ p.stroke }}" fill="none"/>
+    {% if p.done %}<circle class="tk-ring-fg" cx="{{ p.half }}" cy="{{ p.half }}" r="{{ p.r }}" stroke-width="{{ p.stroke }}" fill="none" stroke-dasharray="{{ p.c }}" stroke-dashoffset="{{ p.offset }}" transform="rotate(-90 {{ p.half }} {{ p.half }})" stroke-linecap="round"/>{% endif %}
+  </svg>
+  <span class="tk-ring-text">{{ p.done }}/{{ p.total }}</span>
+</div>
+{%- endmacro %}

@@ -1,0 +1,40 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<section class="o-panel">
+  <div class="o-panel-head">{{ icon('globe', 16) }}{{ t('admin.signin.public_url') }}</div>
+  <form method="post" action="/admin/signin">
+    {{ csrf_field() }}<input type="hidden" name="action" value="public_url">
+    <div class="o-panel-body">
+      <p class="o-help">{{ t('admin.signin.public_url.help') }}</p>
+      <label class="o-field"><span class="o-label">{{ t('admin.signin.public_url') }}</span><input class="o-input" name="public_url" value="{{ public_url }}" placeholder="https://oustal.example.org" inputmode="url"{% if env_url %} readonly aria-readonly="true" data-forced="PUBLIC_URL"{% endif %}>
+        {% if env_url %}<span class="o-help o-forced">{{ icon('lock', 12) }}{{ t('settings.forced', var='PUBLIC_URL') }}</span>{% endif %}</label>
+    </div>
+    {% if not env_url %}<div class="o-panel-foot"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('action.save') }}</button></div>{% endif %}
+  </form>
+</section>
+
+<section class="o-panel">
+  <div class="o-panel-head">{{ icon('key-round', 16) }}{{ t('admin.signin.oidc') }}</div>
+  <form method="post" action="/admin/signin">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <label class="o-row-split o-check"><span><span class="o-row-title">{{ t('admin.signin.enable') }}</span><span class="o-help">{{ t('admin.signin.enable.help') }}</span></span>
+        <input class="o-switch" type="checkbox" role="switch" name="enabled" value="1"{% if oidc.enabled %} checked{% endif %}></label>
+      <label class="o-field"><span class="o-label">{{ t('admin.signin.issuer') }}</span><input class="o-input" name="issuer" value="{{ oidc.issuer }}" placeholder="https://auth.example.org/application/o/oustal/">
+        {% if detected and detected.name %}<span class="o-help">{{ t('admin.signin.detected', name=detected.name) }}</span>{% endif %}</label>
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('admin.signin.client_id') }}</span><input class="o-input" name="client_id" value="{{ oidc.client_id }}" autocomplete="off"></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.signin.client_secret') }}</span><input class="o-input" type="password" name="client_secret" autocomplete="off" placeholder="{{ t('field.secret_kept') if oidc.has_client_secret else '' }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.signin.button') }}</span><input class="o-input" name="button" value="{{ oidc.button }}" placeholder="{{ t('login.sso') }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.signin.scopes') }}</span><input class="o-input" name="scopes" value="{{ oidc.scopes }}"></label>
+      </div>
+      <label class="o-check"><input type="checkbox" name="accept_unverified" value="1"{% if oidc.accept_unverified %} checked{% endif %}><span>{{ t('admin.signin.unverified') }}<br><span class="o-help">{{ t('admin.signin.unverified.help') }}</span></span></label>
+      <div class="o-codebox"><div class="o-label">{{ t('admin.signin.redirect') }}</div><code>{{ uris.callback }}</code><div class="o-label">{{ t('admin.signin.post_logout') }}</div><code>{{ uris.post_logout }}</code></div>
+    </div>
+    <div class="o-panel-foot">
+      <button class="o-btn o-btn--sm" type="submit" name="action" value="test">{{ t('admin.signin.test') }}</button>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" name="action" value="save">{{ t('action.save') }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@domus/_macros.html" import dialog, item_fields with context %}
+{% block domus %}
+<div class="dm-page">
+  <div class="dm-headrow">
+    <div><h1 class="dm-h1">{{ icon('shirt', 20) }}{{ t('domus.clothes.title') }}</h1>
+      <p class="dm-muted dm-small">{{ t('domus.clothes.sub', place=place.name, n=total) }}</p></div>
+    <span class="dm-grow"></span>
+    {% if place.can_edit %}<button type="button" class="o-btn" data-dialog="dm-cloth-add" data-testid="cloth-add">{{ icon('plus', 16) }}{{ t('domus.clothes.add') }}</button>{% endif %}
+  </div>
+  {% if not groups %}
+  {% call empty('shirt', t('domus.clothes.empty_title'), t('domus.clothes.empty_desc')) %}{% endcall %}
+  {% else %}
+  <div class="dm-cloth-grid" data-testid="clothes">
+    {% for g in groups %}
+    <section class="dm-box">
+      <h2 class="dm-h2">{{ t('domus.cloth.' ~ g.type) if g.type else t('domus.cloth.other') }} <span class="dm-qty">{{ g.count }}</span></h2>
+      <ul class="dm-cloth">
+        {% for it in g['items'] %}<li><a class="dm-cloth-row" href="{{ app_base }}/p/{{ place.id }}/i/{{ it.id }}">
+          <span class="dm-cloth-name">{% if it.qty > 1 %}{{ it.qty }} × {% endif %}{{ it.name }}</span>
+          <span class="dm-cloth-tags">{% if it.colour %}<span class="o-chip dm-chip-xs">{{ it.colour }}</span>{% endif %}{% if it.style %}<span class="o-chip dm-chip-xs">{{ t('domus.style.' ~ it.style) }}</span>{% endif %}</span>
+          {% if it.spot_id and data.spot_by_id.get(it.spot_id) %}<span class="dm-muted dm-small dm-hide-sm">{{ data.spot_by_id[it.spot_id].name }}</span>{% elif it.room_id and data.room_by_id.get(it.room_id) %}<span class="dm-muted dm-small dm-hide-sm">{{ data.room_by_id[it.room_id].name }}</span>{% endif %}
+        </a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% if place.can_edit %}
+{% call dialog('dm-cloth-add', t('domus.clothes.add'), app_base ~ '/p/' ~ place.id ~ '/items', t('domus.item.save'), auto=open_add, testid='cloth-save') %}
+  <input type="hidden" name="category" value="clothing"><input type="hidden" name="stay" value="1">
+  <div class="dm-row2">
+    <label class="o-field dm-span2"><span class="o-label">{{ t('domus.field.name') }}</span><input class="o-input" name="name" maxlength="120" required placeholder="{{ t('domus.clothes.name_ph') }}" data-testid="cloth-name"></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.field.clothing_type') }}</span>
+      <select class="o-select" name="clothing_type" data-testid="cloth-type">{% for c in clothing_types %}<option value="{{ c }}">{{ t('domus.cloth.' ~ c) }}</option>{% endfor %}</select></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.field.colour') }}</span><input class="o-input" name="colour" maxlength="40" placeholder="{{ t('domus.field.colour_ph') }}"></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.field.style') }}</span>
+      <select class="o-select" name="style"><option value="">—</option>{% for c in styles %}<option value="{{ c }}">{{ t('domus.style.' ~ c) }}</option>{% endfor %}</select></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.field.qty') }}</span><input class="o-input" type="number" min="1" max="99" name="qty" value="1"></label>
+  </div>
+  {% from "@domus/_macros.html" import where_select with context %}{{ where_select(data) }}
+{% endcall %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "app_shell.html" %}
+{% block app_content %}
+<div class="o-page o-page--narrow">
+  <section class="o-panel"><div class="o-panel-head">{{ icon('info', 16) }}{{ t('hello.tab.about') }}</div>
+    <div class="o-panel-body"><p>{{ t('hello.about') }}</p><p class="o-help" data-version="{{ version }}">{{ t('hello.version', version=version) }}</p></div></section>
+</div>
+{% endblock %}

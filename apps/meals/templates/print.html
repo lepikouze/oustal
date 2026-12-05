@@ -1,0 +1,32 @@
+{% extends "@meals/_base.html" %}
+{% from "@meals/_macros.html" import times with context %}
+{% block meals %}
+<div class="ml-printbar ml-noprint">
+  <a class="o-btn o-btn--sm" href="{{ app_base }}/r/{{ r.id }}?s={{ s.servings }}">{{ icon('arrow-left', 14) }}{{ t('meals.back_to_recipe') }}</a>
+  {% if pdf %}<p class="ml-printbar-hint">{{ icon('info', 14) }}{{ t('meals.print.pdf_hint') }}</p>{% endif %}
+  <button type="button" class="o-btn o-btn--primary o-btn--sm" data-print{% if go %} data-print-now{% endif %}>{{ icon('printer', 14) }}{{ t('meals.print.pdf_button') if pdf else t('meals.print') }}</button>
+</div>
+<article class="ml-sheet" data-print-sheet>
+  <header class="ml-sheet-head">
+    <div>
+      <h1 class="ml-sheet-title">{{ r.title }}</h1>
+      {% if r.description %}<p class="ml-sheet-desc">{{ r.description }}</p>{% endif %}
+      <p class="ml-sheet-meta">{{ t('meals.servings_n', n=s.servings) }}{% if r.prep_min %} · {{ t('meals.prep') }} {{ minutes(r.prep_min) }}{% endif %}{% if r.cook_min %} · {{ t('meals.cook_time') }} {{ minutes(r.cook_min) }}{% endif %}{% if r.total_min %} · {{ t('meals.total') }} {{ minutes(r.total_min) }}{% endif %}</p>
+    </div>
+    {% if r.has_photo %}<img class="ml-sheet-photo" src="{{ app_base }}/r/{{ r.id }}/photo?v={{ r.photo_rev }}" alt="" width="220" height="150">{% endif %}
+  </header>
+  <div class="ml-sheet-body">
+    <section class="ml-sheet-ings">
+      <h2>{{ t('meals.ingredients') }}</h2>
+      {% for g in s.groups %}{% if g.section %}<h3>{{ g.section }}</h3>{% endif %}
+      <ul>{% for i in g["items"] %}<li>{% if i.qty %}<strong>{{ i.qty }}</strong> {% endif %}{{ i.food }}{% if i.note %} <em>{{ i.note }}</em>{% endif %}</li>{% endfor %}</ul>{% endfor %}
+    </section>
+    <section class="ml-sheet-steps">
+      <h2>{{ t('meals.steps') }}</h2>
+      <ol>{% for st in s.steps %}{% if st.section %}<li class="ml-sheet-sec" aria-hidden="true">{{ st.section }}</li>{% endif %}<li value="{{ st.n }}">{{ st.text }}</li>{% endfor %}</ol>
+      {% if r.notes %}<h2>{{ t('meals.notes') }}</h2><p>{{ r.notes }}</p>{% endif %}
+    </section>
+  </div>
+  {% if r.source_url %}<footer class="ml-sheet-foot">{{ t('meals.source') }} : {{ r.source_url }}</footer>{% endif %}
+</article>
+{% endblock %}

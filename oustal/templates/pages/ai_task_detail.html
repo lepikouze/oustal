@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import hamburger, askai_button, csrf_field with context %}
+{% from "partials/aitask_forms.html" import task_dialog with context %}
+{% block title %}{{ task.title }} · Oustal{% endblock %}
+{% block main %}
+<header class="o-topbar">
+  <div class="o-topbar-title">
+    {{ hamburger() }}
+    <a class="o-appbar-back" href="/ai-task" aria-label="{{ t('aitask.back') }}" title="{{ t('aitask.back') }}">{{ icon('arrow-left', 20) }}</a>
+    <div class="o-grow-min"><h1>{{ task.title }}</h1><div class="o-topbar-sub">{{ task.schedule }}{% if not task.enabled %} · {{ t('aitask.paused') }}{% endif %}</div></div>
+  </div>
+  <div class="o-topbar-actions">
+    <button type="button" class="o-btn" data-dialog="task-edit">{{ icon('pencil', 16) }}<span>{{ t('aitask.edit') }}</span></button>
+    <form method="post" action="/ai-task/{{ task.id }}/action">{{ csrf_field() }}<button type="submit" name="action" value="run" class="o-btn o-btn--primary">{{ icon('play', 16) }}<span>{{ t('aitask.run_now') }}</span></button></form>
+    {{ askai_button() }}
+  </div>
+</header>
+<div class="o-rundetail" id="o-rundetail" data-task="{{ task.id }}" data-live="{{ '1' if live else '' }}">
+  <aside class="o-runrail" aria-label="{{ t('aitask.runs') }}">
+    <div class="o-section-label">{{ t('aitask.runs') }}{% if live %} · {{ t('aitask.live') }}{% endif %}</div>
+    {% for r in runs %}
+    <a class="o-runitem{% if current and r.id == current.id %} is-current{% endif %}" href="/ai-task/{{ task.id }}?run={{ r.id }}">
+      <span class="o-runitem-title">{% if r.status in ('pending', 'running') %}{{ t('aitask.in_progress') }}{% elif r.status == 'failed' %}{{ t('aitask.run_failed') }}{% else %}{{ r.title or t('aitask.untitled') }}{% endif %}</span>
+      <span class="o-runitem-meta"><span class="o-runpill o-runpill--{{ r.status }}">{{ t('aitask.status.' ~ r.status) }}</span><span>{{ ago(r.created_at) }}</span>{% if r.trigger != 'schedule' %}<span>· {{ t('aitask.trigger.' ~ r.trigger) }}</span>{% endif %}</span>
+    </a>
+    {% else %}
+    <p class="o-muted o-small o-runrail-empty">{{ t('aitask.runs.empty') }}</p>
+    {% endfor %}
+  </aside>
+  <section class="o-reader">
+    {% if not current %}
+      <p class="o-muted o-reader-empty">{{ t('aitask.reader.empty') }}</p>
+    {% else %}
+      <div class="o-reader-bar">
+        <span class="o-runpill o-runpill--{{ current.status }}">{{ t('aitask.status.' ~ current.status) }}</span>
+        {% if current.finished_at %}<span class="o-muted o-small">{{ ago(current.finished_at) }}</span>{% endif %}
+        {% if current.completion_tokens %}<span class="o-muted o-small">{{ t('aitask.tokens', n=current.prompt_tokens + current.completion_tokens) }}</span>{% endif %}
+        {% if current.model %}<span class="o-muted o-small o-mono">{{ t('chat.model.hermes') if current.model == 'hermes' else current.model }}</span>{% endif %}
+        <span class="o-spacer"></span>
+        {% if current.status in ('success', 'warning') %}
+        <button type="button" class="o-btn o-btn--sm o-btn--ghost" data-copy-report>{{ icon('copy', 14) }}<span>{{ t('chat.copy') }}</span></button>
+        <a class="o-btn o-btn--sm o-btn--ghost" href="/ai-task/runs/{{ current.id }}.md" download>{{ icon('download', 14) }}.md</a>
+        <form method="post" action="/ai-task/runs/{{ current.id }}/follow-up">{{ csrf_field() }}<button type="submit" class="o-btn o-btn--sm o-btn--primary">{{ icon('message-square', 14) }}<span>{{ t('aitask.follow_up') }}</span></button></form>
+        {% endif %}
+      </div>
+      {% if current.status == 'warning' %}<div class="o-callout o-callout--warn">{{ icon('triangle-alert', 16) }}<span>{{ t('aitask.warning') }}</span></div>{% endif %}
+      {% if current.status == 'failed' %}<div class="o-msg-error" role="alert">{{ icon('circle-alert', 16) }}<span><b>{{ t('aitask.failed_box') }}</b> {{ current.error }}</span></div>{% endif %}
+      {% if current.status in ('pending', 'running') %}<div class="o-live-status"><span class="o-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ t('aitask.generating') if current.status == 'running' else t('aitask.queued') }}</div>{% endif %}
+      {% if current.tools %}{% from "partials/chat_message.html" import tools_card with context %}{{ tools_card(current.tools, t, icon) }}{% endif %}
+      {% if current.output %}<article class="o-md o-report">{{ md(current.output)|safe }}</article><template data-report>{{ current.output }}</template>{% endif %}
+    {% endif %}
+  </section>
+</div>
+{{ task_dialog('task-edit', task, back='/ai-task/' ~ task.id) }}
+{% endblock %}

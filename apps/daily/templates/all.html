@@ -1,0 +1,52 @@
+{#- Tout: topics and sources with their unread counts / the list with its filters / the reader. -#}
+{% extends "@daily/_base.html" %}
+{% from "@daily/_macros.html" import row with context %}
+{% block daily %}
+<div class="dl-app dl-app--all{% if open_story %} has-open{% endif %}">
+  <nav class="dl-nav" aria-label="{{ t('daily.nav.label') }}">
+    <a class="dl-nav-row{% if filters.topic is none and filters.source is none and filters.tag is none %} is-current{% endif %}" href="{{ app_base }}/all{{ qs_for(topic=None, source=None, tag=None) }}">{{ icon('inbox', 16) }}<span class="dl-grow">{{ t('daily.nav.all') }}</span><span class="dl-count">{{ counts.total or '' }}</span></a>
+    {% if topics %}<div class="dl-nav-head">{{ t('daily.nav.topics') }}</div>{% endif %}
+    {% for tp in topics %}
+    <a class="dl-nav-row{% if filters.topic == tp.id %} is-current{% endif %}" href="{{ app_base }}/all{{ qs_for(topic=tp.id, source=None, tag=None) }}">{{ icon('hash', 16) }}<span class="dl-grow dl-ellipsis">{{ tp.name }}</span><span class="dl-count">{{ counts.topic.get(tp.id) or '' }}</span></a>
+    {% endfor %}
+    <div class="dl-nav-head">{{ t('daily.nav.sources') }}</div>
+    {% for s in sources %}
+    <a class="dl-nav-row dl-nav-row--src{% if filters.source == s.id %} is-current{% endif %}" href="{{ app_base }}/all{{ qs_for(source=s.id, topic=None, tag=None) }}"><span class="dl-ico dl-ico--sm dl-c{{ s.color }}" aria-hidden="true">{{ s.display[:1]|upper }}</span><span class="dl-grow dl-ellipsis">{{ s.display }}</span>{% if s.health == 'down' %}<span class="dl-dot dl-dot--down" title="{{ t('daily.health.down') }}"></span>{% endif %}<span class="dl-count">{{ counts.source.get(s.id) or '' }}</span></a>
+    {% endfor %}
+    {% if tags %}<div class="dl-nav-head">{{ t('daily.nav.tags') }}</div>{% endif %}
+    {% for tg in tags %}
+    <a class="dl-nav-row{% if filters.tag == tg.id %} is-current{% endif %}" href="{{ app_base }}/all{{ qs_for(tag=tg.id, topic=None, source=None, period='all') }}"><span class="o-tagc-{{ tg.tone }} dl-tagicon">{{ icon('tag', 16) }}</span><span class="dl-grow dl-ellipsis">{{ tg.name }}</span></a>
+    {% endfor %}
+  </nav>
+  <section class="dl-list" id="dl-list" aria-label="{{ t('daily.tab.all') }}">
+    <form class="dl-filters" method="get" action="{{ app_base }}/all" data-filters>
+      {% if filters.topic is not none %}<input type="hidden" name="topic" value="{{ filters.topic }}">{% endif %}
+      {% if filters.source is not none %}<input type="hidden" name="source" value="{{ filters.source }}">{% endif %}
+      {% if filters.tag is not none %}<input type="hidden" name="tag" value="{{ filters.tag }}">{% endif %}
+      <div class="o-segmented dl-seg" role="group" aria-label="{{ t('daily.filter.state') }}">
+        <a href="{{ app_base }}/all{{ qs_for(unread=False) }}"{% if not filters.unread %} class="is-current" aria-current="true"{% endif %}>{{ t('daily.filter.everything') }}</a>
+        <a href="{{ app_base }}/all{{ qs_for(unread=True) }}"{% if filters.unread %} class="is-current" aria-current="true"{% endif %}>{{ t('daily.filter.unread') }}</a>
+      </div>
+      <select class="o-select o-select--sm dl-period" name="period" aria-label="{{ t('daily.filter.period') }}" data-autosubmit>
+        {% for p in periods %}<option value="{{ p }}"{% if filters.period == p %} selected{% endif %}>{{ t('daily.period.' ~ p) }}</option>{% endfor %}
+      </select>
+      {% if filters.unread %}<input type="hidden" name="unread" value="1">{% endif %}
+      <select class="o-select o-select--sm dl-narrow-only" name="topic" aria-label="{{ t('daily.nav.topics') }}" data-autosubmit>
+        <option value="">{{ t('daily.filter.all_topics') }}</option>
+        {% for tp in topics %}<option value="{{ tp.id }}"{% if filters.topic == tp.id %} selected{% endif %}>{{ tp.name }}</option>{% endfor %}
+      </select>
+      <input class="o-input o-input--sm dl-q" type="search" name="q" value="{{ filters.query }}" placeholder="{{ t('daily.filter.search') }}" aria-label="{{ t('daily.filter.search') }}">
+      <noscript><button class="o-btn o-btn--sm o-btn--rect" type="submit">{{ t('daily.filter.apply') }}</button></noscript>
+    </form>
+    <div class="dl-rows">
+      {% for r in rows %}{{ row(r, '/all' ~ qs, open_story) }}{% else %}
+      <div class="o-empty dl-empty">{{ icon('inbox', 28) }}<p>{{ t('daily.all.empty') }}</p></div>
+      {% endfor %}
+    </div>
+    {% if more %}<a class="o-btn o-btn--rect o-btn--ghost dl-more" href="{{ app_base }}/all{{ more_qs }}">{{ t('daily.all.more') }}</a>{% endif %}
+  </section>
+  <aside class="dl-reader" id="dl-reader" aria-label="{{ t('daily.reader.label') }}">
+    {% if open_story %}{% set r = open_story %}{% set back = '/all' ~ qs %}{% include "@daily/_reader.html" %}{% else %}{% include "@daily/_reader_empty.html" %}{% endif %}
+  </aside>
+</div>
+{% endblock %}

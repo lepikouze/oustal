@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar, news_list with context %}
+{% block title %}{{ t('about.title') }} · Oustal{% endblock %}
+{% block main %}
+{% call topbar(t('about.title'), t('about.sub')) %}{% endcall %}
+<div class="o-page o-page--narrow" data-about>
+  <section class="o-panel">
+    <div class="o-panel-head">{{ icon('info', 16) }}{{ t('about.versions') }}</div>
+    <dl class="o-about-facts">
+      <div><dt>{{ t('about.oustal') }}</dt><dd data-about-version>{{ oustal_version }}</dd></div>
+      <div><dt>{{ t('about.api') }}</dt><dd data-about-api>{{ api_version }}</dd></div>
+      {% if build %}<div><dt>{{ t('about.build') }}</dt><dd class="o-mono">{{ build }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  <section class="o-news-section">
+    <h2 class="o-h2">{{ t('about.news') }}</h2>
+    {{ news_list(releases) }}
+  </section>
+</div>
+{% endblock %}

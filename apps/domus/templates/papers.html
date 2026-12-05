@@ -1,0 +1,79 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@domus/_macros.html" import dialog, paper_row, about_select with context %}
+{% block domus %}
+<div class="dm-page">
+  {% if kinds|length > 1 %}
+  <div class="dm-chips" role="group" aria-label="{{ t('domus.paper.kind') }}">
+    <a class="dm-filter{% if not k %} is-on{% endif %}" href="?">{{ t('domus.all') }}</a>
+    {% for x in kinds %}<a class="dm-filter{% if k == x %} is-on{% endif %}" href="?k={{ x }}">{{ t('domus.paper.' ~ x ~ 's') }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  {% if not rows %}
+  {% call empty('file-text', t('domus.paper.empty_title'), t('domus.paper.empty_desc')) %}
+    {% if place.can_edit %}<button type="button" class="o-btn o-btn--primary" data-dialog="dm-paper-add">{{ icon('upload', 16) }}{{ t('domus.paper.add') }}</button>{% endif %}
+  {% endcall %}
+  {% else %}
+  <div class="dm-split{% if sel %} has-sel{% endif %}">
+    <ul class="dm-list" data-testid="papers">
+      {% for p in rows %}{{ paper_row(p, place.id, p.owner.name if p.owner else (p.room.name if p.room else ''), sel and sel.id == p.id) }}{% endfor %}
+    </ul>
+    {% if sel %}
+    <aside class="dm-box dm-preview" data-testid="paper-preview">
+      <div class="dm-box-head"><h2 class="dm-h2">{{ sel.title }}</h2><span class="dm-grow"></span>
+        <a class="o-btn o-btn--ghost o-btn--sm" href="?{% if k %}k={{ k }}{% endif %}" aria-label="{{ t('action.close') }}">{{ icon('x', 14) }}</a></div>
+      {% if sel.mime.startswith('image/') %}
+      <a href="{{ app_base }}/p/{{ place.id }}/f/{{ sel.id }}" target="_blank" rel="noopener"><img class="dm-preview-img" src="{{ app_base }}/p/{{ place.id }}/f/{{ sel.id }}?thumb=1" alt="{{ sel.title }}"></a>
+      {% else %}
+      <div class="dm-preview-pdf">{{ icon('file-text', 40) }}<span class="dm-muted dm-small">PDF · {{ size(sel.size) }}</span></div>
+      {% endif %}
+      <dl class="dm-dl">
+        <dt>{{ t('domus.paper.kind') }}</dt><dd>{{ t('domus.paper.' ~ sel.kind) }}</dd>
+        {% if sel.doc_date %}<dt>{{ t('domus.paper.date') }}</dt><dd>{{ day(sel.doc_date) }}</dd>{% endif %}
+        {% if sel.amount %}<dt>{{ t('domus.paper.amount') }}</dt><dd>{{ money(sel.amount) }}</dd>{% endif %}
+        <dt>{{ t('domus.paper.about') }}</dt><dd>{% if sel.owner %}<a class="dm-link" href="{{ app_base }}/p/{{ place.id }}/i/{{ sel.owner.id }}">{{ sel.owner.name }}</a>{% elif sel.room %}<a class="dm-link" href="{{ app_base }}/p/{{ place.id }}/r/{{ sel.room.id }}">{{ sel.room.name }}</a>{% else %}{{ place.name }}{% endif %}</dd>
+        <dt>{{ t('domus.paper.file') }}</dt><dd class="dm-small">{{ sel.orig_name or '—' }} · {{ size(sel.size) }}</dd>
+      </dl>
+      <div class="dm-actions">
+        <a class="o-btn o-btn--sm" href="{{ app_base }}/p/{{ place.id }}/f/{{ sel.id }}" target="_blank" rel="noopener" data-testid="paper-open">{{ icon('external-link', 14) }}{{ t('domus.paper.open') }}</a>
+        <a class="o-btn o-btn--sm" href="{{ app_base }}/p/{{ place.id }}/f/{{ sel.id }}?dl=1">{{ icon('download', 14) }}{{ t('domus.paper.download') }}</a>
+        {% if place.can_edit %}<button type="button" class="o-btn o-btn--sm" data-dialog="dm-paper-edit">{{ icon('pencil', 14) }}{{ t('domus.edit') }}</button>{% endif %}
+      </div>
+    </aside>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if place.can_edit and rows %}<button type="button" class="o-btn dm-phone dm-self-start" data-dialog="dm-paper-add">{{ icon('upload', 16) }}{{ t('domus.paper.add') }}</button>{% endif %}
+</div>
+
+{% if place.can_edit %}
+{% call dialog('dm-paper-add', t('domus.paper.add'), app_base ~ '/p/' ~ place.id ~ '/papers', t('domus.paper.send'), multipart=True, auto=open_add, testid='paper-save') %}
+  <input class="o-input" type="file" name="paper" accept="application/pdf,image/*,.heic" multiple required data-testid="paper-file">
+  <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.paper.limits') }}</p>
+  <div class="dm-row2">
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.kind') }}</span>
+      <select class="o-select" name="kind">{% for x in paper_kinds %}<option value="{{ x }}">{{ t('domus.paper.' ~ x) }}</option>{% endfor %}</select></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.title') }}</span><input class="o-input" name="title" maxlength="120" placeholder="{{ t('domus.paper.title_ph') }}"></label>
+  </div>
+  <div class="dm-row2">
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.date') }}</span><input class="o-input" type="date" name="doc_date"></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.amount') }}</span><input class="o-input" name="amount" inputmode="decimal" placeholder="0,00"></label>
+  </div>
+  {{ about_select(data, 'attach', add_item, add_room, t('domus.paper.about')) }}
+{% endcall %}
+{% if sel %}
+{% call dialog('dm-paper-edit', t('domus.paper.edit'), app_base ~ '/p/' ~ place.id ~ '/papers/' ~ sel.id, t('domus.save')) %}
+  <label class="o-field"><span class="o-label">{{ t('domus.paper.title') }}</span><input class="o-input" name="title" maxlength="120" value="{{ sel.title }}"></label>
+  <div class="dm-row3">
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.kind') }}</span>
+      <select class="o-select" name="kind">{% for x in paper_kinds %}<option value="{{ x }}"{% if x == sel.kind %} selected{% endif %}>{{ t('domus.paper.' ~ x) }}</option>{% endfor %}</select></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.date') }}</span><input class="o-input" type="date" name="doc_date" value="{{ sel.doc_date or '' }}"></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.paper.amount') }}</span><input class="o-input" name="amount" inputmode="decimal" value="{{ vw.money_input(sel.amount) }}"></label>
+  </div>
+  {{ about_select(data, 'attach', sel.item_id, sel.room_id, t('domus.paper.about')) }}
+  <input type="hidden" name="next" value="/p/{{ place.id }}/papers">
+  <button class="o-btn o-btn--sm o-btn--ghost dm-danger dm-self-start" type="submit" name="delete" value="1" data-confirm="{{ t('domus.paper.delete_confirm') }}">{{ icon('trash-2', 14) }}{{ t('domus.delete') }}</button>
+{% endcall %}
+{% endif %}
+{% endif %}
+{% endblock %}

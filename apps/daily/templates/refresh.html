@@ -1,0 +1,11 @@
+{% extends "@daily/_base.html" %}
+{% block daily %}
+<div class="dl-page">
+  <section class="dl-card">
+    <h2>{{ t('daily.refresh') }}</h2>
+    <p class="dl-help">{{ t('daily.refresh.help') }}</p>
+    <form method="post" action="{{ app_base }}/refresh"><input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button class="o-btn o-btn--primary o-btn--rect" type="submit">{{ icon('refresh-cw', 16) }}{{ t('daily.refresh') }}</button></form>
+  </section>
+</div>
+{% endblock %}

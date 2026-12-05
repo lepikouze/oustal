@@ -1,0 +1,25 @@
+{% extends "app_shell.html" %}
+{% block app_content %}
+<div class="o-page o-page--narrow">
+  <section class="o-panel" id="new">
+    <div class="o-panel-head">{{ icon('plus', 16) }}{{ t('hello.new') }}</div>
+    <form method="post" action="{{ app_base }}/add">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <div class="o-panel-body">
+        <label class="o-field"><span class="o-label">{{ t('hello.field.text') }}</span><input class="o-input" name="text" maxlength="200" required placeholder="{{ t('hello.field.placeholder') }}"></label>
+      </div>
+      <div class="o-panel-foot"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('hello.add') }}</button></div>
+    </form>
+  </section>
+  {% if greetings %}
+  <div class="o-list" data-greetings>
+    {% for g in greetings %}
+    <div class="o-row"><span class="o-row-main"><span class="o-row-title">{{ g.text }}</span><span class="o-row-sub">{{ ago(g.created_at) }}</span></span></div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="o-empty"><span class="o-empty-icon">{{ icon('hand', 20) }}</span><div class="o-empty-title">{{ t('hello.empty') }}</div></div>
+  {% endif %}
+  <p class="o-help" data-version="{{ version }}">{{ t('hello.version', version=version) }}</p>
+</div>
+{% endblock %}

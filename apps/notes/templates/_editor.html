@@ -1,0 +1,203 @@
+{#- The note editor, for a saved note (mode "note": autosave) and for the composer (mode "draft": nothing is sent
+    before it closes). Variables: e (views.editor / views.draft), mode. -#}
+{% from "@notes/_macros.html" import color_grid, label_chip, hidden_csrf with context %}
+{% set n = e.note %}
+{% set uid = n.id or 'draft' %}
+{% set ro = n.trashed %}
+{% set locked = ro or (mode == 'note' and not n.can_edit) %}{#- a read-only member: no change of the note, personal tools stay -#}
+<div class="nt-editor nt-c-{{ n.color }}" data-editor data-mode="{{ mode }}" data-id="{{ n.id }}" data-revision="{{ n.revision }}" data-kind="{{ n.kind }}"
+     data-color="{{ n.color }}" data-owner="{{ '1' if n.is_owner else '' }}" data-trashed="{{ '1' if ro else '' }}" data-locked="{{ '1' if locked else '' }}" data-pinned="{{ '1' if n.pinned else '' }}"
+     data-archived="{{ '1' if n.archived else '' }}" data-labels="{{ e.label_ids|join(',') }}" data-members="{{ e.member_ids|join(',') }}"
+     data-title-shown="{{ n.title }}">
+  {% if ro %}
+  <div class="nt-ed-bar">
+    <span class="nt-grow">{{ t('notes.in_trash') }}</span>
+    <form method="post" action="{{ app_base }}/n/{{ n.id }}/restore" data-ed-action>{{ hidden_csrf('/trash') }}<button type="submit" class="o-btn o-btn--sm">{{ t('notes.restore') }}</button></form>
+    <form method="post" action="{{ app_base }}/n/{{ n.id }}/forever" data-ed-action data-ask="{{ t('notes.forever_q') }}">{{ hidden_csrf('/trash') }}<button type="submit" class="o-btn o-btn--sm o-btn--danger-text">{{ t('notes.forever') }}</button></form>
+  </div>
+  {% endif %}
+  {% if locked and not ro %}
+  <div class="nt-ed-bar nt-ed-bar--ro" data-readonly>{{ icon('eye', 16) }}<span class="nt-grow">{{ t('notes.readonly', name=e.owner.name if e.owner else '') }}</span></div>
+  {% endif %}
+  <div class="nt-ed-bar nt-ed-bar--warn" data-conflict hidden role="alert">
+    {{ icon('triangle-alert', 16) }}<span class="nt-grow" data-conflict-text></span>
+    <button type="button" class="o-btn o-btn--sm" data-conflict-reload>{{ t('notes.conflict.reload') }}</button>
+    <button type="button" class="o-btn o-btn--sm o-btn--ghost" data-conflict-keep>{{ t('notes.conflict.keep') }}</button>
+  </div>
+  <div class="nt-ed-scroll">
+    {% if e.images or (mode == 'note' and not locked) %}
+    <div class="nt-images{% if not e.images %} is-empty{% endif %}" data-images data-max="{{ e.max_images }}">
+      {% for img in e.images %}<figure class="nt-image" data-image="{{ img.id }}"><a href="{{ img.url }}" target="_blank" rel="noopener"><img src="{{ img.url }}" alt="{{ t('notes.image.alt') }}" loading="lazy"{% if img.w %} width="{{ img.w }}" height="{{ img.h }}"{% endif %}></a>
+        {% if not locked %}<form method="post" action="{{ app_base }}/n/{{ n.id }}/images/{{ img.id }}/delete" data-image-delete>{{ hidden_csrf('/n/' ~ n.id) }}<button type="submit" class="nt-image-x" aria-label="{{ t('notes.image.remove') }}" title="{{ t('notes.image.remove') }}">{{ icon('trash-2', 14) }}</button></form>{% endif %}</figure>{% endfor %}
+    </div>
+    {% endif %}
+    <form class="nt-ed-form" method="post" action="{{ app_base }}/n/{{ n.id }}" data-ed-form>
+      {{ hidden_csrf('/n/' ~ n.id) }}<input type="hidden" name="revision" value="{{ n.revision }}">
+      <div class="nt-ed-head">
+        <textarea class="nt-ed-title" name="title" rows="1" maxlength="300" placeholder="{{ t('notes.title') }}" aria-label="{{ t('notes.title') }}"{% if locked %} readonly{% endif %} data-title>{{ n.title }}</textarea>
+        {% if not ro %}<button type="button" class="nt-iconbtn" data-ed-pin aria-pressed="{{ 'true' if n.pinned else 'false' }}" aria-label="{{ t('notes.unpin' if n.pinned else 'notes.pin') }}" title="{{ t('notes.unpin' if n.pinned else 'notes.pin') }}" data-pin="{{ t('notes.pin') }}" data-unpin="{{ t('notes.unpin') }}">{{ icon('pin', 18, 'nt-pin-off') }}{{ icon('pin', 18, 'nt-pin-on', fill=True) }}</button>{% endif %}
+      </div>
+      {% if n.kind == 'text' %}
+      <div class="nt-ed-body" data-body{% if not locked %} contenteditable="true"{% endif %} role="textbox" aria-multiline="true" aria-label="{{ t('notes.take') }}" data-placeholder="{{ t('notes.take') }}">{{ n.body_html|safe }}</div>
+      {% if mode == 'note' and not locked %}<noscript><textarea class="o-textarea nt-noscript" name="text" rows="6" aria-label="{{ t('notes.take') }}">{{ n.body_text }}</textarea></noscript>{% endif %}
+      {% endif %}
+      {% if mode == 'note' and not locked %}<noscript><button type="submit" class="o-btn o-btn--sm">{{ t('notes.save') }}</button></noscript>{% endif %}
+    </form>
+    {% if n.kind == 'text' and not locked %}
+    <div class="nt-format" data-format role="toolbar" aria-label="{{ t('notes.format') }}">
+      <button type="button" class="nt-fbtn" data-fmt="h1" aria-label="{{ t('notes.fmt.h1') }}" title="{{ t('notes.fmt.h1') }}">{{ icon('heading-1', 16) }}</button>
+      <button type="button" class="nt-fbtn" data-fmt="h2" aria-label="{{ t('notes.fmt.h2') }}" title="{{ t('notes.fmt.h2') }}">{{ icon('heading-2', 16) }}</button>
+      <button type="button" class="nt-fbtn" data-fmt="bold" aria-label="{{ t('notes.fmt.bold') }}" title="{{ t('notes.fmt.bold') }}">{{ icon('bold', 16) }}</button>
+      <button type="button" class="nt-fbtn" data-fmt="italic" aria-label="{{ t('notes.fmt.italic') }}" title="{{ t('notes.fmt.italic') }}">{{ icon('italic', 16) }}</button>
+      <button type="button" class="nt-fbtn" data-fmt="underline" aria-label="{{ t('notes.fmt.underline') }}" title="{{ t('notes.fmt.underline') }}">{{ icon('underline', 16) }}</button>
+      <button type="button" class="nt-fbtn" data-fmt="link" aria-label="{{ t('notes.fmt.link') }}" title="{{ t('notes.fmt.link') }}">{{ icon('link', 16) }}</button>
+      <button type="button" class="nt-fbtn" data-fmt="clear" aria-label="{{ t('notes.fmt.clear') }}" title="{{ t('notes.fmt.clear') }}">{{ icon('remove-formatting', 16) }}</button>
+    </div>
+    <div class="nt-linkbar" data-linkbar hidden>
+      <input class="nt-linkbar-input" type="url" placeholder="{{ t('notes.link.placeholder') }}" aria-label="{{ t('notes.link.placeholder') }}" data-link-input>
+      <button type="button" class="o-btn o-btn--sm" data-link-apply data-add="{{ t('notes.link.add') }}" data-remove="{{ t('notes.link.remove') }}">{{ t('notes.link.add') }}</button>
+    </div>
+    {% elif n.kind == 'list' %}
+    {% include "@notes/_items.html" %}
+    {% endif %}
+    <div class="nt-ed-chips" data-ed-chips>
+      {% if e.shared_line %}<button type="button" class="nt-chip nt-chip--people" data-open-share>{{ icon('users', 14) }}{% for p in ([e.owner] if e.owner else []) + e.members %}{% if p.id != user.id %}<span class="nt-avatar nt-avatar--sm">{{ p.initials }}</span>{% endif %}{% endfor %}<span class="nt-chip-text">{{ e.shared_line }}</span></button>{% endif %}
+      {% if e.reminder %}<button type="button" class="nt-chip nt-chip--reminder{% if e.reminder.overdue %} is-overdue{% endif %}" popovertarget="nt-pop-remind-{{ uid }}" data-reminder-chip title="{{ t('notes.reminder.change') }}">{{ icon('bell', 14) }}<span class="nt-chip-text">{{ e.reminder.label }}</span>{% if e.reminder.repeat %}{{ icon('repeat', 12) }}{% endif %}</button>{% endif %}
+      {% for tag in e.labels %}{{ label_chip(tag, not ro) }}{% endfor %}
+    </div>
+  </div>
+  {% if not ro %}
+  <div class="nt-ed-foot">
+    <div class="nt-ed-tools">
+      <button type="button" class="nt-iconbtn" data-open-share aria-label="{{ t('notes.share') if n.is_owner else t('notes.people') }}" title="{{ t('notes.share') if n.is_owner else t('notes.people') }}">{{ icon('user-plus' if n.is_owner else 'users', 18) }}</button>
+      {% if mode == 'note' %}<button type="button" class="nt-iconbtn" popovertarget="nt-pop-remind-{{ uid }}" aria-label="{{ t('notes.reminder.title') }}" title="{{ t('notes.reminder.title') }}" data-remind-btn>{{ icon('bell-plus', 18) }}</button>{% endif %}
+      {% if not locked %}<button type="button" class="nt-iconbtn" popovertarget="nt-pop-color-{{ uid }}" aria-label="{{ t('notes.color') }}" title="{{ t('notes.color') }}">{{ icon('palette', 18) }}</button>{% endif %}
+      {% if mode == 'note' and not locked %}<label class="nt-iconbtn nt-image-pick" title="{{ t('notes.image.add') }}">{{ icon('image', 18) }}<span class="o-sr">{{ t('notes.image.add') }}</span><input type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple data-image-input hidden></label>{% endif %}
+      <button type="button" class="nt-iconbtn" popovertarget="nt-pop-labels-{{ uid }}" aria-label="{{ t('notes.labels.title') }}" title="{{ t('notes.labels.title') }}">{{ icon('tag', 18) }}</button>
+      {% if mode == 'note' %}<button type="button" class="nt-iconbtn" data-ed-archive aria-label="{{ t('notes.unarchive' if n.archived else 'notes.archive') }}" title="{{ t('notes.unarchive' if n.archived else 'notes.archive') }}">{{ icon('archive-restore' if n.archived else 'archive', 18) }}</button>{% endif %}
+      <button type="button" class="nt-iconbtn" popovertarget="nt-pop-more-{{ uid }}" aria-label="{{ t('notes.more') }}" title="{{ t('notes.more') }}">{{ icon('ellipsis-vertical', 18) }}</button>
+    </div>
+    <span class="nt-ed-status" data-status aria-live="polite">{{ e.edited }}</span>
+    <button type="button" class="nt-close" data-close-editor>{{ t('action.close') }}</button>
+  </div>
+
+  <div id="nt-pop-color-{{ uid }}" popover class="o-menu nt-pop-color" data-nt-place="top-start" role="menu">{{ color_grid(n.color) }}</div>
+
+  {% if mode == 'note' %}
+  <div id="nt-pop-remind-{{ uid }}" popover class="o-menu nt-pop-remind" data-nt-place="top-start" data-remind-pop>
+    <div class="o-menu-label">{{ t('notes.reminder.title') }}</div>
+    <form method="post" action="{{ app_base }}/n/{{ n.id }}/reminder" data-remind-form>
+      {{ hidden_csrf('/n/' ~ n.id) }}
+      {% if e.late_ok %}<button type="submit" name="preset" value="later" class="o-menu-row" data-remind-preset="later"><span class="nt-grow">{{ t('notes.reminder.later') }}</span><span class="nt-muted">18:00</span></button>{% endif %}
+      <button type="submit" name="preset" value="tomorrow" class="o-menu-row" data-remind-preset="tomorrow"><span class="nt-grow">{{ t('notes.reminder.tomorrow') }}</span><span class="nt-muted">08:00</span></button>
+      <button type="submit" name="preset" value="next_week" class="o-menu-row" data-remind-preset="next_week"><span class="nt-grow">{{ t('notes.reminder.next_week') }}</span><span class="nt-muted">{{ t('notes.wd.0') }}, 08:00</span></button>
+    </form>
+    <div class="o-menu-sep"></div>
+    <form method="post" action="{{ app_base }}/n/{{ n.id }}/reminder" class="nt-remind-pick" data-remind-form>
+      {{ hidden_csrf('/n/' ~ n.id) }}
+      <div class="nt-remind-row">
+        <label class="o-field"><span class="o-label">{{ t('notes.reminder.day') }}</span><input class="o-input" type="date" name="due" required min="{{ e.today }}" value="{{ e.reminder.due if e.reminder else e.today }}" data-remind-due></label>
+        <label class="o-field"><span class="o-label">{{ t('notes.reminder.time') }}</span><input class="o-input" type="time" name="time" value="{{ e.reminder.time if e.reminder else '' }}" data-remind-time></label>
+      </div>
+      <label class="o-field"><span class="o-label">{{ t('notes.reminder.repeat') }}</span>
+        <select class="o-select" name="repeat" data-remind-repeat>
+          <option value="">{{ t('notes.reminder.repeat.none') }}</option>
+          {% for r in ('daily', 'weekly', 'monthly', 'yearly') %}<option value="{{ r }}"{% if e.reminder and e.reminder.repeat == r %} selected{% endif %}>{{ t('notes.reminder.repeat.' ~ r) }}</option>{% endfor %}
+        </select></label>
+      <button type="submit" class="o-btn o-btn--primary o-btn--sm" data-remind-save>{{ t('notes.reminder.save') }}</button>
+    </form>
+    {% if e.reminder %}
+    <div class="o-menu-sep"></div>
+    <form method="post" action="{{ app_base }}/n/{{ n.id }}/reminder" data-remind-form>{{ hidden_csrf('/n/' ~ n.id) }}<input type="hidden" name="remove" value="1">
+      <button type="submit" class="o-menu-row o-menu-row--danger" data-remind-remove>{{ icon('bell-off', 16) }}{{ t('notes.reminder.remove') }}</button></form>
+    {% endif %}
+    <p class="nt-remind-help">{{ t('notes.reminder.help') }}</p>
+  </div>
+  {% endif %}
+
+  <div id="nt-pop-labels-{{ uid }}" popover class="o-menu nt-pop-labels" data-nt-place="top-start" data-labels-pop>
+    <div class="o-menu-label">{{ t('notes.labels.title') }}</div>
+    <div class="nt-labels-find"><input class="o-input" type="text" maxlength="41" placeholder="{{ t('notes.labels.find') }}" aria-label="{{ t('notes.labels.find') }}" data-labels-find autocomplete="off"></div>
+    <div class="nt-labels-list o-scroll" data-labels-list>
+      {% for tag in e.all_tags %}<label class="nt-label-row" data-name="{{ tag.name|lower }}"><input type="checkbox" class="nt-cb" value="{{ tag.id }}"{% if tag.id in e.label_ids %} checked{% endif %} data-label-cb><span class="o-tagdot o-tagc-{{ tag.tone }}"></span><span class="nt-ellipsis">{{ tag.name }}</span></label>{% endfor %}
+    </div>
+    <button type="button" class="o-menu-row" data-labels-make hidden>{{ icon('plus', 16) }}<span data-labels-make-text></span></button>
+    <p class="nt-labels-none" data-labels-none{% if e.all_tags %} hidden{% endif %}>{{ t('notes.labels.first') }}</p>
+    <div class="o-menu-sep"></div>
+    <button type="button" class="o-menu-row nt-small" data-dialog="nt-labels">{{ t('notes.labels.edit') }}</button>
+  </div>
+
+  <div id="nt-pop-more-{{ uid }}" popover class="o-menu" data-nt-place="top-start" role="menu" data-more-menu>
+    {% if locked %}
+    {% elif n.kind == 'text' %}
+    <button type="button" class="o-menu-row" role="menuitem" data-ed-kind="list">{{ icon('list-checks', 16) }}{{ t('notes.show_checkboxes') }}</button>
+    {% else %}
+    <button type="button" class="o-menu-row" role="menuitem" data-ed-kind="text">{{ icon('text', 16) }}{{ t('notes.hide_checkboxes') }}</button>
+    {% if mode == 'note' %}
+    <button type="button" class="o-menu-row" role="menuitem" data-ed-bulk="untick_all"{% if not e.ticked %} hidden{% endif %}>{{ icon('square', 16) }}{{ t('notes.untick_all') }}</button>
+    <button type="button" class="o-menu-row" role="menuitem" data-ed-bulk="delete_ticked"{% if not e.ticked %} hidden{% endif %}>{{ icon('list-x', 16) }}{{ t('notes.delete_ticked') }}</button>
+    <button type="button" class="o-menu-row" role="menuitem" data-ed-bulk="sort"{% if (e.open|length + e.ticked|length) < 2 %} hidden{% endif %}>{{ icon('arrow-down-a-z', 16) }}{{ t('notes.sort_az') }}</button>
+    {% endif %}
+    {% endif %}
+    {% if mode == 'note' %}
+    {% if e.can_to_tasks and not locked %}<button type="button" class="o-menu-row" role="menuitem" data-ed-tasks>{{ icon('list-todo', 16) }}{{ t('notes.to_tasks') }}</button>{% endif %}
+    {% if e.can_suggest %}<button type="button" class="o-menu-row" role="menuitem" data-ed-suggest>{{ icon('sparkles', 16) }}{{ t('notes.ai.suggest_title') }}</button>{% endif %}
+    {% if n.id %}<button type="button" class="o-menu-row" role="menuitem" data-askai>{{ icon('sparkles', 16) }}{{ t('app.ask_ai') }}</button>{% endif %}
+    <button type="button" class="o-menu-row" role="menuitem" data-ed-copy>{{ icon('copy', 16) }}{{ t('notes.copy') }}</button>
+    <div class="o-menu-sep"></div>
+    <button type="button" class="o-menu-row o-menu-row--danger" role="menuitem" data-ed-trash>{{ icon('trash-2', 16) }}{{ t('notes.delete') if n.is_owner else t('notes.remove_mine') }}</button>
+    {% else %}
+    <div class="o-menu-sep"></div>
+    <button type="button" class="o-menu-row o-menu-row--danger" role="menuitem" data-ed-discard>{{ icon('trash-2', 16) }}{{ t('notes.discard') }}</button>
+    {% endif %}
+  </div>
+
+  {#- Share (owner) / People on this note (member). -#}
+  <dialog class="o-dialog nt-share" id="nt-share-{{ uid }}" aria-labelledby="nt-share-title-{{ uid }}" data-share>
+    <div class="o-dialog-head"><div class="o-dialog-title" id="nt-share-title-{{ uid }}">{{ t('notes.share') if n.is_owner else t('notes.people_on') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <form method="post" action="{{ app_base }}/n/{{ n.id }}/share" data-share-form>
+      {{ hidden_csrf('/n/' ~ n.id) }}
+      <div class="o-dialog-body">
+        <p class="nt-muted">{% if n.is_owner %}{{ t('notes.share.desc') }}{% else %}{{ t('notes.share.desc_member', name=e.owner.name if e.owner else '') }}{% endif %}</p>
+        <div class="nt-people">
+          {% set owner = e.owner if e.owner else {'id': user.id, 'name': user.name, 'initials': (user.name or user.username)[:1]|upper} %}
+          <div class="nt-person"><span class="nt-avatar nt-avatar--lg">{{ owner.initials }}</span><span class="nt-grow"><span class="nt-person-name">{{ owner.name }}{% if owner.id == user.id %} <span class="nt-muted">{{ t('notes.share.you') }}</span>{% endif %}</span><span class="nt-person-role">{{ t('notes.share.owner') }}</span></span></div>
+          {% for p in e.members %}
+          <div class="nt-person" data-member="{{ p.id }}"><span class="nt-avatar nt-avatar--lg">{{ p.initials }}</span><span class="nt-grow"><span class="nt-person-name">{{ p.name }}{% if p.id == user.id %} <span class="nt-muted">{{ t('notes.share.you') }}</span>{% endif %}</span><span class="nt-person-role" data-member-role="{{ e.roles.get(p.id, 'write') }}">{{ t('share.role.' ~ e.roles.get(p.id, 'write')) }}</span></span>
+            {% if n.is_owner %}<select class="o-select nt-role" name="role_{{ p.id }}" aria-label="{{ t('share.role.label', name=p.name) }}" data-role-select data-was="{{ e.roles.get(p.id, 'write') }}"><option value="write"{% if e.roles.get(p.id, 'write') == 'write' %} selected{% endif %}>{{ t('share.role.write') }}</option><option value="read"{% if e.roles.get(p.id) == 'read' %} selected{% endif %}>{{ t('share.role.read') }}</option></select>{% endif %}
+            {% if n.is_owner %}<button type="submit" formaction="{{ app_base }}/n/{{ n.id }}/members/{{ p.id }}/delete" class="nt-iconbtn" data-unshare="{{ p.id }}" aria-label="{{ t('notes.share.remove', name=p.name) }}" title="{{ t('notes.share.remove', name=p.name) }}">{{ icon('user-minus', 16) }}</button>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% if n.is_owner %}
+        <div class="nt-share-add">
+          <div class="nt-share-head">{{ t('notes.share.add') }}</div>
+          {% if e.addable %}
+          {% for p in e.addable %}
+          <div class="nt-person nt-person--role"><label class="nt-person-pick"><input type="checkbox" class="nt-cb" name="share[]" value="{{ p.id }}" data-share-cb{% if p.id in e.member_ids %} checked{% endif %}><span class="nt-avatar nt-avatar--lg">{{ p.initials }}</span><span class="nt-grow"><span class="nt-person-name">{{ p.name }}</span><span class="nt-person-role">@{{ p.username }}</span></span></label>
+            <select class="o-select nt-role" name="role_{{ p.id }}" aria-label="{{ t('share.role.label', name=p.name) }}" data-role-select data-was="write"><option value="write" selected>{{ t('share.role.write') }}</option><option value="read">{{ t('share.role.read') }}</option></select></div>
+          {% endfor %}
+          {% else %}
+          <p class="nt-share-empty">{{ t('notes.share.nobody') }}</p>
+          {% endif %}
+        </div>
+        {% endif %}
+        <div class="nt-leave" data-leave-confirm hidden>
+          <p>{{ t('notes.share.leave_q', title=n.title or t('notes.untitled'), name=e.owner.name if e.owner else '') }}</p>
+        </div>
+      </div>
+      <div class="o-dialog-foot">
+        {% if n.is_owner %}
+        <button type="button" class="o-btn o-btn--ghost" data-close>{{ t('notes.done') }}</button>
+        <button type="submit" class="o-btn o-btn--primary" data-share-submit>{{ t('notes.share') }}</button>
+        {% else %}
+        <button type="submit" formaction="{{ app_base }}/n/{{ n.id }}/leave" class="o-btn o-btn--ghost o-btn--danger-text nt-leave-btn" data-leave data-label="{{ t('notes.share.leave') }}" data-confirm-label="{{ t('notes.share.leave_note') }}">{{ icon('log-out', 16) }}<span>{{ t('notes.share.leave') }}</span></button>
+        <span class="nt-grow"></span>
+        <button type="button" class="o-btn o-btn--primary" data-close>{{ t('notes.done') }}</button>
+        {% endif %}
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+</div>

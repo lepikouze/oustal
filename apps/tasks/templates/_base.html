@@ -1,0 +1,39 @@
+{#- The frame of every tab: stylesheet and script of the app, the main area (regions refreshed in place after an
+    action), the task dialog, the "New task" sheet and the "Move to another day" menu. -#}
+{% extends "app_shell.html" %}
+{% block app_content %}
+<link rel="stylesheet" href="{{ app_base }}/static/{{ app.version }}/tasks.css">
+<div class="tk-app" id="tasks-main" data-base="{{ app_base }}" data-here="{{ here }}" data-list="{{ ctx_list or '' }}" data-day="" data-today="{{ '1' if ctx_today else '' }}"
+     data-t-undo="{{ t('tasks.undo') }}" data-t-error="{{ t('tasks.error') }}" data-t-added="{{ t('tasks.added_n') }}" data-t-added-one="{{ t('tasks.added_one') }}">
+  {% block tasks %}{% endblock %}
+</div>
+<button type="button" class="tk-fab" data-new-task aria-label="{{ t('tasks.new') }}">{{ icon('plus', 20) }}<span>{{ t('tasks.fab') }}</span></button>
+
+<dialog id="tk-task" class="o-dialog tk-dialog" aria-label="{{ t('tasks.task') }}">
+  <div class="tk-dialog-inner" data-task-body><div class="tk-loading">{{ icon('loader-circle', 20, 'tk-spin') }}</div></div>
+</dialog>
+
+<dialog id="tk-new" class="o-dialog tk-dialog tk-dialog--new" aria-labelledby="tk-new-title">
+  <div class="o-dialog-head"><div class="o-dialog-title" id="tk-new-title">{{ t('tasks.new') }}</div>
+    <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+  <div class="o-dialog-body">
+    {% from "@tasks/_macros.html" import quick_add with context %}
+    {{ quick_add(new_placeholder or t('tasks.quick.any'), here, ctx_list or '', '', ctx_today, 'sheet') }}
+    <p class="tk-hint" data-sheet-hint data-default="{{ t('tasks.sheet.help') }}">{{ t('tasks.sheet.help') }}</p>
+  </div>
+</dialog>
+
+<div id="tk-move-menu" popover class="o-menu tk-move-menu" data-placement="bottom-end" role="menu">
+  <div class="o-menu-label">{{ t('tasks.move.title') }}</div>
+  <button type="button" class="o-menu-row" role="menuitem" data-move-to="today" data-iso="{{ move.today_iso }}">{{ icon('sun', 16) }}<span class="tk-grow">{{ t('tasks.today') }}</span><span class="tk-hintr">{{ move.today }}</span></button>
+  <button type="button" class="o-menu-row" role="menuitem" data-move-to="tomorrow" data-iso="{{ move.tomorrow_iso }}">{{ icon('sunrise', 16) }}<span class="tk-grow">{{ t('tasks.tomorrow') }}</span><span class="tk-hintr">{{ move.tomorrow }}</span></button>
+  <button type="button" class="o-menu-row" role="menuitem" data-move-to="next_week" data-iso="{{ move.next_week_iso }}">{{ icon('calendar-plus', 16) }}<span class="tk-grow">{{ t('tasks.next_week') }}</span><span class="tk-hintr">{{ move.next_week }}</span></button>
+  <div class="o-menu-sep"></div>
+  <form class="tk-move-pick" data-move-pick>
+    <label class="tk-move-pick-label">{{ icon('calendar', 16) }}{{ t('tasks.move.pick') }}</label>
+    <div class="tk-move-pick-row"><input class="o-input" type="date" name="day" min="{{ move.today_iso }}" required aria-label="{{ t('tasks.move.pick') }}"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('tasks.move.go') }}</button></div>
+  </form>
+</div>
+{% for name in ['calendar', 'clock', 'repeat', 'flag', 'hash'] %}<template id="tk-i-{{ name }}">{{ icon(name, 12) }}</template>{% endfor %}
+<script src="{{ app_base }}/static/{{ app.version }}/tasks.js" defer></script>
+{% endblock %}

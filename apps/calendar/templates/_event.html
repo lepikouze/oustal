@@ -1,0 +1,48 @@
+{#- One occurrence: what, when (and in its own time zone), repeat, place, notes, calendar, label, reminders; Edit,
+    Duplicate, Delete (this / following / all for a repeating event). In a dialog (panel) or a page. -#}
+{% set link_q = ('?occ=' ~ occ.stamp) if occ.recurring and not occ.override else '' %}
+<div class="cal-detail" data-detail data-event="{{ occ.id }}" data-occ="{{ occ.stamp }}">
+  <div class="cal-detail-head">
+    <span class="cal-detail-sq {{ occ.color_class }}{% if occ.label %} o-tagc-{{ occ.label.tone }} has-label{% endif %}" aria-hidden="true"></span>
+    <h2 class="cal-detail-title">{{ occ.title }}</h2>
+    <div class="cal-detail-actions">
+      {% if occ.can_edit %}
+      <a class="cal-iconbtn" href="{{ app_base }}/e/{{ occ.id }}/edit{{ link_q }}" data-edit-event aria-label="{{ t('cal.edit') }}" title="{{ t('cal.edit') }}">{{ icon('pencil', 16) }}</a>
+      {% if occ.recurring %}
+      <button type="button" class="cal-iconbtn" popovertarget="cal-delmenu-{{ occ.id }}" aria-label="{{ t('cal.delete') }}" title="{{ t('cal.delete') }}">{{ icon('trash-2', 16) }}</button>
+      <div id="cal-delmenu-{{ occ.id }}" popover class="o-menu" data-placement="bottom-end" role="menu">
+        <div class="o-menu-label">{{ t('cal.delete_recurring') }}</div>
+        {% for scope in ['this', 'following', 'all'] %}
+        <form method="post" action="{{ app_base }}/e/{{ occ.id }}/delete" data-delete-form>
+          <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="occ" value="{{ occ.stamp }}"><input type="hidden" name="scope" value="{{ scope }}"><input type="hidden" name="next" value="/">
+          <button type="submit" class="o-menu-row{% if scope == 'all' %} o-menu-row--danger{% endif %}" role="menuitem">{{ t('cal.scope.' ~ scope) }}</button></form>
+        {% endfor %}
+      </div>
+      {% else %}
+      <form method="post" action="{{ app_base }}/e/{{ occ.id }}/delete" data-delete-form data-confirm="{{ t('cal.delete_q', title=occ.title) }}" data-confirm-label="{{ t('cal.delete') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="scope" value="all"><input type="hidden" name="next" value="/">
+        <button type="submit" class="cal-iconbtn" aria-label="{{ t('cal.delete') }}" title="{{ t('cal.delete') }}">{{ icon('trash-2', 16) }}</button></form>
+      {% endif %}
+      {% endif %}
+      {% if not occ.busy %}
+      <form method="post" action="{{ app_base }}/e/{{ occ.id }}/duplicate" data-action-form>
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <button type="submit" class="cal-iconbtn" aria-label="{{ t('cal.duplicate') }}" title="{{ t('cal.duplicate') }}">{{ icon('copy', 16) }}</button></form>
+      {% endif %}
+      {% if panel %}<button type="button" class="cal-iconbtn" data-close aria-label="{{ t('action.close') }}" title="{{ t('action.close') }}">{{ icon('x', 16) }}</button>{% endif %}
+    </div>
+  </div>
+  <div class="cal-detail-rows">
+    <div class="cal-drow">{{ icon('clock', 16) }}<div><div>{{ when }}</div>
+      {% if zone %}<div class="cal-muted">{{ zone }}</div>{% endif %}
+      {% if repeat_text %}<div class="cal-muted cal-inline-i">{{ icon('repeat', 12) }}{{ repeat_text }}</div>{% endif %}</div></div>
+    {% if occ.location %}<div class="cal-drow">{{ icon('map-pin', 16) }}<div class="cal-break">{{ occ.location }}</div></div>{% endif %}
+    {% if occ.notes %}<div class="cal-drow">{{ icon('text', 16) }}<div class="cal-notes">{{ occ.notes }}</div></div>{% endif %}
+    <div class="cal-drow">{{ icon('calendar-days', 16) }}<div><div>{{ cal.display_name }}</div>
+      {% if not cal.is_owner %}<div class="cal-muted">{{ t('cal.shared_by', name=cal.owner_name) }}</div>{% endif %}
+      {% if creator %}<div class="cal-muted">{{ t('cal.added_by', name=creator) }}</div>{% endif %}</div></div>
+    {% if occ.label %}<div class="cal-drow">{{ icon('tag', 16) }}<div><span class="cal-labelchip o-tagc-{{ occ.label.tone }}"><span class="o-tagdot"></span>{{ occ.label.name }}</span></div></div>{% endif %}
+    {% if reminders_text %}<div class="cal-drow">{{ icon('bell', 16) }}<div>{{ reminders_text | join(', ') }}</div></div>{% endif %}
+    {% if cal.kind in ('caldav', 'google', 'ics') %}<div class="cal-drow cal-muted">{{ icon('refresh-cw', 16) }}<div>{{ t('cal.kind.' ~ cal.kind) }}</div></div>{% endif %}
+  </div>
+</div>

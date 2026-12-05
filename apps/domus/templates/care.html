@@ -1,0 +1,118 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@domus/_macros.html" import dialog, upkeep_row, about_select with context %}
+{% macro about(u) -%}{% if u.item %}{{ u.item.name }}{% elif u.room %}{{ u.room.name }}{% endif %}{%- endmacro %}
+{% macro upkeep_form(u) -%}
+<label class="o-field"><span class="o-label">{{ t('domus.care.title') }}</span>
+  <input class="o-input" name="title" maxlength="120" {% if u %}required {% endif %}value="{{ u.title if u else '' }}" placeholder="{{ t('domus.care.title_ph') }}" data-testid="care-title"></label>
+{{ about_select(data, 'about', u.item_id if u else add_item, u.room_id if u else None, t('domus.care.about')) }}
+<div class="dm-row2">
+  <label class="o-field"><span class="o-label">{{ t('domus.care.every_label') }}</span>
+    <select class="o-select" name="every_months">{% for m in (1, 2, 3, 6, 12, 24, 36, 60, 120) %}<option value="{{ m }}"{% if (u.every_months if u else 12) == m %} selected{% endif %}>{{ t('domus.care.every', n=m) }}</option>{% endfor %}</select></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.care.month_day') }}</span>
+    <input class="o-input" type="date" name="month_day" value="{{ today.year ~ '-' ~ u.month_day if u and u.month_day else '' }}" title="{{ t('domus.care.month_day_ph') }}"></label>
+</div>
+<div class="dm-row3">
+  <label class="o-field"><span class="o-label">{{ t('domus.care.last_done') }}</span><input class="o-input" type="date" name="last_done" value="{{ u.last_done or '' if u else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.care.next_due') }}</span><input class="o-input" type="date" name="next_due" value="{{ u.next_due or '' if u else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.care.remind_days') }}</span><input class="o-input" type="number" min="0" max="90" name="remind_days" value="{{ u.remind_days if u else 7 }}"></label>
+</div>
+<input type="hidden" name="required_sent" value="1">
+<label class="o-check"><input type="checkbox" name="required" value="1"{% if u and u.required %} checked{% endif %}>{{ t('domus.care.required_label') }}</label>
+{% if u %}<input type="hidden" name="active_sent" value="1"><label class="o-check"><input type="checkbox" name="active" value="1"{% if u.active %} checked{% endif %}>{{ t('domus.care.active_label') }}</label>{% endif %}
+<label class="o-field"><span class="o-label">{{ t('domus.field.notes') }}</span><input class="o-input" name="notes" maxlength="2000" value="{{ u.notes if u else '' }}"></label>
+{%- endmacro %}
+{% block domus %}
+<div class="dm-page">
+  {% if not rows and not ending %}
+  {% call empty('wrench', t('domus.care.empty_title'), t('domus.care.empty_desc')) %}
+    {% if place.can_edit %}<button type="button" class="o-btn o-btn--primary" data-dialog="dm-care-add">{{ icon('plus', 16) }}{{ t('domus.care.add') }}</button>{% endif %}
+  {% endcall %}
+  {% else %}
+  <div class="dm-two dm-two--care">
+    <section class="dm-section">
+      <div class="dm-headrow"><h2 class="dm-h3">{{ t('domus.care.planned') }}</h2><span class="dm-grow"></span>
+        {% if place.can_edit %}<button type="button" class="o-btn o-btn--sm" data-dialog="dm-care-repair">{{ icon('hammer', 14) }}{{ t('domus.care.repair') }}</button>{% endif %}</div>
+      {% if rows %}<ul class="dm-list" data-testid="care-list">{% for u in rows %}{{ upkeep_row(u, place, u.state, about(u)) }}{% endfor %}</ul>
+      {% else %}<p class="dm-muted dm-small">{{ t('domus.care.none') }}</p>{% endif %}
+    </section>
+    <aside class="dm-section">
+      {% if ending %}
+      <h2 class="dm-h3">{{ t('domus.care.warranties') }}</h2>
+      <ul class="dm-list dm-list--tight">{% for it in ending %}<li class="dm-row"><a class="dm-row-link" href="{{ app_base }}/p/{{ place.id }}/i/{{ it.id }}">
+        <span class="dm-ic is-alert">{{ icon('shield-alert', 16) }}</span><span class="dm-row-main"><span class="dm-row-title">{{ it.name }}</span><span class="dm-row-sub">{{ t('domus.care.warranty_ends', day=short(it.wend)) }}</span></span>
+        <span class="dm-when dm-when--soon">{{ when(it.wend) }}</span></a></li>{% endfor %}</ul>
+      {% endif %}
+      <h2 class="dm-h3">{{ t('domus.care.history') }}</h2>
+      {% if history %}
+      <ul class="dm-timeline" data-testid="history">{% for n in history %}<li>
+        <span class="dm-muted dm-small">{{ short(n.day) }}</span> {{ n.title }}{% if n.who %} · {{ n.who }}{% endif %}{% if n.cost %} · {{ money(n.cost) }}{% endif %}
+        {% if n.paper_id %} <a class="dm-link" href="{{ app_base }}/p/{{ place.id }}/f/{{ n.paper_id }}" aria-label="{{ t('domus.paper.open') }}">{{ icon('paperclip', 12) }}</a>{% endif %}
+        {% if place.can_edit %}<form class="dm-inline" method="post" action="{{ app_base }}/p/{{ place.id }}/interventions/{{ n.id }}/delete" data-fetch>{{ csrf_field() }}<button class="dm-x" type="submit" aria-label="{{ t('domus.delete') }}" title="{{ t('domus.delete') }}">{{ icon('x', 12) }}</button></form>{% endif %}
+      </li>{% endfor %}</ul>
+      {% else %}<p class="dm-muted dm-small">{{ t('domus.care.no_history') }}</p>{% endif %}
+    </aside>
+  </div>
+  {% endif %}
+  {% if place.can_edit and (rows or ending) %}<button type="button" class="o-btn dm-phone dm-self-start" data-dialog="dm-care-add">{{ icon('plus', 16) }}{{ t('domus.care.add') }}</button>{% endif %}
+</div>
+
+{% for u in rows if u.id == sel %}
+<dialog id="dm-care-sel" class="o-dialog dm-dialog" aria-labelledby="dm-care-sel-t" open data-autoopen>
+  <div class="o-dialog-head"><div class="o-dialog-title" id="dm-care-sel-t">{{ u.title }}</div>
+    <a class="o-dialog-close" href="?" aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</a></div>
+  <div class="o-dialog-body">
+    <p class="dm-meta">{% if about(u) %}<span>{{ about(u) }}</span>{% endif %}{% if u.next_due %}<span>{{ t('domus.care.next', day=day(u.next_due)) }}</span>{% endif %}{% if u.last_done %}<span>{{ t('domus.care.last', day=day(u.last_done)) }}</span>{% endif %}</p>
+    {% if place.can_edit %}
+    <form method="post" action="{{ app_base }}/p/{{ place.id }}/upkeep/{{ u.id }}/done" enctype="multipart/form-data" data-fetch class="dm-done-form">{{ csrf_field() }}
+      <input type="hidden" name="next" value="/p/{{ place.id }}/care">
+      <div class="dm-row3">
+        <label class="o-field"><span class="o-label">{{ t('domus.care.done_on') }}</span><input class="o-input" type="date" name="day" value="{{ today.isoformat() }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('domus.care.who') }}</span><input class="o-input" name="who" maxlength="80"></label>
+        <label class="o-field"><span class="o-label">{{ t('domus.care.cost') }}</span><input class="o-input" name="cost" inputmode="decimal" placeholder="0,00"></label>
+      </div>
+      <label class="o-field"><span class="o-label">{{ t('domus.care.invoice') }}</span><input class="o-input" type="file" name="paper" accept="application/pdf,image/*,.heic"></label>
+      <button class="o-btn o-btn--primary dm-self-start" type="submit">{{ icon('check', 16) }}{{ t('domus.care.done_full') }}</button>
+    </form>
+    <details class="dm-details"><summary>{{ icon('pencil', 14) }}{{ t('domus.edit') }}</summary>
+      <form method="post" action="{{ app_base }}/p/{{ place.id }}/upkeep/{{ u.id }}" data-fetch class="dm-stack">{{ csrf_field() }}
+        {{ upkeep_form(u) }}
+        <div class="dm-actions"><button class="o-btn o-btn--primary" type="submit">{{ t('domus.save') }}</button>
+          <button class="o-btn o-btn--ghost dm-danger" type="submit" name="delete" value="1" data-confirm="{{ t('domus.care.delete_confirm') }}">{{ icon('trash-2', 14) }}{{ t('domus.delete') }}</button></div>
+      </form></details>
+    {% endif %}
+    {% if can_task %}
+    <form method="post" action="{{ app_base }}/p/{{ place.id }}/upkeep/{{ u.id }}/task" data-fetch class="dm-inline-form">{{ csrf_field() }}
+      <input class="o-input" name="title" maxlength="120" placeholder="{{ t('domus.task.title', title=u.title) }}">
+      <button class="o-btn o-btn--sm" type="submit" data-testid="make-task">{{ icon('list-todo', 14) }}{{ t('domus.care.task') }}</button></form>
+    {% endif %}
+  </div>
+</dialog>
+{% endfor %}
+
+{% if place.can_edit %}
+{% call dialog('dm-care-add', t('domus.care.add'), app_base ~ '/p/' ~ place.id ~ '/upkeep', t('domus.care.add_btn'), auto=open_add, testid='care-save') %}
+  {% if templates %}
+  <fieldset class="dm-fieldset"><legend class="o-label">{{ t('domus.care.templates') }}</legend>
+    <div class="dm-templates">{% for key, val in templates %}<label class="dm-tpl"><input type="checkbox" name="tpl[]" value="{{ key }}" data-testid="tpl-{{ key }}"><span>{{ t('domus.tpl.' ~ key) }} · {{ t('domus.care.every', n=val[0]) }}{% if val[1] %} · {{ t('domus.care.required') }}{% endif %}</span></label>{% endfor %}</div>
+    <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.care.templates_hint') }}</p>
+  </fieldset>
+  <p class="o-label">{{ t('domus.care.or_own') }}</p>
+  {% endif %}
+  {{ upkeep_form(None) }}
+{% endcall %}
+{% call dialog('dm-care-repair', t('domus.care.repair'), app_base ~ '/p/' ~ place.id ~ '/interventions', t('domus.care.note_btn'), multipart=True, auto=open_repair) %}
+  <label class="o-field"><span class="o-label">{{ t('domus.care.what') }}</span><input class="o-input" name="title" maxlength="120" required placeholder="{{ t('domus.care.what_ph') }}"></label>
+  <input type="hidden" name="kind" value="repair">
+  <label class="o-field"><span class="o-label">{{ t('domus.care.about') }}</span>
+    <select class="o-select" name="item_id"><option value="">{{ t('domus.about.place') }}</option>{% for i in data['items'] if i.kind == 'thing' %}<option value="{{ i.id }}"{% if add_item == i.id %} selected{% endif %}>{{ i.name }}</option>{% endfor %}</select></label>
+  <div class="dm-row3">
+    <label class="o-field"><span class="o-label">{{ t('domus.care.done_on') }}</span><input class="o-input" type="date" name="day" value="{{ today.isoformat() }}"></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.care.who') }}</span><input class="o-input" name="who" maxlength="80"></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.care.cost') }}</span><input class="o-input" name="cost" inputmode="decimal" placeholder="0,00"></label>
+  </div>
+  <label class="o-field"><span class="o-label">{{ t('domus.care.invoice') }}</span><input class="o-input" type="file" name="paper" accept="application/pdf,image/*,.heic"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.notes') }}</span><input class="o-input" name="notes" maxlength="2000"></label>
+{% endcall %}
+{% endif %}
+{% endblock %}

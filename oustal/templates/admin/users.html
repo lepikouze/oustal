@@ -1,0 +1,81 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<div class="o-row-split">
+  <p class="o-help">{{ t('admin.users.help') }}</p>
+  <button type="button" class="o-btn o-btn--primary o-btn--sm" data-dialog="dlg-create-user">{{ icon('plus', 16) }}{{ t('admin.users.create') }}</button>
+</div>
+<div class="o-table-wrap">
+  <table class="o-table">
+    <thead><tr><th>{{ t('admin.users.col.user') }}</th><th>{{ t('admin.users.col.role') }}</th><th class="o-hide-sm">{{ t('admin.users.col.status') }}</th><th class="o-hide-sm">{{ t('admin.users.col.signin') }}</th><th class="o-hide-sm">{{ t('admin.users.col.seen') }}</th><th><span class="o-sr">{{ t('admin.users.col.actions') }}</span></th></tr></thead>
+    <tbody>
+    {% for p in people %}
+      <tr data-user="{{ p.username }}">
+        <td><div class="o-person">{{ avatar(p) }}<div class="o-grow-min"><div class="o-user-name"><span>{{ p.name }}</span>{% if p.id == user.id %}<span class="o-tag">{{ t('admin.users.you') }}</span>{% endif %}</div><div class="o-user-mail">@{{ p.username }}{% if p.email %} · {{ p.email }}{% endif %}</div></div></div></td>
+        <td>{% if p.is_admin %}<span class="o-badge-role">{{ t('role.admin') }}</span>{% else %}<span class="o-muted">{{ t('role.member') }}</span>{% endif %}</td>
+        <td class="o-hide-sm">{% if p.active %}<span class="o-chip o-chip--ok">{{ icon('circle-check', 12) }}{{ t('admin.users.active') }}</span>{% else %}<span class="o-chip">{{ t('admin.users.disabled') }}</span>{% endif %}</td>
+        <td class="o-muted o-hide-sm">{% if p.local %}{{ t('admin.users.local') }}{% endif %}{% if p.local and p.oidc_sub %} + {% endif %}{% if p.oidc_sub %}SSO{% endif %}{% if not p.local and not p.oidc_sub %}{{ t('admin.users.sso_pending') }}{% endif %}</td>
+        <td class="o-muted o-small o-hide-sm">{{ ago(p.last_seen_at) if p.last_seen_at else '—' }}</td>
+        <td><button type="button" class="o-iconbtn" data-dialog="dlg-user-{{ p.id }}" title="{{ t('action.edit') }}" aria-label="{{ t('action.edit') }} {{ p.name }}">{{ icon('pencil', 16) }}</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<dialog id="dlg-create-user" class="o-dialog o-dialog--md" aria-labelledby="dlg-create-title">
+  <form method="post" action="/admin/users/create">
+    {{ csrf_field() }}
+    <div class="o-dialog-head"><div><div class="o-dialog-title" id="dlg-create-title">{{ t('admin.users.create') }}</div><p class="o-dialog-desc">{{ t('admin.users.create.desc') }}</p></div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('field.username') }}</span><input class="o-input" name="username" required autocomplete="off"></label>
+        <label class="o-field"><span class="o-label">{{ t('field.display_name') }}</span><input class="o-input" name="display_name"></label>
+      </div>
+      <label class="o-field"><span class="o-label">{{ t('field.email') }}</span><input class="o-input" type="email" name="email"><span class="o-help">{{ t('admin.users.email.help') }}</span></label>
+      <label class="o-field"><span class="o-label">{{ t('field.password') }}</span><input class="o-input" type="password" name="password" autocomplete="new-password" data-pw-rules="create-rules"><span class="o-help">{{ t('admin.users.password.help') }}</span></label>
+      {{ pw_rules('create-rules') }}
+      <label class="o-check"><input type="checkbox" name="must_change" value="1" checked><span>{{ t('admin.users.must_change') }}</span></label>
+      <div class="o-field"><span class="o-label">{{ t('admin.users.col.role') }}</span>
+        <label class="o-check"><input type="radio" name="role" value="member" checked><span><b>{{ t('role.member') }}</b><br><span class="o-help">{{ t('role.member.desc') }}</span></span></label>
+        <label class="o-check"><input type="radio" name="role" value="admin"><span><b>{{ t('role.admin') }}</b><br><span class="o-help">{{ t('role.admin.desc') }}</span></span></label>
+      </div>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button class="o-btn o-btn--primary" type="submit">{{ t('admin.users.create') }}</button></div>
+  </form>
+</dialog>
+
+{% for p in people %}
+<dialog id="dlg-user-{{ p.id }}" class="o-dialog o-dialog--md" aria-labelledby="dlg-user-{{ p.id }}-title">
+  <form method="post" action="/admin/users/{{ p.id }}">
+    {{ csrf_field() }}
+    <div class="o-dialog-head"><div><div class="o-dialog-title" id="dlg-user-{{ p.id }}-title">{{ t('admin.users.edit', name=p.name) }}</div><p class="o-dialog-desc">@{{ p.username }}</p></div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('field.display_name') }}</span><input class="o-input" name="display_name" value="{{ p.display_name }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('field.email') }}</span><input class="o-input" type="email" name="email" value="{{ p.email }}"></label>
+      </div>
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('admin.users.col.role') }}</span>
+          <select class="o-select" name="role"><option value="member"{% if p.role == 'member' %} selected{% endif %}>{{ t('role.member') }}</option><option value="admin"{% if p.role == 'admin' %} selected{% endif %}>{{ t('role.admin') }}</option></select></label>
+        <label class="o-check o-row-split"><span>{{ t('admin.users.active') }}</span><input class="o-switch" type="checkbox" role="switch" name="active" value="1"{% if p.active %} checked{% endif %}></label>
+      </div>
+      <label class="o-field"><span class="o-label">{{ t('admin.users.new_password') }}</span><input class="o-input" type="password" name="password" autocomplete="new-password" placeholder="{{ t('admin.users.new_password.placeholder') }}"></label>
+      <label class="o-check"><input type="checkbox" name="must_change" value="1"><span>{{ t('admin.users.must_change') }}</span></label>
+    </div>
+    <div class="o-dialog-foot">
+      <button class="o-btn o-btn--ghost o-btn--sm" type="submit" name="action" value="signout">{{ icon('log-out', 16) }}{{ t('admin.users.signout') }}</button>
+      {% if p.oidc_sub %}<button class="o-btn o-btn--ghost o-btn--sm" type="submit" name="action" value="unlink">{{ t('admin.users.unlink') }}</button>{% endif %}
+      <span class="o-grow-min o-spacer"></span>
+      <button type="button" class="o-btn o-btn--sm" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" name="action" value="save">{{ t('action.save') }}</button>
+    </div>
+  </form>
+  {% if p.id != user.id %}
+  <form method="post" action="/admin/users/{{ p.id }}" class="o-dialog-foot" data-confirm="{{ t('admin.users.delete.confirm', name=p.name) }}" data-confirm-detail="{{ t('admin.users.delete.detail') }}" data-confirm-label="{{ t('action.delete') }}">
+    {{ csrf_field() }}<button class="o-btn o-btn--ghost o-btn--sm o-btn--danger-text" type="submit" name="action" value="delete">{{ icon('trash-2', 16) }}{{ t('admin.users.delete') }}</button></form>
+  {% endif %}
+</dialog>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{#- An installed app's full user-facing history, inside the app's frame (its ⋯ menu → "Nouveautés"). -#}
+{% extends "app_shell.html" %}
+{% from "partials/ui.html" import news_list, empty with context %}
+{% block app_content %}
+<div class="o-page o-page--narrow" data-news-page="{{ app.id }}">
+  <div class="o-news-intro">
+    <h1 class="o-h2">{{ t('news.app_title', name=app.name) }}</h1>
+    <p class="o-muted o-small">{{ t('news.installed', version=app.version) }}</p>
+  </div>
+  {% if releases %}{{ news_list(releases) }}
+  {% else %}{{ empty('sparkles', t('news.none'), t('news.none.desc')) }}{% endif %}
+</div>
+{% endblock %}

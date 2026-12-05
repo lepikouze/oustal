@@ -1,0 +1,22 @@
+{#- The list part of the editor: open items (sub-items indented), the add row, then the ticked ones folded away. -#}
+{% from "@notes/_macros.html" import item_row, hidden_csrf with context %}
+{% set n = e.note %}
+{% set locked = n.trashed or (mode == 'note' and not n.can_edit) %}
+<div class="nt-items" data-items>
+  <div class="nt-item-list" data-open-items>
+    {% for it in e.open %}{{ item_row(it, n.id, mode, locked) }}{% endfor %}
+  </div>
+  {% if not locked %}
+  <form class="nt-additem" method="post" action="{{ app_base }}/n/{{ n.id }}/items" data-additem>
+    {{ hidden_csrf('/n/' ~ n.id) }}
+    <span class="nt-additem-plus" aria-hidden="true">{{ icon('plus', 16) }}</span>
+    <input class="nt-additem-input" name="text" maxlength="1000" autocomplete="off" placeholder="{{ t('notes.item.placeholder') }}" aria-label="{{ t('notes.item.placeholder') }}" data-add-item>
+  </form>
+  {% endif %}
+  <details class="nt-ticked" data-ticked{% if n.ticked_open %} open{% endif %}{% if not e.ticked %} hidden{% endif %}>
+    <summary>{{ icon('chevron-down', 16, 'nt-ticked-i') }}<span data-ticked-count>{{ t('notes.ticked_n', n=e.ticked|length) }}</span></summary>
+    <div class="nt-item-list" data-ticked-items>
+      {% for it in e.ticked %}{{ item_row(it, n.id, mode, locked) }}{% endfor %}
+    </div>
+  </details>
+</div>

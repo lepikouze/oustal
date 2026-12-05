@@ -1,0 +1,23 @@
+{% extends "@trips/_base.html" %}
+{% from "partials/ui.html" import empty with context %}
+{% from "@trips/_macros.html" import head as trip_head with context %}
+{% block trips %}
+<div class="tp-page">
+  {{ trip_head(trip, data, head) }}
+  <h2 class="tp-h2">{{ icon('list-checks', 18) }}{{ t('trips.check.title') }}</h2>
+  <p class="tp-hint">{{ t('trips.check.hint') }}</p>
+  {% if rows %}
+  <ul class="tp-checklist" data-testid="checks">
+    {% for c in rows %}
+    <li class="tp-check-row tp-check-row--{{ c.severity }}" data-kind="{{ c.kind }}">
+      <span class="tp-check-icon">{{ icon({'error': 'triangle-alert', 'warning': 'circle-alert'}.get(c.severity, 'info'), 16) }}</span>
+      <span class="tp-grow">{{ c.text }}</span>
+      <a class="o-btn o-btn--sm o-btn--ghost" href="{{ app_base }}{{ c.link }}">{{ t('trips.check.see') }}{{ icon('chevron-right', 14) }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  {% call empty('circle-check', t('trips.check.all_good'), t('trips.check.all_good_desc')) %}{% endcall %}
+  {% endif %}
+</div>
+{% endblock %}

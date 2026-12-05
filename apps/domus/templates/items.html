@@ -1,0 +1,68 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@domus/_macros.html" import item_fields, item_row with context %}
+{% block domus %}
+<div class="dm-page">
+  <form class="dm-filters" method="get" action="" role="search" data-autofilter>
+    <label class="dm-filter-q">{{ icon('filter', 14) }}<input class="o-input dm-sel-sm" type="search" name="q" value="{{ filters.q }}" placeholder="{{ t('domus.items.filter_ph') }}" aria-label="{{ t('domus.items.filter_ph') }}" data-testid="items-q"></label>
+    {% if not every %}
+    <select class="o-select dm-sel-sm" name="room" aria-label="{{ t('domus.field.room') }}" data-autosubmit><option value="">{{ t('domus.items.all_rooms') }}</option>
+      {% for r in data.rooms %}<option value="{{ r.id }}"{% if filters.room == r.id|string %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
+    {% endif %}
+    <select class="o-select dm-sel-sm" name="cat" aria-label="{{ t('domus.field.category') }}" data-autosubmit><option value="">{{ t('domus.items.all_cats') }}</option>
+      {% for c in categories %}<option value="{{ c }}"{% if filters.cat == c %} selected{% endif %}>{{ t('domus.cat.' ~ c) }}</option>{% endfor %}</select>
+    <select class="o-select dm-sel-sm" name="w" aria-label="{{ t('domus.items.warranty') }}" data-autosubmit data-testid="items-w"><option value="">{{ t('domus.items.any_warranty') }}</option>
+      {% for w, label in (('running', t('domus.items.w_running')), ('ended', t('domus.items.w_ended')), ('no_invoice', t('domus.items.w_no_invoice'))) %}<option value="{{ w }}"{% if filters.w == w %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label class="o-check dm-small"><input type="checkbox" name="all" value="1"{% if every %} checked{% endif %} data-autosubmit>{{ t('domus.items.every_place') }}</label>
+    {% if filters.tag %}<input type="hidden" name="tag" value="{{ filters.tag }}">{% endif %}
+    <noscript><button class="o-btn o-btn--sm" type="submit">{{ t('domus.ok') }}</button></noscript>
+  </form>
+  {% if used_tags %}
+  <div class="dm-chips" role="group" aria-label="{{ t('domus.tags') }}">
+    <a class="dm-filter{% if not filters.tag %} is-on{% endif %}" href="?{{ no_tag }}">{{ t('domus.all') }}</a>
+    {% for tg in used_tags %}<a class="dm-filter o-tagc-{{ tg.tone }}{% if filters.tag == tg.id|string %} is-on{% endif %}" href="?tag={{ tg.id }}{% if every %}&all=1{% endif %}"><span class="o-tagdot"></span>{{ tg.name }}</a>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if rows %}
+  <p class="dm-muted dm-small">{{ t('domus.items.count', n=rows|length) }}{% if every %} · {{ t('domus.items.every_place') }}{% endif %}</p>
+  <ul class="dm-list" data-testid="items">
+    {% for it in rows %}{{ item_row(it, it.pid, cat_icon, where=(it.place_emoji ~ ' ' if every else '') ~ it.where, alert=it.wstate == 'soon') }}{% endfor %}
+  </ul>
+  {% elif data['items'] or every %}
+  {% call empty('search-x', t('domus.items.none_title'), t('domus.items.none_desc')) %}<a class="o-btn" href="?">{{ t('domus.items.clear') }}</a>{% endcall %}
+  {% else %}
+  {% call empty('package', t('domus.items.empty_title'), t('domus.items.empty_desc')) %}
+    {% if place.can_edit %}<button type="button" class="o-btn o-btn--primary" data-dialog="dm-item-add">{{ icon('plus', 16) }}{{ t('domus.item.add') }}</button>{% endif %}
+  {% endcall %}
+  {% endif %}
+  {% if place.can_edit %}<button type="button" class="o-btn dm-phone dm-self-start" data-dialog="dm-item-add">{{ icon('plus', 16) }}{{ t('domus.item.add') }}</button>{% endif %}
+</div>
+
+{% if place.can_edit %}
+<dialog id="dm-item-add" class="o-dialog dm-dialog dm-dialog--wide" aria-labelledby="dm-item-add-title"{% if open_add %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ app_base }}/p/{{ place.id }}/items" enctype="multipart/form-data" data-fetch data-item-form>
+    {{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="dm-item-add-title">{{ t('domus.item.add') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      {% if ai_ok %}
+      <div class="dm-ai-read">
+        <label class="o-btn dm-file-btn" data-testid="ai-read">{{ icon('scan-text', 16) }}{{ t('domus.ai.read_btn') }}
+          <input type="file" accept="application/pdf,image/*,.heic" data-ai-read="{{ app_base }}/p/{{ place.id }}/ai/read"></label>
+        <span class="dm-muted dm-small" data-ai-status aria-live="polite">{{ t('domus.ai.read_hint') }}</span>
+      </div>
+      {% endif %}
+      <div data-papers></div>
+      {{ item_fields(None, data, categories, prefill=prefill, room_id=add_room, spot_id=add_spot) }}
+      <label class="o-field"><span class="o-label">{{ t('domus.item.attach') }}</span>
+        <input class="o-input" type="file" name="paper" accept="application/pdf,image/*,.heic" multiple data-plain-paper></label>
+    </div>
+    <div class="o-dialog-foot">
+      <label class="o-check dm-small dm-grow"><input type="checkbox" name="stay" value="1">{{ t('domus.item.stay') }}</label>
+      <button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit" data-busy-label="{{ t('domus.busy') }}" data-testid="item-save">{{ t('domus.item.save') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

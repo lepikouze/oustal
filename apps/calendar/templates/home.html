@@ -1,0 +1,266 @@
+{% extends "@calendar/_base.html" %}
+{% from "@calendar/_macros.html" import chip, csrf_field, color_choices with context %}
+{% block calendar %}
+{% set base_q = '?view=' ~ cv.view %}
+<div class="cal-app">
+  <aside class="cal-side" id="cal-side" aria-label="{{ t('cal.side') }}">
+    {#- Mini month -#}
+    <div class="cal-mini">
+      <div class="cal-mini-head">
+        <span class="cal-mini-title">{{ cv.mini.title }}</span>
+        <a class="cal-iconbtn" href="{{ app_base }}/{{ base_q }}&d={{ cv.mini.prev }}" aria-label="{{ t('cal.prev_month') }}" title="{{ t('cal.prev_month') }}">{{ icon('chevron-left', 16) }}</a>
+        <a class="cal-iconbtn" href="{{ app_base }}/{{ base_q }}&d={{ cv.mini.next }}" aria-label="{{ t('cal.next_month') }}" title="{{ t('cal.next_month') }}">{{ icon('chevron-right', 16) }}</a>
+      </div>
+      <div class="cal-mini-grid">
+        {% for h in cv.mini.heads %}<span class="cal-mini-h">{{ h }}</span>{% endfor %}
+        {% for week in cv.mini.weeks %}{% for c in week %}<a class="cal-mini-d{% if not c.in_month %} is-out{% endif %}{% if c.is_today %} is-today{% endif %}{% if c.selected %} is-sel{% endif %}" href="{{ app_base }}/{{ base_q }}&d={{ c.iso }}">{{ c.day }}</a>{% endfor %}{% endfor %}
+      </div>
+    </div>
+
+    {#- Calendars -#}
+    <div class="cal-side-sec">
+      <div class="cal-side-head"><span>{{ t('cal.my_calendars') }}</span>
+        <button type="button" class="cal-iconbtn" data-dialog="cal-newcal" aria-label="{{ t('cal.new_calendar') }}" title="{{ t('cal.new_calendar') }}">{{ icon('plus', 16) }}</button></div>
+      <ul class="cal-callist" data-region id="cal-callist">
+        {% for c in calendars %}
+        <li class="cal-calrow" data-calendar="{{ c.id }}">
+          <form method="post" action="{{ app_base }}/c/{{ c.id }}/hidden" class="cal-calcheck" data-autosubmit>
+            {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><input type="hidden" name="hidden" value="{{ '0' if c.hidden else '1' }}">
+            <button type="submit" class="cal-check {{ c.color_class }}" aria-pressed="{{ 'false' if c.hidden else 'true' }}" aria-label="{{ t('cal.show_calendar', name=c.display_name) }}">{{ icon('check', 12) }}</button>
+          </form>
+          <span class="cal-calname cal-ellipsis" title="{{ c.display_name }}">{{ c.display_name }}</span>
+          {% if c.kind in ('caldav', 'google', 'ics') %}
+            {%- set si = sync_info.get(c.id) -%}
+            {%- set tip = t('cal.kind.' ~ c.kind) ~ ((' · ' ~ ago(si.last)) if si and si.last else '') -%}
+            {%- if si -%}
+            <form method="post" action="{{ app_base }}/c/{{ c.id }}/sync" class="cal-calsync" data-cal-sync>
+              {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}">
+              <button type="submit" class="cal-calkind cal-calkind--btn" title="{{ tip }} · {{ t('cal.sync_click') }}" aria-label="{{ t('cal.sync_calendar', name=c.display_name) }}">{{ icon('rss' if c.kind == 'ics' else 'refresh-cw', 12) }}</button>
+            </form>
+            {%- else -%}<span class="cal-calkind" title="{{ tip }}">{{ icon('rss' if c.kind == 'ics' else 'refresh-cw', 12) }}</span>{%- endif -%}
+          {% elif c.shared %}<span class="cal-calkind" title="{{ t('cal.shared_badge') }}">{{ icon('users', 12) }}</span>{% endif %}
+          {% if c.last_error and c.last_error != 'gone' %}<span class="cal-calwarn" title="{{ c.last_error }}">{{ icon('triangle-alert', 12) }}</span>{% endif %}
+          <button type="button" class="cal-iconbtn cal-calmore" popovertarget="cal-calmenu-{{ c.id }}" aria-label="{{ t('cal.calendar_menu', name=c.display_name) }}">{{ icon('ellipsis', 16) }}</button>
+          <div id="cal-calmenu-{{ c.id }}" popover class="o-menu" data-placement="bottom-end" role="menu">
+            {% if c.can_edit %}<a class="o-menu-row" role="menuitem" href="{{ app_base }}/new?calendar_id={{ c.id }}">{{ icon('plus', 16) }}{{ t('cal.new_event_here') }}</a>{% endif %}
+            {% if c.is_owner %}
+            <button type="button" class="o-menu-row" role="menuitem" data-dialog="cal-edit-{{ c.id }}">{{ icon('pencil', 16) }}{{ t('cal.edit_calendar') }}</button>
+            {% if c.kind != 'ics' %}<button type="button" class="o-menu-row" role="menuitem" data-dialog="cal-share-{{ c.id }}">{{ icon('share-2', 16) }}{{ t('cal.share') }}</button>{% endif %}
+            {% if not c.is_default %}
+            <div class="o-menu-sep"></div>
+            <form method="post" action="{{ app_base }}/c/{{ c.id }}/delete" data-confirm="{{ t('cal.delete_calendar_q', name=c.display_name) }}" data-confirm-detail="{{ t('cal.delete_calendar_detail') }}" data-confirm-label="{{ t('cal.delete') }}">
+              {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}">
+              <button type="submit" class="o-menu-row o-menu-row--danger" role="menuitem">{{ icon('trash-2', 16) }}{{ t('cal.delete_calendar') }}</button></form>
+            {% endif %}
+            {% else %}
+            <div class="o-menu-label">{{ t('cal.shared_by', name=c.owner_name) }} · {{ t('cal.role.' ~ c.role) }}</div>
+            <form method="post" action="{{ app_base }}/c/{{ c.id }}/leave" data-confirm="{{ t('cal.leave_q', name=c.display_name) }}" data-confirm-label="{{ t('cal.leave') }}">
+              {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}">
+              <button type="submit" class="o-menu-row" role="menuitem">{{ icon('log-out', 16) }}{{ t('cal.leave') }}</button></form>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      <button type="button" class="cal-side-link" data-dialog="cal-newgroup">{{ icon('plus', 16) }}{{ t('cal.new_shared_calendar') }}</button>
+      {% set own = calendars | selectattr('is_default') | selectattr('is_owner') | first %}
+      {% if own %}<button type="button" class="cal-side-link" data-dialog="cal-share-{{ own.id }}">{{ icon('share-2', 16) }}{{ t('cal.share_my_calendar') }}</button>{% endif %}
+    </div>
+
+    {#- Labels: the person's tags, common to every app (decision 13) -#}
+    <div class="cal-side-sec">
+      <div class="cal-side-head"><span>{{ t('cal.labels') }}</span></div>
+      <ul class="cal-callist">
+        {% for tag in tags %}
+        <li class="cal-calrow">
+          <form method="post" action="{{ app_base }}/labels/{{ tag.id }}/toggle" class="cal-calcheck">
+            {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}">
+            <button type="submit" class="cal-check cal-check--round o-tagc-{{ tag.tone }}" aria-pressed="{{ 'false' if tag.id in prefs.hidden_tags else 'true' }}" aria-label="{{ t('cal.show_label', name=tag.name) }}">{{ icon('check', 12) }}</button>
+          </form>
+          <span class="cal-calname cal-ellipsis">{{ tag.name }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <details class="cal-newlabel">
+        <summary class="cal-side-link">{{ icon('plus', 16) }}{{ t('cal.new_label') }}</summary>
+        <form method="post" action="{{ app_base }}/labels" class="cal-inline-form">
+          {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}">
+          <input class="o-input o-input--sm" name="name" maxlength="40" required placeholder="{{ t('cal.label_name') }}" aria-label="{{ t('cal.label_name') }}">
+          <button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('cal.add') }}</button>
+        </form>
+      </details>
+    </div>
+
+    {#- Also show -#}
+    <div class="cal-side-sec">
+      <div class="cal-side-head"><span>{{ t('cal.also_show') }}</span></div>
+      {% if tasks_on %}
+      <form method="post" action="{{ app_base }}/prefs" class="cal-toggle" data-autosubmit>
+        {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><input type="hidden" name="show_tasks_sent" value="1">
+        <label class="cal-toggle-row">{{ icon('circle-check', 16) }}<span class="cal-grow">{{ t('cal.tasks') }}</span>
+          <input type="checkbox" class="o-switch" name="show_tasks" value="1"{% if prefs.show_tasks %} checked{% endif %}></label>
+        <button class="o-btn o-btn--sm cal-nojs" type="submit">{{ t('cal.apply') }}</button>
+      </form>
+      {% endif %}
+      {% if meals_on %}
+      <form method="post" action="{{ app_base }}/prefs" class="cal-toggle" data-autosubmit>
+        {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><input type="hidden" name="show_meals_sent" value="1">
+        <label class="cal-toggle-row">{{ icon('utensils', 16) }}<span class="cal-grow">{{ t('cal.meals') }}</span>
+          <input type="checkbox" class="o-switch" name="show_meals" value="1"{% if prefs.show_meals %} checked{% endif %} data-meals-switch></label>
+        <button class="o-btn o-btn--sm cal-nojs" type="submit">{{ t('cal.apply') }}</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ app_base }}/prefs" class="cal-toggle" data-autosubmit>
+        {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><input type="hidden" name="holidays_on" value="0">
+        <label class="cal-toggle-row">{{ icon('party-popper', 16) }}<span class="cal-grow">{{ t('cal.holidays') }}</span>
+          <input type="checkbox" class="o-switch" name="holidays_on" value="1"{% if prefs.holidays %} checked{% endif %}></label>
+        {% if prefs.holidays %}
+        <select class="o-select o-select--sm" name="holidays" aria-label="{{ t('cal.holidays_country') }}">
+          {% for code, name in countries %}<option value="{{ code }}"{% if code == prefs.holidays %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        <button class="o-btn o-btn--sm cal-nojs" type="submit">{{ t('cal.apply') }}</button>
+      </form>
+      <form method="post" action="{{ app_base }}/prefs" class="cal-toggle" data-autosubmit>
+        {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><input type="hidden" name="tz2_on" value="0">
+        <label class="cal-toggle-row">{{ icon('globe', 16) }}<span class="cal-grow">{{ t('cal.second_tz') }}</span>
+          <input type="checkbox" class="o-switch" name="tz2_on" value="1"{% if prefs.tz2 %} checked{% endif %}></label>
+        {% if prefs.tz2 %}
+        <select class="o-select o-select--sm" name="tz2" aria-label="{{ t('cal.second_tz') }}">
+          {% for z in zones %}<option value="{{ z }}"{% if z == prefs.tz2 %} selected{% endif %}>{{ z }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        <button class="o-btn o-btn--sm cal-nojs" type="submit">{{ t('cal.apply') }}</button>
+      </form>
+    </div>
+    <div class="cal-side-sec cal-side-foot">
+      <button type="button" class="cal-side-link" data-dialog="cal-feed">{{ icon('rss', 16) }}{{ t('cal.subscribe_phone') }}</button>
+      <a class="cal-side-link" href="{{ app_base }}/settings">{{ icon('refresh-cw', 16) }}{{ t('cal.connected') }}</a>
+    </div>
+  </aside>
+
+  <section class="cal-main" aria-label="{{ cv.title }}">
+    <div class="cal-toolbar">
+      <button type="button" class="o-btn o-btn--primary cal-new" data-new-event data-href="{{ app_base }}/new?d={{ cv.iso }}">{{ icon('plus', 16) }}<span>{{ t('cal.new_event') }}</span></button>
+      <a class="o-btn cal-today" href="{{ app_base }}/{{ base_q }}&d={{ today_iso }}">{{ t('cal.today') }}</a>
+      <div class="cal-arrows">
+        <a class="cal-iconbtn cal-iconbtn--lg" href="{{ app_base }}/{{ base_q }}&d={{ cv.prev }}" aria-label="{{ t('cal.prev') }}" title="{{ t('cal.prev') }}" data-key-prev>{{ icon('chevron-left', 18) }}</a>
+        <a class="cal-iconbtn cal-iconbtn--lg" href="{{ app_base }}/{{ base_q }}&d={{ cv.next }}" aria-label="{{ t('cal.next') }}" title="{{ t('cal.next') }}" data-key-next>{{ icon('chevron-right', 18) }}</a>
+      </div>
+      <h1 class="cal-title"><span class="cal-title-long">{{ cv.title }}</span><span class="cal-title-short">{{ cv.title_short }}</span></h1>
+      <button type="button" class="o-btn cal-quickbtn" data-dialog="cal-quick">{{ icon('pencil', 16) }}<span>{{ t('cal.quick_add') }}</span></button>
+      <form class="cal-searchform" method="get" action="{{ app_base }}/search" role="search">
+        <button type="button" class="cal-iconbtn cal-iconbtn--lg" data-search-toggle aria-label="{{ t('cal.search') }}" title="{{ t('cal.search') }}">{{ icon('search', 18) }}</button>
+        <input class="o-input o-input--sm cal-searchinput" name="q" placeholder="{{ t('cal.search_placeholder') }}" aria-label="{{ t('cal.search') }}">
+      </form>
+      <nav class="o-segmented cal-views" aria-label="{{ t('cal.view') }}">
+        {% for name in ['day', 'week', 'month', 'schedule'] %}<a href="{{ app_base }}/?view={{ name }}&d={{ cv.iso }}" class="{% if cv.view == name %}is-current{% endif %}"{% if cv.view == name %} aria-current="page"{% endif %}>{{ t('cal.view.' ~ name) }}</a>{% endfor %}
+      </nav>
+      <details class="cal-viewselect">
+        <summary class="o-btn">{{ t('cal.view.' ~ cv.view) }}{{ icon('chevron-down', 14) }}</summary>
+        <div class="cal-viewselect-menu">{% for name in ['day', 'week', 'month', 'schedule'] %}<a href="{{ app_base }}/?view={{ name }}&d={{ cv.iso }}"{% if cv.view == name %} aria-current="page"{% endif %}>{{ t('cal.view.' ~ name) }}</a>{% endfor %}</div>
+      </details>
+      <button type="button" class="cal-iconbtn cal-iconbtn--lg cal-sidetoggle" data-side-toggle aria-controls="cal-side" aria-expanded="false" aria-label="{{ t('cal.side') }}" title="{{ t('cal.side') }}">{{ icon('panel-left', 18) }}</button>
+    </div>
+    <div class="cal-view cal-view--{{ cv.view }}" id="cal-view" data-region>
+      {% if cv.view in ('day', 'week') %}{% include "@calendar/_view_time.html" %}
+      {% elif cv.view == 'month' %}{% include "@calendar/_view_month.html" %}
+      {% else %}{% include "@calendar/_view_schedule.html" %}{% endif %}
+    </div>
+  </section>
+</div>
+<button type="button" class="cal-fab" data-new-event data-href="{{ app_base }}/new?d={{ cv.iso }}" aria-label="{{ t('cal.new_event') }}">{{ icon('plus', 22) }}</button>
+
+{#- New calendar (only for me) -#}
+<dialog id="cal-newcal" class="o-dialog cal-dialog cal-dialog--small" aria-labelledby="cal-newcal-title">
+  <form method="post" action="{{ app_base }}/c/new">
+    {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="cal-newcal-title">{{ t('cal.new_calendar') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('cal.name') }}</span><input class="o-input" name="name" maxlength="80" required placeholder="{{ t('cal.name_placeholder_own') }}"></label>
+      <div class="o-field"><span class="o-label">{{ t('cal.colour') }}</span>{{ color_choices('color', palette[2]) }}</div>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button class="o-btn o-btn--primary" type="submit">{{ t('cal.create') }}</button></div>
+  </form>
+</dialog>
+
+{#- New shared calendar (Family): members can add and change events, everyone gets its reminders -#}
+<dialog id="cal-newgroup" class="o-dialog cal-dialog cal-dialog--small" aria-labelledby="cal-newgroup-title">
+  <form method="post" action="{{ app_base }}/c/new">
+    {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><input type="hidden" name="group" value="1">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="cal-newgroup-title">{{ t('cal.new_shared_calendar') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('cal.name') }}</span><input class="o-input" name="name" maxlength="80" required placeholder="{{ t('cal.name_placeholder') }}"></label>
+      <div class="o-field"><span class="o-label">{{ t('cal.colour') }}</span>{{ color_choices('color', palette[0]) }}</div>
+      <div class="o-field"><span class="o-label">{{ t('cal.people_edit') }}</span>
+        {% if people %}<div class="cal-people">{% for p in people %}<div class="cal-person cal-person--role"><label class="cal-person-pick"><input type="checkbox" name="share[]" value="{{ p.id }}"><span class="cal-avatar">{{ p.initials }}</span><span class="cal-grow">{{ p.name }} <span class="cal-muted">@{{ p.username }}</span></span></label>
+          <select class="o-select o-select--sm cal-role" name="role_{{ p.id }}" aria-label="{{ t('cal.they_can', name=p.name) }}"><option value="edit" selected>{{ t('cal.role.edit') }}</option><option value="read">{{ t('cal.role.read') }}</option></select></div>{% endfor %}</div>
+        {% else %}<div class="cal-nobody">{{ t('cal.nobody') }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button class="o-btn o-btn--primary" type="submit">{{ t('cal.create') }}</button></div>
+  </form>
+</dialog>
+
+{#- Per calendar the owner can change: edit and share -#}
+{% for c in calendars if c.is_owner %}
+<dialog id="cal-edit-{{ c.id }}" class="o-dialog cal-dialog cal-dialog--small" aria-labelledby="cal-edit-title-{{ c.id }}">
+  <form method="post" action="{{ app_base }}/c/{{ c.id }}">
+    {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="cal-edit-title-{{ c.id }}">{{ t('cal.edit_calendar') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('cal.name') }}</span><input class="o-input" name="name" maxlength="80" value="{{ c.name }}" placeholder="{{ c.display_name }}"{% if not c.is_default %} required{% endif %}></label>
+      <div class="o-field"><span class="o-label">{{ t('cal.colour') }}</span>{{ color_choices('color', palette[c.color_class[3:]|int]) }}</div>
+      {% if c.kind in ('caldav', 'google', 'ics') %}<p class="cal-hint">{{ t('cal.synced_note') }}</p>{% endif %}
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button class="o-btn o-btn--primary" type="submit">{{ t('cal.save') }}</button></div>
+  </form>
+</dialog>
+{% if c.kind != 'ics' %}
+<dialog id="cal-share-{{ c.id }}" class="o-dialog cal-dialog cal-dialog--small" aria-labelledby="cal-share-title-{{ c.id }}">
+  <form method="post" action="{{ app_base }}/c/{{ c.id }}/share">
+    {{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="cal-share-title-{{ c.id }}">{{ t('cal.share_my_calendar') if c.is_default else t('cal.share_named', name=c.display_name) }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <p class="cal-help">{{ t('cal.share_help_own', name=user.name) if c.is_default else (t('cal.share_help_group') if c.is_group else t('cal.share_help')) }}</p>
+      {% if people %}
+      <div class="cal-sharelist">
+        {% for p in people %}
+        <div class="cal-sharerow"><span class="cal-avatar">{{ p.initials }}</span><span class="cal-grow">{{ p.name }} <span class="cal-muted">@{{ p.username }}</span></span>
+          <select class="o-select o-select--sm" name="role_{{ p.id }}" aria-label="{{ t('cal.they_can', name=p.name) }}" data-share-role="{{ p.id }}">
+            <option value="">{{ t('cal.role.none') }}</option>
+            {% for r in ['busy', 'read', 'edit'] %}<option value="{{ r }}"{% if share_roles.get(c.id, {}).get(p.id) == r %} selected{% endif %}>{{ t('cal.role.' ~ r) }}</option>{% endfor %}
+          </select></div>
+        {% endfor %}
+      </div>
+      <ul class="cal-rolehelp"><li><strong>{{ t('cal.role.busy') }}</strong> — {{ t('cal.role.busy_help') }}</li><li><strong>{{ t('cal.role.read') }}</strong> — {{ t('cal.role.read_help') }}</li><li><strong>{{ t('cal.role.edit') }}</strong> — {{ t('cal.role.edit_help') }}</li></ul>
+      {% else %}<div class="cal-nobody">{{ t('cal.nobody') }}</div>{% endif %}
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button class="o-btn o-btn--primary" type="submit"{% if not people %} disabled{% endif %}>{{ t('cal.share_save') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endfor %}
+
+{#- Subscribe link for a phone's calendar app (read-only) -#}
+<dialog id="cal-feed" class="o-dialog cal-dialog cal-dialog--small" aria-labelledby="cal-feed-title">
+  <div class="o-dialog-head"><div class="o-dialog-title" id="cal-feed-title">{{ t('cal.subscribe_phone') }}</div>
+    <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+  <div class="o-dialog-body">
+    <p class="cal-help">{{ t('cal.feed.help') }}</p>
+    {% if feed_url %}
+    <input class="o-input cal-mono" readonly value="{{ feed_url }}" aria-label="{{ t('cal.feed.link') }}" data-select-all>
+    <div class="cal-row-gap">
+      <form method="post" action="{{ app_base }}/feed" data-confirm="{{ t('cal.feed.reset_q') }}" data-confirm-detail="{{ t('cal.feed.reset_detail') }}">{{ csrf_field() }}<input type="hidden" name="reset" value="1"><input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><button class="o-btn o-btn--sm" type="submit">{{ icon('refresh-cw', 14) }}{{ t('cal.feed.reset') }}</button></form>
+      <form method="post" action="{{ app_base }}/feed/delete" data-confirm="{{ t('cal.feed.off_q') }}">{{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><button class="o-btn o-btn--ghost o-btn--sm" type="submit">{{ t('cal.feed.off') }}</button></form>
+    </div>
+    {% else %}
+    <form method="post" action="{{ app_base }}/feed">{{ csrf_field() }}<input type="hidden" name="next" value="/{{ base_q }}&d={{ cv.iso }}"><button class="o-btn o-btn--primary" type="submit">{{ icon('link', 16) }}{{ t('cal.feed.make') }}</button></form>
+    {% endif %}
+  </div>
+</dialog>
+{% endblock %}

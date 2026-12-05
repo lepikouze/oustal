@@ -1,0 +1,29 @@
+{#- A compact row: source initial · title (bold while unread) · pill "N sources" · time / source · one-line extract,
+    then thumbs up, thumbs down, save. The row's link opens the reader (a page without JavaScript, the panel with). -#}
+{% macro row(r, origin='/', current=None) -%}
+<article class="dl-row{% if not r.read %} is-unread{% endif %}{% if current and current.id == r.id %} is-current{% endif %}" data-story="{{ r.id }}" data-link="{{ r.link }}">
+  <span class="dl-ico dl-c{{ r.color }}" aria-hidden="true">{{ r.initial }}</span>
+  <a class="dl-row-main" href="{{ app_base }}/s/{{ r.id }}?from={{ origin|urlencode }}" data-open="{{ r.id }}">
+    <span class="dl-row-line">
+      <span class="dl-row-title">{{ r.title }}</span>
+      {% if r.n_sources > 1 %}<span class="dl-pill" title="{{ t('daily.n_sources', n=r.n_sources) }}">{{ icon('layers', 12) }}{{ r.n_sources }}</span>{% endif %}
+      <time class="dl-row-time">{{ r.when }}</time>
+    </span>
+    <span class="dl-row-sub"><span class="dl-row-src">{{ r.source }}</span>{% if r.extract %}<span class="dl-row-ex">{{ r.extract }}</span>{% endif %}</span>
+  </a>
+  {{ acts(r, origin) }}
+</article>
+{%- endmacro %}
+
+{% macro acts(r, origin='/', big=False) -%}
+<form class="dl-acts{% if big %} dl-acts--big{% endif %}" method="post" action="{{ app_base }}/s/{{ r.id }}/act" data-act-form="{{ r.id }}">
+  <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ origin }}">
+  <button type="submit" name="act" value="up" class="dl-act{% if r.reaction == 1 %} is-on{% endif %}" data-act="up" aria-pressed="{{ 'true' if r.reaction == 1 else 'false' }}" aria-label="{{ t('daily.act.up') }}" title="{{ t('daily.act.up') }} (+)">{{ icon('thumbs-up', 15) }}</button>
+  <button type="submit" name="act" value="down" class="dl-act{% if r.reaction == -1 %} is-on{% endif %}" data-act="down" aria-pressed="{{ 'true' if r.reaction == -1 else 'false' }}" aria-label="{{ t('daily.act.down') }}" title="{{ t('daily.act.down') }} (−)">{{ icon('thumbs-down', 15) }}</button>
+  <button type="submit" name="act" value="save" class="dl-act dl-act--save{% if r.saved %} is-on{% endif %}" data-act="save" aria-pressed="{{ 'true' if r.saved else 'false' }}" aria-label="{{ t('daily.act.save') }}" title="{{ t('daily.act.save') }} (s)">{{ icon('star', 15) }}</button>
+</form>
+{%- endmacro %}
+
+{% macro health(h) -%}
+<span class="dl-health dl-health--{{ h }}" title="{{ t('daily.health.' ~ h) }}"><span class="dl-dot"></span>{{ t('daily.health.' ~ h) }}</span>
+{%- endmacro %}

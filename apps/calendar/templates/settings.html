@@ -1,0 +1,133 @@
+{% extends "@calendar/_base.html" %}
+{% from "@calendar/_macros.html" import csrf_field, color_choices with context %}
+{% block calendar %}
+<div class="cal-page cal-page--wide">
+  <a class="cal-backlink" href="{{ app_base }}/">{{ icon('arrow-left', 16) }}{{ t('cal.back') }}</a>
+  <h1 class="cal-h1">{{ t('cal.settings') }}</h1>
+  {% if error %}<div class="o-callout o-callout--danger cal-callout" role="alert">{{ icon('triangle-alert', 16) }}<span class="cal-grow">{{ error }}</span></div>{% endif %}
+  {% if notice %}<div class="o-callout cal-callout" role="status">{{ icon('check', 16) }}<span class="cal-grow">{{ notice }}</span></div>{% endif %}
+
+  <section class="o-panel" id="accounts">
+    <div class="o-panel-head"><div><h2 class="o-panel-title">{{ t('cal.acc.title') }}</h2><p class="o-panel-desc" data-sync-desc>{{ t('cal.acc.desc', google=every.google, caldav=every.caldav) }}</p></div></div>
+    <div class="o-panel-body cal-accounts">
+      {% for a in accounts %}
+      <article class="cal-account" data-account="{{ a.id }}">
+        <div class="cal-account-head">
+          <span class="cal-account-icon">{{ icon('cloud' if a.kind == 'icloud' else ('calendar' if a.kind == 'google' else 'server'), 18) }}</span>
+          <div class="cal-grow"><div class="cal-account-name">{{ a.name }}</div>
+            <div class="cal-muted" data-sync-status>
+              {% if a.status == 'auth' %}<span class="cal-bad">{{ t('cal.acc.status_auth') }}</span>
+              {% elif a.status == 'error' %}<span class="cal-bad">{{ t('cal.acc.status_error') }}</span>{% if a.last_sync %} · <span data-last-ok>{{ t('cal.acc.last_ok', when=ago(a.last_sync)) }}</span>{% endif %}
+              {% elif a.last_sync %}{{ t('cal.acc.last_sync', when=ago(a.last_sync)) }}{% else %}{{ t('cal.acc.never') }}{% endif %}
+              {% if a.last_error %} · <span class="cal-bad" data-sync-error>{{ a.last_error }}</span>{% endif %}
+            </div></div>
+          <form method="post" action="{{ app_base }}/accounts/{{ a.id }}/sync" data-sync-now>{{ csrf_field() }}
+            <button class="o-btn o-btn--sm" type="submit">{{ icon('refresh-cw', 14) }}{{ t('cal.acc.sync_now') }}</button></form>
+          <form method="post" action="{{ app_base }}/accounts/{{ a.id }}/delete" data-confirm="{{ t('cal.acc.remove_q', name=a.name) }}" data-confirm-detail="{{ t('cal.acc.remove_detail') }}" data-confirm-label="{{ t('cal.acc.remove') }}">{{ csrf_field() }}
+            <button class="o-btn o-btn--ghost o-btn--sm" type="submit">{{ t('cal.acc.remove') }}</button></form>
+        </div>
+        <form method="post" action="{{ app_base }}/accounts/{{ a.id }}/calendars" class="cal-account-cals">
+          {{ csrf_field() }}
+          <div class="o-label">{{ t('cal.acc.choose') }}</div>
+          {% for d in a.discovered %}
+          <label class="o-check"><input type="checkbox" name="url[]" value="{{ d.url }}"{% if d.synced %} checked{% endif %}>
+            <span class="cal-dotc {{ d.color_class }}" aria-hidden="true"></span><span>{{ d.name or d.url }}{% if d.read_only %} <span class="cal-muted">· {{ t('cal.acc.read_only') }}</span>{% endif %}</span></label>
+          {% else %}<p class="cal-muted">{{ t('cal.acc.none_found') }}</p>{% endfor %}
+          <div class="cal-row-gap">
+            <button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('cal.acc.save_choice') }}</button>
+            <button class="o-btn o-btn--ghost o-btn--sm" type="submit" formaction="{{ app_base }}/accounts/{{ a.id }}/rediscover">{{ t('cal.acc.rediscover') }}</button>
+          </div>
+        </form>
+        {% for c in a.calendars if c.last_error %}<p class="cal-bad cal-small">{{ c.name }} : {{ t('cal.acc.gone') if c.last_error == 'gone' else c.last_error }}</p>{% endfor %}
+        {% if a.kind != 'google' %}
+        <details class="cal-more"><summary>{{ t('cal.acc.change_password') }}</summary>
+          <form method="post" action="{{ app_base }}/accounts/{{ a.id }}/password" class="cal-inline-form">{{ csrf_field() }}
+            <input class="o-input o-input--sm" type="password" name="password" required autocomplete="new-password" aria-label="{{ t('cal.acc.password') }}" placeholder="{{ t('cal.acc.password') }}">
+            <button class="o-btn o-btn--sm" type="submit">{{ t('cal.save') }}</button></form></details>
+        {% endif %}
+      </article>
+      {% else %}
+      <p class="cal-muted">{{ t('cal.acc.empty') }}</p>
+      {% endfor %}
+
+      <div class="cal-add-grid">
+        <details class="cal-addbox" id="add-caldav">
+          <summary>{{ icon('server', 16) }}{{ t('cal.acc.add_caldav') }}</summary>
+          <form method="post" action="{{ app_base }}/accounts/caldav" class="cal-stack" data-add-account>{{ csrf_field() }}
+            <input type="hidden" name="kind" value="caldav">
+            <label class="o-field"><span class="o-label">{{ t('cal.acc.url') }}</span><input class="o-input" name="url" type="url" required placeholder="https://cloud.example.org/remote.php/dav" autocomplete="off"></label>
+            <label class="o-field"><span class="o-label">{{ t('cal.acc.username') }}</span><input class="o-input" name="username" required autocomplete="off"></label>
+            <label class="o-field"><span class="o-label">{{ t('cal.acc.password') }}</span><input class="o-input" name="password" type="password" required autocomplete="new-password"></label>
+            <p class="cal-hint">{{ t('cal.acc.caldav_help') }}</p>
+            <button class="o-btn o-btn--primary" type="submit">{{ t('cal.acc.connect') }}</button>
+          </form>
+        </details>
+        <details class="cal-addbox" id="add-icloud">
+          <summary>{{ icon('cloud', 16) }}{{ t('cal.acc.add_icloud') }}</summary>
+          <form method="post" action="{{ app_base }}/accounts/caldav" class="cal-stack">{{ csrf_field() }}
+            <input type="hidden" name="kind" value="icloud">
+            <label class="o-field"><span class="o-label">{{ t('cal.acc.apple_id') }}</span><input class="o-input" name="username" type="email" required autocomplete="off"></label>
+            <label class="o-field"><span class="o-label">{{ t('cal.acc.app_password') }}</span><input class="o-input" name="password" type="password" required autocomplete="new-password" placeholder="xxxx-xxxx-xxxx-xxxx"></label>
+            <p class="cal-hint">{{ t('cal.acc.icloud_help') }}</p>
+            <button class="o-btn o-btn--primary" type="submit">{{ t('cal.acc.connect') }}</button>
+          </form>
+        </details>
+        <div class="cal-addbox cal-addbox--google">
+          <div class="cal-addbox-title">{{ icon('calendar', 16) }}{{ t('cal.acc.add_google') }}</div>
+          {% if google_ready %}
+          <a class="o-btn o-btn--primary" href="{{ app_base }}/google/connect">{{ t('cal.google.connect') }}</a>
+          <p class="cal-hint">{{ t('cal.google.connect_help') }}</p>
+          {% else %}
+          <p class="cal-hint">{{ t('cal.google.admin_first') if not is_admin else t('cal.google.below') }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="o-panel" id="subscriptions">
+    <div class="o-panel-head"><div><h2 class="o-panel-title">{{ t('cal.sub.title') }}</h2><p class="o-panel-desc">{{ t('cal.sub.desc') }}</p></div></div>
+    <div class="o-panel-body">
+      {% for c in subs %}
+      <div class="cal-subrow"><span class="cal-dotc {{ c.color_class }}" aria-hidden="true"></span>
+        <div class="cal-grow"><div>{{ c.name }}</div><div class="cal-muted cal-break">{{ c.remote_url }}{% if c.last_error %} · <span class="cal-bad">{{ c.last_error }}</span>{% elif c.last_sync %} · {{ t('cal.acc.last_sync', when=ago(c.last_sync)) }}{% endif %}</div></div>
+        <form method="post" action="{{ app_base }}/subscriptions/{{ c.id }}/sync">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit">{{ icon('refresh-cw', 14) }}{{ t('cal.acc.sync_now') }}</button></form>
+        <form method="post" action="{{ app_base }}/c/{{ c.id }}/delete" data-confirm="{{ t('cal.sub.remove_q', name=c.name) }}">{{ csrf_field() }}<input type="hidden" name="next" value="/settings"><button class="o-btn o-btn--ghost o-btn--sm" type="submit">{{ t('cal.acc.remove') }}</button></form>
+      </div>
+      {% endfor %}
+      <form method="post" action="{{ app_base }}/subscriptions" class="cal-subform">{{ csrf_field() }}
+        <input class="o-input cal-subname" name="name" maxlength="80" placeholder="{{ t('cal.sub.name') }}" aria-label="{{ t('cal.sub.name') }}">
+        <input class="o-input cal-grow" name="url" required placeholder="https://… .ics / webcal://…" aria-label="{{ t('cal.sub.url') }}">
+        <button class="o-btn o-btn--primary" type="submit">{{ t('cal.sub.add') }}</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="o-panel" id="prefs">
+    <div class="o-panel-head"><div><h2 class="o-panel-title">{{ t('cal.prefs') }}</h2><p class="o-panel-desc">{{ t('cal.prefs_desc') }}</p></div></div>
+    <form method="post" action="{{ app_base }}/settings/prefs" class="o-panel-body cal-prefs">{{ csrf_field() }}
+      <label class="o-field"><span class="o-label">{{ t('cal.week_starts') }}</span>
+        <select class="o-select" name="week_start"><option value="0"{% if prefs.week_start == 0 %} selected{% endif %}>{{ t('cal.wd.0') }}</option><option value="6"{% if prefs.week_start == 6 %} selected{% endif %}>{{ t('cal.wd.6') }}</option></select></label>
+      <label class="o-field"><span class="o-label">{{ t('cal.default_calendar') }}</span>
+        <select class="o-select" name="default_calendar"><option value="0">{{ t('cal.my_calendar') }}</option>{% for c in editable if not c.is_default or not c.is_owner %}<option value="{{ c.id }}"{% if prefs.default_calendar == c.id %} selected{% endif %}>{{ c.display_name }}</option>{% endfor %}</select></label>
+      <label class="o-field"><span class="o-label">{{ t('cal.default_reminder') }}</span>
+        <select class="o-select" name="reminder"><option value="-1"{% if prefs.reminder == -1 %} selected{% endif %}>{{ t('cal.rem.none') }}</option>{% for m in reminder_choices %}<option value="{{ m }}"{% if prefs.reminder == m %} selected{% endif %}>{{ t('cal.rem.' ~ m) }}</option>{% endfor %}</select></label>
+      <p class="cal-hint">{{ t('cal.tz_note', tz=tz_label) }}</p>
+      <div><button class="o-btn o-btn--primary" type="submit">{{ t('cal.save') }}</button></div>
+    </form>
+  </section>
+
+  {% if is_admin %}
+  <section class="o-panel" id="google">
+    <div class="o-panel-head"><div><h2 class="o-panel-title">{{ t('cal.google.admin_title') }}</h2><p class="o-panel-desc">{{ t('cal.google.admin_desc') }}</p></div></div>
+    <form method="post" action="{{ app_base }}/settings/google" class="o-panel-body cal-stack">{{ csrf_field() }}
+      <label class="o-field"><span class="o-label">{{ t('cal.google.redirect') }}</span><input class="o-input cal-mono" readonly value="{{ redirect_uri }}" data-select-all></label>
+      <label class="o-field"><span class="o-label">{{ t('cal.google.client_id') }}</span><input class="o-input" name="client_id" value="{{ google_conf.client_id }}" autocomplete="off"></label>
+      <label class="o-field"><span class="o-label">{{ t('cal.google.client_secret') }}</span><input class="o-input" name="client_secret" type="password" autocomplete="new-password" placeholder="{{ t('cal.google.secret_kept') if google_conf.has_secret else '' }}"></label>
+      <p class="cal-hint">{{ t('cal.google.steps') }}</p>
+      <div><button class="o-btn o-btn--primary" type="submit">{{ t('cal.save') }}</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

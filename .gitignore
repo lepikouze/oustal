@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+data/
+dist/
+.env
+.pytest_cache/
+e2e/output/

@@ -1,0 +1,52 @@
+{#- "New list" and "Edit list" (owner): name, icon, colour, and who it is shared with (decision 12). A member of a
+    shared list can only leave it. -#}
+{% macro list_form(l=None) %}
+{% set dlg = 'tk-list-edit' if l else 'tk-list-new' %}
+<dialog id="{{ dlg }}" class="o-dialog o-dialog--md tk-dialog tk-listdlg" aria-labelledby="{{ dlg }}-title">
+  <form method="post" action="{{ app_base }}/lists/{{ l.id if l else 'new' }}" data-list-form>
+    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="form" value="list">
+    <div class="o-dialog-head"><div class="o-dialog-title" id="{{ dlg }}-title">{{ t('tasks.list.edit') if l else t('tasks.list.new') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      {% if l and not l.is_owner %}
+        <p>{{ t('tasks.list.member_text', name=l.owner_name) }}</p>
+        <p class="tk-hint" data-my-role="{{ l.role }}">{{ icon('eye' if l.role == 'read' else 'pencil', 14) }}{{ t('share.you.' ~ l.role) }}</p>
+      {% else %}
+      <label class="o-field"><span class="o-label">{{ t('tasks.list.name') }}</span>
+        <input class="o-input" name="name" maxlength="80" required value="{{ l.name if l else '' }}" placeholder="{{ t('tasks.list.name_ph') }}" data-autofocus></label>
+      <fieldset class="o-field tk-fieldset"><legend class="o-label">{{ t('tasks.list.icon') }}</legend>
+        <div class="tk-emoji-grid">
+          <label class="tk-emoji-opt" title="{{ t('tasks.list.no_icon') }}"><input type="radio" name="emoji" value=""{% if not l or not l.emoji %} checked{% endif %}><span class="tk-dot tk-dot--lg tk-c-{{ (l.color if l else colors[0][0])|replace('#','') }}" data-dot-preview></span></label>
+          {% if l and l.emoji and l.emoji not in emojis %}<label class="tk-emoji-opt"><input type="radio" name="emoji" value="{{ l.emoji }}" checked><span class="tk-emoji" aria-hidden="true">{{ l.emoji }}</span><span class="o-sr">{{ l.emoji }}</span></label>{% endif %}
+          {% for e in emojis %}<label class="tk-emoji-opt"><input type="radio" name="emoji" value="{{ e }}"{% if l and l.emoji == e %} checked{% endif %}><span class="tk-emoji" aria-hidden="true">{{ e }}</span><span class="o-sr">{{ e }}</span></label>{% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="o-field tk-fieldset"><legend class="o-label">{{ t('tasks.list.colour') }}</legend>
+        <div class="tk-colors">
+          {% for c, cname in colors %}<label class="tk-color-opt" title="{{ t('tasks.colour.' ~ cname) }}"><input type="radio" name="color" value="{{ c }}"{% if (l and l.color == c) or (not l and loop.first) %} checked{% endif %}><span class="tk-dot tk-dot--xl tk-c-{{ c|replace('#','') }}"></span><span class="o-sr">{{ t('tasks.colour.' ~ cname) }}</span></label>{% endfor %}
+        </div>
+      </fieldset>
+      {% if not l or not l.is_inbox %}
+      <fieldset class="o-field tk-fieldset"><legend class="o-label">{{ t('tasks.list.share') }}</legend>
+        <p class="o-help">{{ t('tasks.list.share_help') }}</p>
+        {% if people %}
+        <div class="tk-people">
+          {% for p in people %}{% set role = (l.member_roles.get(p.id) if l else none) or 'write' %}<div class="tk-person tk-person--role"><label class="tk-person-pick"><input type="checkbox" name="share[]" value="{{ p.id }}"{% if l and p.id in l.member_ids %} checked{% endif %}><span class="tk-avatar" aria-hidden="true">{{ p.initials }}</span><span class="tk-grow">{{ p.name }}<span class="tk-hintr"> @{{ p.username }}</span></span></label>
+            <select class="o-select tk-role" name="role_{{ p.id }}" aria-label="{{ t('share.role.label', name=p.name) }}" data-role-select><option value="write"{% if role == 'write' %} selected{% endif %}>{{ t('share.role.write') }}</option><option value="read"{% if role == 'read' %} selected{% endif %}>{{ t('share.role.read') }}</option></select></div>{% endfor %}
+        </div>
+        {% else %}<p class="tk-hint">{{ t('tasks.list.nobody') }}</p>{% endif %}
+      </fieldset>
+      {% endif %}
+      {% endif %}
+    </div>
+    <div class="o-dialog-foot">
+      {% if l and l.is_owner %}<button type="button" class="o-btn o-btn--ghost o-btn--sm tk-danger tk-foot-left" data-delete-list="{{ app_base }}/lists/{{ l.id }}/delete" data-confirm-title="{{ t('tasks.list.delete_q', name=l.name) }}" data-confirm-text="{{ t('tasks.list.delete_detail', n=l.open_count) if l.open_count else '' }}" data-confirm-ok="{{ t('tasks.list.delete') }}">{{ icon('trash-2', 14) }}{{ t('tasks.list.delete') }}</button>{% endif %}
+      {% if l and not l.is_owner %}<button type="button" class="o-btn o-btn--ghost o-btn--sm tk-danger tk-foot-left" data-leave-list="{{ app_base }}/lists/{{ l.id }}/leave">{{ icon('log-out', 14) }}{{ t('tasks.list.leave') }}</button>{% endif %}
+      <button type="button" class="o-btn o-btn--ghost o-btn--sm" data-close>{{ t('action.cancel') }}</button>
+      {% if not l or l.is_owner %}<button type="submit" class="o-btn o-btn--primary o-btn--sm">{{ t('action.save') if l else t('tasks.list.create') }}</button>{% endif %}
+    </div>
+  </form>
+</dialog>
+{% endmacro %}
+{{ list_form() }}
+{% if mode == 'list' and not view.list.is_inbox %}{{ list_form(view.list) }}{% endif %}

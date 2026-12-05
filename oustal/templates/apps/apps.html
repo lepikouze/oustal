@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar, csrf_field with context %}
+{% block title %}{{ t('nav.apps') }} · Oustal{% endblock %}
+{% block main %}
+{% call topbar(t('nav.apps')) %}
+  <a class="o-btn o-btn--sm" href="/apps/store">{{ icon('download', 16) }}<span>{{ t('apps.get') }}</span></a>
+  {% if mine %}
+    {% if edit %}<a class="o-btn o-btn--sm o-btn--primary" href="/apps" data-done>{{ icon('check', 16) }}{{ t('action.done') }}</a>
+    {% else %}<a class="o-btn o-btn--sm" href="/apps?edit=1" data-edit>{{ icon('pencil', 16) }}{{ t('action.edit') }}</a>{% endif %}
+  {% endif %}
+{% endcall %}
+<div class="o-page o-page--wide o-apps-page"{% if edit %} data-leave-edit="/apps"{% endif %}>
+  {% if mine %}
+  <div class="o-apps-grid{% if edit %} is-editing js-sortable{% endif %}" data-url="/my-apps/order" data-axis="x">
+    {% for a in mine %}
+      {% if edit %}
+      <div class="o-app-tile{% if not a.loaded %} o-app-tile--broken{% endif %}" draggable="true" data-id="{{ a.id }}">
+        <form method="post" action="/my-apps/{{ a.id }}/pin" class="o-tile-form">{{ csrf_field() }}
+          <button type="submit" class="o-tile-btn o-tile-pin" aria-pressed="{{ 'true' if a.pinned else 'false' }}"
+            title="{{ t('apps.pinned') if a.pinned else t('apps.pin') }}" aria-label="{{ (t('apps.pinned') if a.pinned else t('apps.pin')) ~ ' — ' ~ a.name }}">{{ icon('pin', 12, '', a.pinned) }}</button></form>
+        <form method="post" action="/my-apps/{{ a.id }}/remove" class="o-tile-form" data-confirm="{{ t('apps.remove.confirm', name=a.name) }}" data-confirm-detail="{{ t('apps.remove.detail') }}" data-confirm-label="{{ t('action.remove') }}">{{ csrf_field() }}
+          <button type="submit" class="o-tile-btn o-tile-remove" title="{{ t('apps.remove', name=a.name) }}" aria-label="{{ t('apps.remove', name=a.name) }}">{{ icon('minus', 12) }}</button></form>
+        <span class="o-app-tile-icon app-c-{{ a.id }}">{{ icon(a.icon, 28) }}</span>
+        <span class="o-app-tile-name">{{ a.name }}</span>
+        <span class="o-app-tile-sub">{{ a.tagline }}</span>
+      </div>
+      {% else %}
+      <a class="o-app-tile{% if not a.loaded %} o-app-tile--broken{% endif %}" href="/apps/{{ a.id }}/" data-id="{{ a.id }}">
+        <span class="o-app-tile-icon app-c-{{ a.id }}">{{ icon(a.icon, 28) }}</span>
+        <span class="o-app-tile-name">{{ a.name }}</span>
+        <span class="o-app-tile-sub">{{ a.tagline if a.loaded else t('apps.unavailable') }}</span>
+      </a>
+      {% endif %}
+    {% endfor %}
+    {% if not edit %}
+    <a class="o-app-tile o-app-tile--get" href="/apps/store">
+      <span class="o-app-tile-icon">{{ icon('plus', 28) }}</span>
+      <span class="o-app-tile-name o-muted">{{ t('apps.get') }}</span>
+    </a>
+    {% endif %}
+  </div>
+  {% if edit %}
+  <p class="o-apps-help">{{ t('apps.edit.help') }}</p>
+  {% if pinned_list %}
+  <section class="o-pins">
+    <div class="o-section-label">{{ icon('pin', 12) }}{{ t('apps.in_sidebar') }}</div>
+    <div class="o-list js-sortable" data-url="/my-apps/pins/order" data-axis="y">
+      {% for p in pinned_list %}
+      <div class="o-pin-row" draggable="true" data-id="{{ p.id }}">
+        <span class="o-handle" aria-hidden="true">{{ icon('grip-vertical', 16) }}</span>
+        <span class="o-app-icon app-c-{{ p.id }}">{{ icon(p.icon, 14) }}</span>
+        <span class="o-row-main o-row-title">{{ p.name }}</span>
+        <form method="post" action="/my-apps/{{ p.id }}/move" class="o-tile-form">{{ csrf_field() }}<input type="hidden" name="field" value="pins">
+          <button class="o-iconbtn" name="dir" value="up" title="{{ t('action.move_up') }}" aria-label="{{ t('action.move_up') }}">{{ icon('chevron-up', 16) }}</button>
+          <button class="o-iconbtn" name="dir" value="down" title="{{ t('action.move_down') }}" aria-label="{{ t('action.move_down') }}">{{ icon('chevron-down', 16) }}</button></form>
+        <form method="post" action="/my-apps/{{ p.id }}/pin" class="o-tile-form">{{ csrf_field() }}<input type="hidden" name="pinned" value="0">
+          <button class="o-iconbtn" title="{{ t('apps.unpin') }}" aria-label="{{ t('apps.unpin') }} — {{ p.name }}">{{ icon('x', 16) }}</button></form>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  {% endif %}
+  {% else %}
+  <div class="o-empty">
+    <span class="o-empty-icon">{{ icon('blocks', 20) }}</span>
+    <div class="o-empty-title">{{ t('apps.empty.title') }}</div>
+    <p class="o-empty-desc">{{ t('apps.empty.desc') }}</p>
+    <div class="o-empty-actions"><a class="o-btn o-btn--primary" href="/apps/store">{{ icon('plus', 16) }}{{ t('apps.get') }}</a></div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

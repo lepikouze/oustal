@@ -1,0 +1,79 @@
+{% extends "@meals/_base.html" %}
+{% from "@meals/_macros.html" import csrf_field with context %}
+{% block meals %}
+{% set wk = week %}
+<div class="ml-page ml-plan-page">
+  <div class="ml-plan-head">
+    <div class="ml-weeknav">
+      <a class="o-iconbtn" href="{{ app_base }}/plan?w={{ wk.prev }}" aria-label="{{ t('meals.plan.prev') }}" title="{{ t('meals.plan.prev') }}">{{ icon('chevron-left', 18) }}</a>
+      <h1 class="ml-week-title">{{ wk.label }}</h1>
+      <a class="o-iconbtn" href="{{ app_base }}/plan?w={{ wk.next }}" aria-label="{{ t('meals.plan.next') }}" title="{{ t('meals.plan.next') }}">{{ icon('chevron-right', 18) }}</a>
+      {% if not wk.is_this %}<a class="o-btn o-btn--sm" href="{{ app_base }}/plan?w={{ wk.this }}">{{ t('meals.plan.this_week') }}</a>{% endif %}
+      <span class="ml-chip">{{ t('meals.plan.planned', n=wk.planned, total=wk.total) }}</span>
+    </div>
+    <div class="ml-plan-actions">
+      <form method="post" action="{{ app_base }}/shopping/from-plan" data-fetch>{{ csrf_field() }}<input type="hidden" name="w" value="{{ wk.iso }}"><input type="hidden" name="next" value="/shopping">
+        <button class="o-btn o-btn--sm" type="submit" data-action="week-to-list">{{ icon('shopping-basket', 14) }}{{ t('meals.plan.to_list') }}</button></form>
+    </div>
+  </div>
+
+  <div class="ml-plan">
+    <div class="ml-week" data-cols="{{ wk.slots|length }}" data-week="{{ wk.iso }}">
+      {% for d in wk.days %}
+      <section class="ml-day{% if d.is_today %} is-today{% endif %}{% if d.is_past %} is-past{% endif %}" aria-label="{{ d.label }}{% if d.is_today %} · {{ t('meals.today') }}{% endif %}"{% if d.is_today %} aria-current="date"{% endif %}>
+        <h2 class="ml-day-head"><span class="ml-day-name">{{ d.short }}</span><span class="ml-day-num">{{ d.num }}</span></h2>
+        {% for c in d.cells %}
+        <div class="ml-cell{% if c.meal %} has-meal{% endif %}" data-day="{{ d.iso }}" data-slot="{{ c.slot }}" data-drop>
+          <span class="ml-cell-slot">{{ c.label }}</span>
+          {% if c.meal %}{% set m = c.meal %}
+          <div class="ml-meal{% if not m.live %} ml-meal--free{% endif %}" draggable="true" data-meal data-day="{{ d.iso }}" data-slot="{{ c.slot }}">
+            <div class="ml-meal-text">
+              {% if m.live %}<a class="ml-meal-title" href="{{ app_base }}/r/{{ m.recipe_id }}?s={{ m.servings }}">{{ m.name }}</a>
+              <span class="ml-meal-sub"><span>{{ t('meals.servings_n', n=m.servings) }}</span>{% if m.total_min %}<span>{{ minutes(m.total_min) }}</span>{% endif %}</span>
+              {% else %}<span class="ml-meal-title">{{ m.name }}</span>{% endif %}
+            </div>
+            <form method="post" action="{{ app_base }}/plan/clear" data-fetch class="ml-meal-x">{{ csrf_field() }}
+              <input type="hidden" name="day" value="{{ d.iso }}"><input type="hidden" name="slot" value="{{ c.slot }}">
+              <button type="submit" class="ml-iconbtn" aria-label="{{ t('meals.plan.clear', title=m.name) }}" title="{{ t('meals.plan.clear_short') }}">{{ icon('x', 14) }}</button></form>
+          </div>
+          {% else %}
+          <a class="ml-cell-add" href="{{ app_base }}/plan?w={{ wk.iso }}&add={{ d.iso }}|{{ c.slot }}" data-add-meal data-day="{{ d.iso }}" data-slot="{{ c.slot }}" data-label="{{ d.label }} · {{ c.label }}" aria-label="{{ t('meals.plan.add_to', day=d.label, slot=c.label) }}">{{ icon('plus', 16) }}</a>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </section>
+      {% endfor %}
+    </div>
+
+    <aside class="ml-plan-side" aria-label="{{ t('meals.tab.recipes') }}">
+      <div class="ml-side-head"><h2 class="ml-h3">{{ t('meals.plan.drag') }}</h2><p class="ml-side-hint">{{ t('meals.plan.drag_touch') }}</p>
+        <input class="o-input o-input--sm" type="search" placeholder="{{ t('meals.search') }}" data-filter-recipes aria-label="{{ t('meals.search') }}"></div>
+      <ul class="ml-side-list">
+        {% for r in recipes %}<li class="ml-side-item" draggable="true" data-drag-recipe="{{ r.id }}" data-name="{{ r.title|lower }}">
+          {% if r.has_photo %}<img src="{{ app_base }}/r/{{ r.id }}/photo?v={{ r.photo_rev }}" alt="" width="32" height="32" loading="lazy">{% else %}<span class="ml-side-ph">{{ icon('chef-hat', 14) }}</span>{% endif %}
+          <span class="ml-ellipsis">{{ r.title }}</span><span class="ml-grip" data-grip aria-hidden="true">{{ icon('grip-vertical', 14) }}</span></li>
+        {% else %}<li class="ml-muted ml-side-empty">{{ t('meals.plan.no_recipes') }}</li>{% endfor %}
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<dialog id="ml-meal-dlg" class="o-dialog ml-dialog" aria-labelledby="ml-meal-title"{% if add %} open{% endif %}>
+  <form method="post" action="{{ app_base }}/plan/set" data-fetch>
+    {{ csrf_field() }}
+    <input type="hidden" name="day" value="{{ add.split('|')[0] if add else '' }}" data-meal-day><input type="hidden" name="slot" value="{{ add.split('|')[1] if '|' in add else 'dinner' }}" data-meal-slot>
+    <div class="o-dialog-head"><div class="o-dialog-title" id="ml-meal-title">{{ t('meals.plan.add') }} <span class="ml-muted" data-meal-label></span></div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('meals.plan.recipe') }}</span>
+        <select class="o-select" name="recipe_id" data-meal-recipe><option value="">{{ t('meals.plan.choose') }}</option>{% for r in recipes %}<option value="{{ r.id }}" data-servings="{{ r.servings }}">{{ r.title }}</option>{% endfor %}</select></label>
+      <label class="o-field"><span class="o-label">{{ t('meals.servings') }}</span><input class="o-input ml-num" type="number" name="servings" min="1" max="100" placeholder="4" data-meal-servings></label>
+      <div class="ml-or"><span>{{ t('meals.or') }}</span></div>
+      <label class="o-field"><span class="o-label">{{ t('meals.plan.free') }}</span><input class="o-input" name="title" maxlength="120" placeholder="{{ t('meals.plan.free_ph') }}" data-meal-free></label>
+      <div class="ml-quick">{% for q in t('meals.plan.quick').split('|') %}<button type="button" class="ml-filter" data-quick-free="{{ q }}">{{ q }}</button>{% endfor %}</div>
+    </div>
+    <div class="o-dialog-foot"><a class="o-btn" href="{{ app_base }}/plan?w={{ wk.iso }}" data-close>{{ t('action.cancel') }}</a>
+      <button class="o-btn o-btn--primary" type="submit">{{ t('meals.add') }}</button></div>
+  </form>
+</dialog>
+{% endblock %}

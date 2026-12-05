@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import hamburger, csrf_field with context %}
+{% from "partials/chat_message.html" import message with context %}
+{% block title %}{{ (conv.title if conv and conv.title else t('nav.new_chat')) }} · Oustal{% endblock %}
+{% block main_class %} o-main--chat{% endblock %}
+{% block main %}
+<div class="o-chat" id="o-chat" data-conv="{{ conv.id if conv else '' }}" data-turn="{{ turn.id if turn else '' }}"
+  data-temporary="{{ '1' if temporary else '' }}" data-model="{{ model }}" data-ask="{{ ask_text }}">
+  <header class="o-topbar o-chat-head">
+    <div class="o-topbar-title">
+      {{ hamburger() }}
+      <div class="o-grow-min">
+        {% if conv %}
+        <button type="button" class="o-chat-title" data-rename title="{{ t('chat.rename.help') }}"><h1 data-title>{{ conv.title or t('nav.new_chat') }}</h1></button>
+        {% else %}<h1 data-title>{{ t('nav.new_chat') }}</h1>{% endif %}
+      </div>
+    </div>
+    <div class="o-topbar-actions">
+      <button type="button" class="o-model-btn" popovertarget="o-model-menu" aria-expanded="false" title="{{ t('chat.model.pick') }}" data-model-btn>
+        {{ icon('cpu', 14) }}<span data-model-label>{{ model_label or t('chat.model.none') }}</span>{{ icon('chevron-down', 14) }}
+      </button>
+      <div id="o-model-menu" popover class="o-menu o-model-menu" data-placement="bottom-end" role="menu">
+        {% for g in groups %}
+        {% if not loop.first %}<div class="o-menu-sep"></div>{% endif %}
+        <div class="o-menu-label" data-model-group="{{ g.key }}">{{ g.label }}</div>
+        {% for m in g.models %}<button type="button" class="o-menu-row o-model-row{% if m.value == model %} is-current{% endif %}" role="menuitemradio" aria-checked="{{ 'true' if m.value == model else 'false' }}" data-model-value="{{ m.value }}" data-model-text="{{ m.label }}"{% if m.description %} title="{{ m.description }}"{% endif %}>{{ icon('bot' if m.kind == 'hermes' else 'sparkles' if m.kind == 'custom' else 'cpu' if m.kind == 'local' else 'cloud', 16) }}<span class="o-grow{% if m.kind in ('local', 'cloud') %} o-mono{% endif %}">{{ m.label }}</span>{{ icon('check', 14, 'o-model-check') }}</button>{% endfor %}
+        {% endfor %}
+        {% if not models %}<div class="o-menu-label">{{ t('chat.model.none') }}</div>{% endif %}
+      </div>
+      {% if conv %}
+      <button type="button" class="o-iconbtn" popovertarget="o-chat-more" aria-expanded="false" aria-label="{{ t('app.more') }}" title="{{ t('app.more') }}">{{ icon('ellipsis', 18) }}</button>
+      <div id="o-chat-more" popover class="o-menu" data-placement="bottom-end" role="menu">
+        <button type="button" class="o-menu-row" role="menuitem" data-rename>{{ icon('pencil', 16) }}{{ t('chat.rename') }}</button>
+        <form method="post" action="/chat/{{ conv.id }}/delete" class="o-menu-form" data-confirm="{{ t('chat.delete.question') }}" data-confirm-detail="{{ t('chat.delete.detail', title=conv.title or t('nav.new_chat')) }}" data-confirm-label="{{ t('action.delete') }}">
+          {{ csrf_field() }}<button type="submit" class="o-menu-row o-menu-row--danger" role="menuitem">{{ icon('trash-2', 16) }}{{ t('chat.delete') }}</button></form>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  {% if temporary %}
+  <div class="o-banner" role="status">{{ icon('ghost', 16) }}<span class="o-grow"><b>{{ t('nav.temporary_chat') }}</b> · {{ t('chat.temporary.detail') }}</span>
+    <button type="button" class="o-btn o-btn--sm o-btn--ghost" data-keep{% if not conv %} hidden{% endif %}>{{ icon('check', 14) }}{{ t('chat.keep') }}</button></div>
+  {% endif %}
+
+  <div class="o-chat-scroll o-scroll" data-scroll>
+    <div class="o-chat-col">
+      <div class="o-chat-empty"{% if msgs %} hidden{% endif %} data-empty>
+        <span class="o-chat-empty-icon">{{ icon('sparkles', 22) }}</span>
+        <h2>{{ t('chat.empty.title') }}</h2>
+        <p>{{ t('chat.empty.desc') }}</p>
+        {% if models %}
+        <div class="o-chat-suggest">
+          {% for s in t('chat.suggestions') %}<button type="button" class="o-suggest" data-suggest>{{ s }}</button>{% endfor %}
+        </div>
+        {% elif user.is_admin %}<p><a class="o-btn o-btn--primary" href="/admin?tab=models">{{ t('chat.setup_models') }}</a></p>
+        {% else %}<p class="o-muted">{{ t('chat.no_models.member') }}</p>{% endif %}
+      </div>
+      <div class="o-chat-log" data-log>
+        {% for m in msgs %}{{ message(m, t, icon, md) }}{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {% include "partials/composer.html" %}
+</div>
+
+{% if conv %}
+<dialog id="o-chat-rename" class="o-dialog" aria-labelledby="o-chat-rename-title">
+  <form method="post" action="/chat/{{ conv.id }}/rename" data-rename-form>
+    {{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="o-chat-rename-title">{{ t('chat.rename') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body"><label class="o-field"><span class="o-label">{{ t('chat.rename.label') }}</span><input class="o-input" name="title" maxlength="80" value="{{ conv.title }}" required></label></div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button><button type="submit" class="o-btn o-btn--primary">{{ t('action.save') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

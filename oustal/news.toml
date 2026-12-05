@@ -1,0 +1,130 @@
+# What changed in Oustal itself, for the people who use it (plain French and English, newest first), shown in
+# "À propos". The apps have their own news (apps/<id>/news.toml); the technical history is in CHANGELOG.md.
+
+[[release]]
+version = "0.5.9"
+date = "2026-12-05"
+fr = [
+  "Nouvelle app Domus dans « Obtenir des apps » : le plan de vos logements, pièce par pièce, avec vos équipements, leurs garanties, factures et modes d'emploi, l'entretien à prévoir, les vêtements laissés dans une autre maison et ce qui est rangé à la cave. « Où est… ? » retrouve n'importe quel objet.",
+  "Dans Voyages, la note d'un voyage porte maintenant l'étiquette du voyage dans Notes.",
+]
+en = [
+  "New Domus app in “Get apps”: a plan of your homes room by room, with your appliances and their warranties, invoices and manuals, upcoming upkeep, the clothes left in another home and what is stored in the cellar. “Where is…?” finds any item.",
+  "In Trips, a trip's note now carries the trip's label in Notes.",
+]
+
+[[release]]
+version = "0.5.8"
+date = "2026-12-04"
+fr = [
+  "Nouvelle app Voyages dans « Obtenir des apps » : réservations à l'heure locale, programme jour par jour, valise, dépenses partagées et papiers, au même endroit, à partager avec les autres comptes.",
+]
+en = [
+  "New Trips app in “Get apps”: bookings in local time, a day-by-day plan, packing, shared expenses and travel papers in one place, shared with the other accounts.",
+]
+
+[[release]]
+version = "0.5.7"
+date = "2026-12-04"
+fr = [
+  "Sur un écran moyen, ouvrir « Demander à l'IA » replie la barre latérale en icônes pour laisser de la place à la page ; elle se déplie quand vous refermez le panneau. Si vous l'aviez repliée ou dépliée vous-même, elle reste comme vous l'avez laissée.",
+  "Sur un écran plus étroit, « Demander à l'IA » s'ouvre par-dessus la page, comme sur un téléphone : Échap, la croix ou un clic à côté le referment.",
+  "Les pages des apps s'adaptent à la place qu'elles ont vraiment : plus de colonnes écrasées avec un mot par ligne quand la barre latérale et le panneau sont ouverts.",
+  "Quand une fenêtre s'ouvre par-dessus la page (une note, une tâche…), le panneau « Demander à l'IA » la suit et reste utilisable, puis revient à sa place quand elle se ferme.",
+  "Après une mise à jour d'Oustal, un point « Nouveau » sur votre compte et sur « À propos » le signale jusqu'à ce que vous l'ouvriez.",
+]
+en = [
+  "On a medium screen, opening “Ask AI” folds the sidebar to its icons to leave room for the page; it unfolds when you close the panel. If you folded or unfolded it yourself, it stays as you left it.",
+  "On a narrower screen, “Ask AI” opens over the page, as on a phone: Escape, the cross or a click beside it close it.",
+  "App pages follow the room they really have: no more squeezed columns with one word per line when the sidebar and the panel are both open.",
+  "When a window opens over the page (a note, a task…), the “Ask AI” panel goes along and stays usable, then goes back when it closes.",
+  "After an Oustal update, a “New” dot on your account and on “About” tells you so until you open it.",
+]
+
+[[release]]
+version = "0.5.6"
+date = "2026-12-01"
+fr = [
+  "« Demander à l'IA » propose des questions qui vont avec la page où vous êtes : chaque app a les siennes, et Aujourd'hui, Tâches IA, Apps, Réglages et les notifications aussi.",
+  "Le panneau « Demander à l'IA » vous suit : laissé ouvert, il passe à la page suivante, avec ses propres questions et sa propre conversation.",
+  "Une fois la conversation commencée, les questions de la page restent à portée de main au-dessus de la zone de saisie.",
+  "Certaines questions se complètent : un clic les met dans la zone de saisie, vous finissez la phrase.",
+  "Dans « Obtenir des apps », une flèche montre que « Nouveautés récentes » s'ouvre.",
+]
+en = [
+  "“Ask AI” suggests questions that fit the page you are on: each app has its own, and so do Today, AI tasks, Apps, Settings and the notifications.",
+  "The “Ask AI” panel follows you: left open, it moves to the next page, with that page's own questions and conversation.",
+  "Once the conversation has started, the page's questions stay at hand above the message box.",
+  "Some questions are for you to finish: a click puts them in the message box and you complete the sentence.",
+  "In “Get apps”, an arrow shows that “Recent changes” opens.",
+]
+
+[[release]]
+version = "0.5.5"
+date = "2026-12-01"
+fr = [
+  "« Nouveautés » dans le menu ⋯ de chaque app : ce qui a changé, en clair. Un point « Nouveau » signale une app mise à jour jusqu'à ce que vous l'ouvriez.",
+  "Dans « Obtenir des apps », une mise à jour montre ce qu'elle apporte avant que vous cliquiez sur « Mettre à jour ».",
+  "« À propos » dans le menu du compte : la version d'Oustal et ses nouveautés.",
+  "Correction : avec la barre latérale repliée, la cloche ouvrait une liste de notifications vide.",
+]
+en = [
+  "“What's new” in each app's ⋯ menu: what changed, in plain words. A “New” dot marks an updated app until you open it.",
+  "In “Get apps”, an update shows what it brings before you click “Update”.",
+  "“About” in the account menu: Oustal's version and what's new.",
+  "Fix: with the sidebar folded, the bell opened an empty list of notifications.",
+]
+
+[[release]]
+version = "0.5.4"
+date = "2026-11-30"
+fr = [
+  "Nouvelle app Meals : les recettes de la maison, le menu de la semaine et la liste de courses.",
+  "Le menu de la semaine s'affiche dans le Calendrier et sur la page Aujourd'hui.",
+]
+en = [
+  "New Meals app: the house's recipes, the week's menu and the shopping list.",
+  "The week's menu shows in the Calendar and on the Today page.",
+]
+
+[[release]]
+version = "0.5.3"
+date = "2026-11-30"
+fr = [
+  "Nouvelle app Daily : vos actualités lues pour la maison, « À la une » matin et soir avec des résumés.",
+  "Le résumé du matin donne les trois premiers titres du jour.",
+]
+en = [
+  "New Daily app: your news read for the house, “Headlines” morning and evening with summaries.",
+  "The morning summary gives the day's first three headlines.",
+]
+
+[[release]]
+version = "0.5.2"
+date = "2026-11-29"
+fr = [
+  "Un rendez-vous changé ici part tout de suite vers Google ou iCloud.",
+  "Les étiquettes marchent partout dans la recherche et pour l'assistant (« #courses »).",
+  "Le bouton « Demander à l'IA » se cache tant que son panneau est ouvert.",
+]
+en = [
+  "An event changed here goes to Google or iCloud at once.",
+  "Tags work everywhere in search and for the assistant (“#groceries”).",
+  "The “Ask AI” button hides while its panel is open.",
+]
+
+[[release]]
+version = "0.5.1"
+date = "2026-11-28"
+fr = [
+  "Oustal v3 : un cœur léger et des apps qui s'installent et se mettent à jour une par une (Tâches, Notes, Calendrier).",
+  "La page Aujourd'hui, « Ajouter n'importe quoi » (Ctrl K) et le résumé du matin.",
+  "L'assistant : les discussions, « Demander à l'IA » sur chaque page, les tâches IA programmées et votre Hermes.",
+  "Plusieurs fournisseurs de modèles, locaux ou en ligne, réglés par l'administrateur.",
+]
+en = [
+  "Oustal v3: a light core and apps that are installed and updated one at a time (Tasks, Notes, Calendar).",
+  "The Today page, “Add anything” (Ctrl K) and the morning summary.",
+  "The assistant: chats, “Ask AI” on every page, scheduled AI tasks and your Hermes.",
+  "Several model providers, local or online, set up by the administrator.",
+]

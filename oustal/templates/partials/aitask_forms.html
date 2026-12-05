@@ -1,0 +1,114 @@
+{#- Dialogs of AI Task: the task form (new, edit, from a starter) and the prompt / command editor. -#}
+{% from "partials/ui.html" import model_options with context %}
+{% macro task_dialog(id, task=None, back='') -%}
+{% set f = task or {} %}
+{% set editing = task and task.id %}
+{% set days_on = (f.weekdays|default('[0]'))|fromjson if f.weekdays is defined else [0] %}
+{% set apps_on = (f.apps|default('[]'))|fromjson if f.apps is defined else [] %}
+<dialog id="{{ id }}" class="o-dialog o-dialog--md o-taskform" aria-labelledby="{{ id }}-title">
+  <form method="post" action="{{ '/ai-task/' ~ task.id ~ '/edit' if editing else '/ai-task/tasks' }}">
+    {{ csrf_field() }}{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+    <div class="o-dialog-head"><div><div class="o-dialog-title" id="{{ id }}-title">{{ t('aitask.form.edit') if editing else t('aitask.form.new') }}</div>
+      <p class="o-dialog-desc">{{ t('aitask.form.desc') }}</p></div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body o-form-stack">
+      <label class="o-field"><span class="o-label">{{ t('aitask.form.title') }}</span>
+        <input class="o-input o-input--box" name="title" maxlength="120" required value="{{ f.title or '' }}" placeholder="{{ t('aitask.form.title.ph') }}"></label>
+      <label class="o-field"><span class="o-label">{{ t('aitask.form.prompt') }}</span>
+        <textarea class="o-textarea" name="prompt" rows="5" required placeholder="{{ t('aitask.form.prompt.ph') }}">{{ f.prompt or '' }}</textarea></label>
+      <label class="o-field"><span class="o-label">{{ t('aitask.form.model') }}</span>
+        <select class="o-select o-select--box" name="model" required>
+          <option value="">{{ t('aitask.form.model.pick') }}</option>
+          {{ model_options(models, f.model or default_model) }}
+        </select></label>
+      {% if apps %}
+      <fieldset class="o-field o-taskapps"><legend class="o-label">{{ t('aitask.form.apps') }}</legend>
+        <span class="o-help">{{ t('aitask.form.apps.help') }}</span>
+        <div class="o-checklist">
+          {% for a in apps %}<label class="o-check"><input type="checkbox" name="apps" value="{{ a.id }}"{% if a.id in apps_on %} checked{% endif %}><span>{{ a.name }}</span><span class="o-muted o-small">{{ t('aitask.form.tools', n=a.tools) }}</span></label>{% endfor %}
+        </div></fieldset>
+      {% endif %}
+      <fieldset class="o-sched">
+        <legend class="o-sched-title">{{ t('aitask.form.schedule') }}</legend>
+        <div class="o-grid2">
+          <label class="o-field"><span class="o-label">{{ t('aitask.form.frequency') }}</span>
+            <select class="o-select o-select--box" name="frequency">
+              {% for k in ('minutes', 'hourly', 'daily', 'weekly', 'monthly') %}<option value="{{ k }}"{% if k == (f.frequency or 'daily') %} selected{% endif %}>{{ t('aitask.freq.' ~ k) }}</option>{% endfor %}
+            </select></label>
+          <label class="o-field o-if-minutes"><span class="o-label">{{ t('aitask.form.every') }}</span>
+            <select class="o-select o-select--box" name="interval_minutes">
+              {% for n in intervals %}<option value="{{ n }}"{% if n == (f.interval_minutes or 30) %} selected{% endif %}>{{ t('aitask.every.min', n=n) if n < 60 else t('aitask.every.hour', n=n // 60) }}</option>{% endfor %}
+            </select></label>
+          <label class="o-field o-if-hourly"><span class="o-label">{{ t('aitask.form.minute') }}</span>
+            <input class="o-input o-input--box" type="number" name="minute" min="0" max="59" value="{{ f.minute or 0 }}"></label>
+          <label class="o-field o-if-time"><span class="o-label">{{ t('aitask.form.time') }}</span>
+            <input class="o-input o-input--box" type="time" name="time" value="{{ '%02d:%02d'|format(f.hour if f.hour is not none and f.hour is defined else 7, f.minute or 0) }}"></label>
+        </div>
+        <fieldset class="o-field o-if-weekly"><legend class="o-label">{{ t('aitask.form.days') }}</legend>
+          <div class="o-daypills">{% for d in range(7) %}<label class="o-daypill"><input type="checkbox" name="weekdays" value="{{ d }}"{% if d in days_on %} checked{% endif %}><span>{{ days[d] }}</span></label>{% endfor %}</div></fieldset>
+        <label class="o-field o-if-monthly"><span class="o-label">{{ t('aitask.form.dom') }}</span>
+          <input class="o-input o-input--box" type="number" name="day_of_month" min="1" max="28" value="{{ f.day_of_month or 1 }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('aitask.form.tz') }}</span>
+          <select class="o-select o-select--box" name="timezone">{% for z in zones %}<option value="{{ z }}"{% if z == (f.timezone or user_tz) %} selected{% endif %}>{{ z }}</option>{% endfor %}</select></label>
+      </fieldset>
+      <label class="o-check"><input type="checkbox" name="enabled" value="1"{% if f.enabled is not defined or f.enabled %} checked{% endif %}><span>{{ t('aitask.form.enabled') }} <span class="o-muted">— {{ t('aitask.form.enabled.help') }}</span></span></label>
+      <label class="o-field"><span class="o-label">{{ t('aitask.form.notify') }}</span>
+        <select class="o-select o-select--box" name="notify_mode">{% for k in ('failures', 'changes', 'every', 'never') %}<option value="{{ k }}"{% if k == (f.notify_mode or 'failures') %} selected{% endif %}>{{ t('aitask.notify.' ~ k) }}</option>{% endfor %}</select></label>
+      <label class="o-field"><span class="o-label">{{ t('aitask.form.overlap') }}</span>
+        <select class="o-select o-select--box" name="concurrency">{% for k in ('allow', 'skip') %}<option value="{{ k }}"{% if k == (f.concurrency or 'allow') %} selected{% endif %}>{{ t('aitask.overlap.' ~ k) }}</option>{% endfor %}</select>
+        <span class="o-help">{{ t('aitask.form.overlap.help') }}</span></label>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn o-btn--ghost" data-close>{{ t('action.cancel') }}</button>
+      <button type="submit" class="o-btn o-btn--primary">{{ t('action.save_changes') if editing else t('aitask.form.create') }}</button></div>
+  </form>
+</dialog>
+{%- endmacro %}
+
+{% macro item_dialog(id, item=None, kind='prompt') -%}
+{% set f = item or {} %}
+{% set k = f.kind or kind %}
+<dialog id="{{ id }}" class="o-dialog o-dialog--md o-itemform" aria-labelledby="{{ id }}-title">
+  <form method="post" action="{{ '/ai-task/library/' ~ item.id if item else '/ai-task/library' }}">
+    {{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="{{ id }}-title">{{ t('library.edit') if item else (t('library.new_prompt') if kind == 'prompt' else t('library.new_command')) }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body o-form-stack">
+      <label class="o-field"><span class="o-label">{{ t('library.name') }}</span><span class="o-help">{{ t('library.name.help') }}</span>
+        <input class="o-input o-input--box" name="name" maxlength="120" required value="{{ f.name or '' }}" placeholder="{{ t('library.name.ph') }}"></label>
+      {% if not item %}
+      <fieldset class="o-field"><legend class="o-label">{{ t('library.kind') }}</legend>
+        <div class="o-kindpills">{% for kk in ('prompt', 'automation', 'tool') %}<label class="o-kindpill"><input type="radio" name="kind" value="{{ kk }}"{% if kk == k %} checked{% endif %}><span>{{ t('library.kind.' ~ kk) }}</span></label>{% endfor %}</div></fieldset>
+      {% else %}<input type="hidden" name="kind" value="{{ k }}"><span class="o-kind-fixed" data-kind="{{ k }}"></span>{% endif %}
+      <label class="o-field o-if-prompt"><span class="o-label">{{ t('library.body') }}</span><span class="o-help">{{ t('library.body.help') }}</span>
+        <textarea class="o-textarea o-mono" name="body" rows="5" placeholder="{{ t('library.body.ph') }}">{{ f.body or '' }}</textarea></label>
+      <label class="o-field o-if-automation"><span class="o-label">{{ t('library.automation') }}</span><span class="o-help">{{ t('library.automation.help') }}</span>
+        <select class="o-select o-select--box" name="target_automation">
+          <option value="">{{ t('library.automation.pick') }}</option>
+          {% for task in tasks %}<option value="{{ task.id }}"{% if f.target == task.id|string %} selected{% endif %}>{{ task.title }}</option>{% endfor %}
+        </select></label>
+      <div class="o-field o-if-tool"><span class="o-label">{{ t('library.tool') }}</span><span class="o-help">{{ t('library.tool.help') }}</span>
+        {% if tools %}
+        <select class="o-select o-select--box" name="target_tool" aria-label="{{ t('library.tool') }}">
+          <option value="">{{ t('library.tool.pick') }}</option>
+          {% for tl in tools %}<option value="{{ tl.name }}"{% if f.target == tl.name %} selected{% endif %}>{{ tool_labels[tl.name] }}{% if tl.writes %} — {{ t('library.tool.writes') }}{% endif %}</option>{% endfor %}
+        </select>
+        <label class="o-field"><span class="o-label">{{ t('library.args') }}</span><span class="o-help">{{ t('library.args.help') }}</span>
+          <textarea class="o-textarea o-mono" name="args" rows="3" placeholder='{"query": "{room}"}'>{{ (f.args|tojson) if f.args else '' }}</textarea></label>
+        {% else %}<div class="o-callout o-small">{{ t('library.tool.none') }}</div>{% endif %}
+      </div>
+      <label class="o-field"><span class="o-label">{{ t('library.phrases') }}</span>
+        <span class="o-help o-if-prompt">{{ t('library.phrases.help_prompt') }}</span><span class="o-help o-if-command">{{ t('library.phrases.help') }}</span>
+        <textarea class="o-textarea" name="phrases" rows="3" placeholder="{{ t('library.phrases.ph') }}">{{ (f.phrases or [])|join('\n') }}</textarea>
+        <span class="o-help o-small">{{ t('library.phrases.note') }}</span></label>
+      <label class="o-boxcheck o-if-command"><input type="checkbox" name="confirm" value="1"{% if f.confirm %} checked{% endif %}><span><b>{{ t('library.confirm') }}</b><small>{{ t('library.confirm.help') }}</small></span></label>
+      <label class="o-boxcheck"><input type="checkbox" name="shared" value="1"{% if f.shared %} checked{% endif %}><span><b>{{ t('library.shared') }}</b><small>{{ t('library.shared.help') }}</small></span></label>
+      <label class="o-field o-if-command"><span class="o-label">{{ t('library.reply') }}</span><span class="o-help">{{ t('library.reply.help') }}</span>
+        <input class="o-input o-input--box" name="reply" maxlength="280" value="{{ f.reply or '' }}" placeholder="{{ t('library.reply.ph') }}"></label>
+      {% if item %}<label class="o-check"><input type="checkbox" name="enabled" value="1"{% if f.enabled %} checked{% endif %}><span>{{ t('library.enabled') }}</span></label><input type="hidden" name="enabled" value="0">{% endif %}
+    </div>
+    <div class="o-dialog-foot">
+      {% if item %}<button type="submit" name="action" value="delete" class="o-btn o-btn--ghost o-btn--danger-text" formnovalidate>{{ icon('trash-2', 14) }}{{ t('action.delete') }}</button><span class="o-spacer"></span>{% endif %}
+      <button type="button" class="o-btn o-btn--ghost" data-close>{{ t('action.cancel') }}</button><button type="submit" class="o-btn o-btn--primary">{{ t('action.save') }}</button></div>
+  </form>
+</dialog>
+{%- endmacro %}

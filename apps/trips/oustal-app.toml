@@ -1,0 +1,14 @@
+# Trips (Voyages): the household's trips, from the first idea to settling up. Bookings in local time with the zone of
+# each end, a day-by-day programme with ideas to place, a trip check computed by code, packing lists, money shared
+# between travellers, travel documents; the trip in the Calendar, what is left to do in Tasks, a note in Notes.
+id = "trips"
+version = "1.0.1"
+core_api = ">=1.11,<2"
+name = { fr = "Voyages", en = "Trips" }
+tagline = { fr = "Réservations, programme, valise et dépenses de vos voyages", en = "Bookings, plan, packing and money for your trips" }
+description = { fr = "Préparez vos voyages à plusieurs : les vols, trains et hébergements à l'heure locale, le programme jour par jour avec vos idées, une vérification qui repère ce qui cloche (une nuit sans logement, une correspondance trop courte, un passeport qui expire), la valise à partir de listes toutes prêtes, les dépenses partagées et qui doit quoi, les papiers de chacun. Le voyage s'affiche dans Aujourd'hui, dans le Calendrier et dans vos Tâches.", en = "Plan trips together: flights, trains and stays in local time, a day-by-day plan with your ideas, a check that spots what's wrong (a night without a bed, a connection too short, a passport about to expire), packing from ready-made lists, shared expenses and who owes what, everyone's documents. The trip shows on Today, in the Calendar and in your Tasks." }
+category = "home"
+icon = "plane"
+color = "#0E7490"
+entrypoint = "trips:APP"
+provides = ["today", "day", "attention", "commands", "recents", "reminders", "assistant", "search", "jobs"]

@@ -1,0 +1,156 @@
+{% extends "@trips/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@trips/_macros.html" import head as trip_head with context %}
+{% macro expense_fields(e) -%}
+<div class="tp-row2">
+  <label class="o-field tp-span2"><span class="o-label">{{ t('trips.money.label') }}</span><input class="o-input" name="label" maxlength="160" required value="{{ e.label if e else '' }}" placeholder="{{ t('trips.money.label_ph') }}" data-testid="exp-label"></label>
+</div>
+<div class="tp-row3">
+  <label class="o-field"><span class="o-label">{{ t('trips.money.amount') }}</span><input class="o-input" name="amount" inputmode="decimal" required value="{{ tzm.major_text(e.amount, e.currency) if e else '' }}" data-testid="exp-amount"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.currency') }}</span>
+    <select class="o-select" name="currency">{% for c in currencies %}<option value="{{ c }}"{% if (e.currency if e else data.currency) == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.money.day') }}</span><input class="o-input" type="date" name="day" value="{{ e.day if e else today }}"></label>
+</div>
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.money.category') }}</span>
+    <select class="o-select" name="category">{% for c in categories %}<option value="{{ c }}"{% if (e.category if e else 'food') == c %} selected{% endif %}>{{ t('trips.cat.' ~ c) }}</option>{% endfor %}</select></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.money.paid_by') }}</span>
+    <select class="o-select" name="paid_by" data-testid="exp-payer">{% for x in data.travellers %}<option value="{{ x.id }}"{% if (e.paid_by if e else me) == x.id %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+</div>
+{% if data.travellers|length > 1 %}
+{% set mode = e.split if e else 'equal' %}
+<fieldset class="tp-fieldset" data-split>
+  <legend class="o-label">{{ t('trips.money.split') }}</legend>
+  <div class="o-segmented tp-seg-radio">
+    <label><input type="radio" name="split" value="equal"{% if mode == 'equal' %} checked{% endif %} data-split-mode>{{ t('trips.money.equal') }}</label>
+    <label><input type="radio" name="split" value="exact"{% if mode == 'exact' %} checked{% endif %} data-split-mode>{{ t('trips.money.exact') }}</label>
+  </div>
+  <div class="tp-checks" data-split-equal>{% for x in data.travellers %}<label class="o-check"><input type="checkbox" name="among[]" value="{{ x.id }}"{% if not e or e.split != 'equal' or not e.shares or x.id in e.shares %} checked{% endif %}>{{ x.name }}</label>{% endfor %}</div>
+  <div class="tp-shares" data-split-exact>{% for x in data.travellers %}<label class="o-field"><span class="o-label">{{ x.name }}</span><input class="o-input" name="share_{{ x.id }}" inputmode="decimal" value="{{ tzm.major_text(e.shares[x.id], e.currency) if e and e.split == 'exact' and x.id in e.shares else '' }}"></label>{% endfor %}</div>
+</fieldset>
+{% endif %}
+{%- endmacro %}
+{% block trips %}
+{% set cur = data.currency %}
+<div class="tp-page">
+  {{ trip_head(trip, data, head) }}
+  <div class="tp-tiles">
+    <div class="tp-tile"><span class="tp-tile-label">{{ t('trips.money.budget') }}</span><span class="tp-tile-value">{{ money(budget.budget) if budget.budget else '—' }}</span></div>
+    <div class="tp-tile"><span class="tp-tile-label">{{ t('trips.money.booked') }}</span><span class="tp-tile-value">{{ money(budget.booked) }}</span></div>
+    <div class="tp-tile"><span class="tp-tile-label">{{ t('trips.money.spent') }}</span><span class="tp-tile-value" data-testid="spent">{{ money(budget.spent) }}</span>{% if budget.per_day %}<span class="tp-tile-sub">{{ t('trips.money.per_day', amount=money(budget.per_day)) }}</span>{% endif %}</div>
+    <div class="tp-tile{% if budget.remaining is not none and budget.remaining < 0 %} is-over{% endif %}"><span class="tp-tile-label">{{ t('trips.money.left') }}</span><span class="tp-tile-value">{{ money(budget.remaining) if budget.remaining is not none else '—' }}</span>{% if budget.planned %}<span class="tp-tile-sub">{{ t('trips.money.planned', amount=money(budget.planned)) }}</span>{% endif %}</div>
+  </div>
+  {% for code in budget.missing_rates %}<div class="tp-alert tp-alert--warning">{{ icon('circle-alert', 14) }}<span>{{ t('trips.check.missing_rate', code=code) }}</span> <a href="#rates">{{ t('trips.money.set_rate') }}</a></div>{% endfor %}
+
+  {% if data.travellers|length > 1 %}
+  <section class="tp-section tp-card-box" id="settle">
+    <h2 class="tp-h2">{{ icon('scale', 18) }}{{ t('trips.money.settle') }}</h2>
+    <ul class="tp-balances">
+      {% for b in settle.balances %}
+      <li><span class="tp-av tp-av{{ loop.index0 % 8 }}">{{ v.initials(b.name) }}</span><span class="tp-grow">{{ b.name }}<span class="tp-muted tp-small"> · {{ t('trips.money.paid', amount=money(b.paid)) }}</span></span>
+        <span class="tp-bal{% if b.balance > 0 %} is-plus{% elif b.balance < 0 %} is-minus{% endif %}">{{ '+' if b.balance > 0 else '' }}{{ money(b.balance) }}</span></li>
+      {% endfor %}
+    </ul>
+    {% if settle.transfers %}
+    <ul class="tp-transfers" data-testid="transfers">
+      {% for x in settle.transfers %}
+      <li><span class="tp-grow">{{ t('trips.money.owes', **{'from': x['from'], 'to': x.to, 'amount': money(x.amount)}) }}</span>
+        {% if trip.can_edit %}<form method="post" action="{{ app_base }}/t/{{ trip.id }}/settle" data-fetch>{{ csrf_field() }}
+          <input type="hidden" name="from_id" value="{{ x.from_id }}"><input type="hidden" name="to_id" value="{{ x.to_id }}"><input type="hidden" name="amount_minor" value="{{ x.amount }}">
+          <button class="o-btn o-btn--sm" type="submit" data-testid="settle-btn">{{ icon('check', 14) }}{{ t('trips.money.mark_paid') }}</button></form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% elif data.expenses %}<p class="tp-ok-text">{{ icon('circle-check', 14) }}{{ t('trips.money.all_square') }}</p>{% endif %}
+    {% if settle.skipped %}<p class="tp-hint">{{ t('trips.money.not_counted', n=settle.skipped|length) }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="tp-section">
+    <div class="tp-dayhead"><h2 class="tp-h2">{{ t('trips.money.expenses') }}</h2>
+      {% if trip.can_edit %}<button type="button" class="o-btn o-btn--sm" data-dialog="tp-exp-add" data-testid="exp-add">{{ icon('plus', 14) }}{{ t('trips.money.add') }}</button>{% endif %}</div>
+    {% if expenses %}
+    <ul class="tp-rows">
+      {% for e in expenses %}
+      <li class="tp-item" data-expense="{{ e.id }}">
+        <span class="tp-item-icon">{{ icon('receipt', 16) }}</span>
+        <div class="tp-item-body">
+          <div class="tp-item-title">{{ e.label }}</div>
+          <span class="tp-meta"><span>{{ day_label(e.day) }}</span><span>{{ t('trips.cat.' ~ e.category) }}</span>
+            {% if e.payer %}<span>{{ t('trips.money.paid_by_x', who=e.payer) }}</span>{% endif %}
+            {% if data.travellers|length > 1 %}<span>{{ t('trips.money.for_x', who=e.among|join(', ')) if e.among|length < data.travellers|length else t('trips.money.for_all') }}</span>{% endif %}</span>
+        </div>
+        <span class="tp-amount">{{ money(e.amount, e.currency) }}{% if e.currency != cur %}<small>{{ ('≈ ' ~ money(e.home)) if e.home is not none else t('trips.money.no_rate') }}</small>{% endif %}</span>
+        {% if trip.can_edit %}
+        <button type="button" class="o-btn o-btn--ghost o-btn--sm tp-more" data-dialog="tp-exp-{{ e.id }}" aria-label="{{ t('trips.edit') }}" title="{{ t('trips.edit') }}">{{ icon('pencil', 16) }}</button>
+        <dialog id="tp-exp-{{ e.id }}" class="o-dialog tp-dialog" aria-label="{{ t('trips.edit') }}">
+          <form method="post" action="{{ app_base }}/t/{{ trip.id }}/expenses/{{ e.id }}" data-fetch data-split-form>{{ csrf_field() }}
+            <div class="o-dialog-head"><div class="o-dialog-title">{{ e.label }}</div>
+              <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+            <div class="o-dialog-body">{{ expense_fields(e) }}</div>
+            <div class="o-dialog-foot">
+              <button class="o-btn o-btn--ghost tp-danger" type="submit" name="delete" value="1" formnovalidate>{{ icon('trash-2', 14) }}{{ t('trips.delete') }}</button>
+              <span class="tp-grow"></span>
+              <button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+              <button class="o-btn o-btn--primary" type="submit">{{ t('trips.save') }}</button></div>
+          </form>
+        </dialog>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    {% call empty('wallet', t('trips.money.empty'), t('trips.money.empty_desc')) %}{% endcall %}
+    {% endif %}
+  </section>
+
+  <section class="tp-section tp-card-box" id="budget">
+    <h2 class="tp-h2">{{ icon('piggy-bank', 18) }}{{ t('trips.money.budget_by_cat') }}</h2>
+    {% if budget.categories %}
+    <ul class="tp-budget">
+      {% for c in budget.categories %}
+      <li><span class="tp-grow">{{ t('trips.cat.' ~ c.category) }}</span>
+        <span class="tp-small{% if c.over %} tp-danger{% endif %}">{{ money(c.actual) }}{% if c.budget %} / {{ money(c.budget) }}{% endif %}</span>
+        {% if c.pct is not none %}<span class="tp-progress tp-progress--sm"><span class="tp-progress-bar tp-w{{ (c.pct // 5) * 5 }}{% if c.over %} is-over{% endif %}"></span></span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if trip.can_edit %}
+    <details class="tp-panel"><summary class="tp-panel-sum">{{ icon('pencil', 14) }}{{ t('trips.money.edit_budget') }}</summary>
+      <form method="post" action="{{ app_base }}/t/{{ trip.id }}/budget" class="tp-panel-body" data-fetch>{{ csrf_field() }}
+        <div class="tp-grid-fields">{% for c in categories %}<label class="o-field"><span class="o-label">{{ t('trips.cat.' ~ c) }} ({{ cur }})</span><input class="o-input" name="budget_{{ c }}" inputmode="decimal" value="{{ tzm.major_text(data.budget[c], cur) if data.budget.get(c) else '' }}"></label>{% endfor %}</div>
+        <button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('trips.save') }}</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+
+  <section class="tp-section tp-card-box" id="rates">
+    <h2 class="tp-h2">{{ icon('arrow-right-left', 18) }}{{ t('trips.money.rates') }}</h2>
+    <p class="tp-hint">{{ t('trips.money.rates_hint', cur=cur) }}</p>
+    {% if trip.can_edit %}
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/rates" data-fetch>{{ csrf_field() }}
+      <div class="tp-grid-fields">
+        {% for code in foreign %}<label class="o-field"><span class="o-label">1 {{ cur }} = … {{ code }}</span><input class="o-input" name="rate_{{ code }}" inputmode="decimal" value="{{ data.rates[code].per_home if code in data.rates else '' }}"></label>{% endfor %}
+        <label class="o-field"><span class="o-label">{{ t('trips.money.new_rate') }}</span>
+          <span class="tp-inline"><select class="o-select" name="new_code"><option value="">—</option>{% for c in currencies if c != cur and c not in foreign %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select><input class="o-input" name="new_rate" inputmode="decimal" aria-label="{{ t('trips.money.rate') }}"></span></label>
+      </div>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('trips.save') }}</button>
+    </form>
+    {% else %}
+    <ul class="tp-budget">{% for code, r in data.rates.items() %}<li>1 {{ cur }} = {{ r.per_home }} {{ code }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+</div>
+{% if trip.can_edit %}
+<dialog id="tp-exp-add" class="o-dialog tp-dialog" aria-labelledby="tp-exp-add-title"{% if open_add %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/expenses" data-fetch data-split-form>{{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="tp-exp-add-title">{{ t('trips.money.add') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">{{ expense_fields(none) }}</div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit" data-testid="exp-save">{{ t('trips.add') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

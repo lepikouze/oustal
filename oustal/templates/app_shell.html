@@ -1,0 +1,39 @@
+{#- The frame of every app page: app top bar (back, icon, name, save state, primary action, Ask AI, ⋯) and tabs.
+    An app template extends this file and fills the block app_content. Variables given by the core: app (id, name,
+    version, icon, colour), app_spec, app_base (/apps/<id>), t (translations of the app, then of the core). The app may
+    pass page_title, save_state (text shown with a check mark, e.g. t('saved')), save_warn and current_tab. -#}
+{% extends "base.html" %}
+{% from "partials/ui.html" import hamburger, askai_button with context %}
+{% block title %}{{ page_title or app.name }} · Oustal{% endblock %}
+{% block main %}
+<header class="o-appbar app-c-{{ app.id }}" data-app="{{ app.id }}">
+  {{ hamburger() }}
+  <a class="o-appbar-back" href="/apps" aria-label="{{ t('action.back') }}" title="{{ t('action.back') }}">{{ icon('arrow-left', 20) }}</a>
+  <span class="o-app-icon" aria-hidden="true">{{ icon(app.icon, 16) }}</span>
+  <div class="o-appbar-name">
+    <span class="o-appbar-title">{{ page_title or app.name }}</span>
+    <span class="o-save-state{% if save_warn %} o-save-state--warn{% endif %}" data-save-state>{% block save_state %}{% if save_state %}{{ icon('triangle-alert' if save_warn else 'check', 12) }}{{ save_state }}{% elif page_title and page_title != app.name %}{{ app.name }}{% endif %}{% endblock %}</span>
+  </div>
+  {% set pa = app_spec.primary_action %}
+  {% if pa %}<a class="o-btn o-btn--kit o-appbar-primary" href="{{ app_base }}{{ pa.path }}">{{ icon(pa.icon, 16) }}{{ t(pa.label) }}</a>{% endif %}
+  {{ askai_button() }}
+  {% set news_new = app.id in (unseen_news or ()) %}
+  <button type="button" class="o-appbar-more" popovertarget="o-app-menu" aria-expanded="false" aria-label="{{ t('app.more') }}{% if news_new %} · {{ t('news.new') }}{% endif %}" title="{{ t('app.more') }}">{{ icon('ellipsis', 20) }}{% if news_new %}<span class="o-newdot o-newdot--corner" data-news-dot></span>{% endif %}</button>
+  <div id="o-app-menu" popover class="o-menu" data-placement="bottom-end" role="menu">
+    {% for item in app_spec.menu %}<a class="o-menu-row" role="menuitem" href="{{ app_base }}{{ item.path }}">{{ icon(item.icon or 'dot', 16) }}{{ t(item.label) }}</a>{% endfor %}
+    {% if app_spec.menu %}<div class="o-menu-sep"></div>{% endif %}
+    <a class="o-menu-row" role="menuitem" href="/news/{{ app.id }}" data-news-link>{{ icon('sparkles', 16) }}<span class="o-grow">{{ t('news.title') }}</span>{% if news_new %}<span class="o-newchip" data-news-dot>{{ t('news.new') }}</span>{% endif %}</a>
+    {% if user.is_admin %}<a class="o-menu-row" role="menuitem" href="/apps/store#app-{{ app.id }}">{{ icon('blocks', 16) }}{{ t('app.manage') }}</a>{% endif %}
+    <div class="o-menu-label">{{ app.name }} · v{{ app.version }}</div>
+  </div>
+</header>
+{% if app_spec.tabs %}
+<nav class="o-tabs" aria-label="{{ app.name }}">
+  {% for tab in app_spec.tabs %}
+  {% set href = app_base ~ tab.path %}
+  <a class="o-tab{% if (current_tab and current_tab == tab.key) or (not current_tab and path == href) %} is-current{% endif %}" href="{{ href }}">{% if tab.icon %}{{ icon(tab.icon, 16) }}{% endif %}{{ t(tab.label) }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+<div class="o-app-content">{% block app_content %}{% endblock %}</div>
+{% endblock %}

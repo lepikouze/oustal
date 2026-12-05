@@ -1,0 +1,40 @@
+# What changed in Daily, for the people who use it (plain French and English, newest first).
+# The technical history for developers is in CHANGELOG.md.
+
+[[release]]
+version = "1.1.1"
+date = "2026-12-04"
+fr = [
+  "Correction : avec la barre latérale et « Demander à l'IA » ouverts, la colonne des articles de « À la une » n'est plus écrasée avec un mot par ligne. Quand la place manque, les thèmes passent dans un menu, puis l'article s'ouvre par-dessus la liste.",
+]
+en = [
+  "Fix: with the sidebar and “Ask AI” both open, the list of “Top stories” is no longer squeezed to one word per line. When room runs short, the topics move into a menu, then a story opens over the list.",
+]
+
+[[release]]
+version = "1.1.0"
+date = "2026-12-01"
+fr = [
+  "« Demander à l'IA » propose des questions qui vont avec la page : « Résume-moi la une » sur la une, « Lequel lire en premier ? » sur les articles mis de côté, « Qu'en disent les autres sources ? » sur un article ouvert.",
+]
+en = [
+  "“Ask AI” suggests questions that fit the page: “Sum up the headlines” on the front page, “Which one first?” on saved stories, “What do the other sources say?” on an open story.",
+]
+
+[[release]]
+version = "1.0.0"
+date = "2026-11-30"
+fr = [
+  "Première version : vos sources d'actualités (sites, blogs, Hacker News, nouvelles versions sur GitHub) lues pour toute la maison toutes les 30 minutes.",
+  "« À la une » matin et soir : les 20 articles qui vous intéressent le plus, avec un résumé fait par l'IA de la maison à partir du texte lu.",
+  "Une liste dense avec un panneau de lecture, « À lire plus tard », 👍 / 👎 pour affiner ce qui vous est proposé.",
+  "Les titres du jour sont sur la page Aujourd'hui et dans le résumé du matin.",
+  "Reddit n'est pas proposé : il ne publie plus de flux depuis le 13 novembre 2026.",
+]
+en = [
+  "First version: your news sources (sites, blogs, Hacker News, new releases on GitHub) read for the whole house every 30 minutes.",
+  "“Headlines” morning and evening: the 20 stories that interest you most, with a summary by the house AI made from the text it read.",
+  "A dense list with a reading pane, “Read later”, 👍 / 👎 to tune what you are shown.",
+  "Today's headlines are on the Today page and in the morning summary.",
+  "Reddit is not offered: it stopped publishing feeds on 13 November 2026.",
+]

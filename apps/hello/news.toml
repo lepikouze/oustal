@@ -1,0 +1,19 @@
+# What changed in Hello, the demo app (plain French and English, newest first).
+
+[[release]]
+version = "1.2.0"
+date = "2026-11-28"
+fr = ["Un mot peut être prévu pour un jour et une heure, avec un rappel, et coché depuis Aujourd'hui."]
+en = ["A greeting can be planned for a day and a time, with a reminder, and ticked off from Today."]
+
+[[release]]
+version = "1.1.0"
+date = "2026-11-28"
+fr = ["Chaque mot a une humeur."]
+en = ["Each greeting has a mood."]
+
+[[release]]
+version = "1.0.0"
+date = "2026-11-28"
+fr = ["Première version de l'app de démonstration."]
+en = ["First version of the demo app."]

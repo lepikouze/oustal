@@ -1,0 +1,130 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@domus/_macros.html" import dialog, item_row, paper_row, upkeep_row with context %}
+{% macro loose_list(s) -%}
+<ul class="dm-loose" data-testid="loose-{{ s.id }}">
+  {% for it in s['items'] %}
+  <li class="dm-loose-row">
+    <a class="dm-loose-name" href="{{ app_base }}/p/{{ place.id }}/i/{{ it.id }}">{% if it.qty > 1 %}<span class="dm-qty">{{ it.qty }}</span>{% endif %}{{ it.name }}</a>
+    {% if it.kind == 'loose' and place.can_edit %}<a class="dm-loose-more dm-hide-sm" href="{{ app_base }}/p/{{ place.id }}/i/{{ it.id }}?complete=1" title="{{ t('domus.loose.complete') }}" aria-label="{{ t('domus.loose.complete') }} : {{ it.name }}">{{ icon('file-pen', 14) }}</a>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+{% block domus %}
+<div class="dm-page">
+  <section class="dm-head">
+    <span class="dm-head-swatch dm-rc{{ r.color }}" aria-hidden="true">{{ icon('door-open', 22) }}</span>
+    <div class="dm-grow">
+      <p class="dm-crumb"><a class="dm-link" href="{{ app_base }}/p/{{ place.id }}/rooms">{{ t('domus.tab.rooms') }}</a>{% if panel.level %} · {{ panel.level.name }}{% endif %}</p>
+      <h1 class="dm-h1">{{ r.name }}</h1>
+      <p class="dm-meta">{% if r.area %}<span>{{ area(r.area) }}</span>{% endif %}<span>{{ t('domus.n_items', n=panel.count) }}</span>
+        {% if r.pts and panel.level %}<a class="dm-link" href="{{ app_base }}/p/{{ place.id }}/plan?level={{ panel.level.id }}&room={{ r.id }}">{{ icon('map', 12) }}{{ t('domus.room.on_plan') }}</a>{% endif %}</p>
+    </div>
+    {% if place.can_edit %}
+    <div class="dm-actions">
+      <a class="o-btn o-btn--sm" href="{{ app_base }}/p/{{ place.id }}/items?add=1&room={{ r.id }}" data-testid="room-item-add">{{ icon('plus', 14) }}{{ t('domus.item.add') }}</a>
+      <button type="button" class="o-btn o-btn--sm" data-dialog="dm-spot-add" data-testid="spot-add">{{ icon('archive', 14) }}{{ t('domus.spot.add') }}</button>
+      <button type="button" class="o-btn o-btn--ghost o-btn--sm" data-dialog="dm-room-edit" aria-label="{{ t('domus.edit') }}" title="{{ t('domus.edit') }}">{{ icon('pencil', 14) }}</button>
+    </div>
+    {% endif %}
+  </section>
+  {% if r.notes %}<p class="dm-notes">{{ r.notes }}</p>{% endif %}
+
+  {% if panel['items'] %}
+  <section class="dm-section"><h2 class="dm-h3">{{ t('domus.room.in_room') }}</h2>
+    <ul class="dm-list">{% for it in panel['items'] %}{{ item_row(it, place.id, cat_icon, alert=it.id in alerts) }}{% endfor %}</ul></section>
+  {% endif %}
+
+  {% for s in panel.spots %}
+  <section class="dm-box dm-spot" id="s{{ s.id }}" data-testid="spot">
+    <div class="dm-box-head">
+      <h2 class="dm-h2">{{ icon('archive' if s.bulk else 'layout-panel-top', 16) }}{{ s.name }}{% if s.bulk %} <span class="o-chip dm-chip-xs">{{ t('domus.spot.bulk') }}</span>{% endif %}</h2>
+      <span class="dm-grow"></span>
+      {% if place.can_edit %}
+      <button type="button" class="o-btn o-btn--ghost o-btn--sm" popovertarget="dm-sm-{{ s.id }}" aria-label="{{ t('domus.more') }}">{{ icon('ellipsis', 16) }}</button>
+      <div id="dm-sm-{{ s.id }}" popover class="o-menu" data-placement="bottom-end" role="menu">
+        <button type="button" class="o-menu-row" role="menuitem" data-dialog="dm-spot-edit-{{ s.id }}">{{ icon('pencil', 16) }}{{ t('domus.edit') }}</button>
+        <a class="o-menu-row" role="menuitem" href="{{ app_base }}/p/{{ place.id }}/items?add=1&spot={{ s.id }}&room={{ r.id }}">{{ icon('plus', 16) }}{{ t('domus.item.add_full') }}</a>
+        <div class="o-menu-sep"></div>
+        <form method="post" action="{{ app_base }}/p/{{ place.id }}/s/{{ s.id }}" data-fetch>{{ csrf_field() }}<input type="hidden" name="delete" value="1">
+          <button class="o-menu-row dm-danger" role="menuitem" type="submit">{{ icon('trash-2', 16) }}{{ t('domus.delete') }}</button></form>
+      </div>
+      {% endif %}
+    </div>
+    {% if s.notes %}<p class="dm-notes">{{ s.notes }}</p>{% endif %}
+    {% if s.bulk %}
+      {% if s['items'] %}{{ loose_list(s) }}{% else %}<p class="dm-muted dm-small">{{ t('domus.loose.empty') }}</p>{% endif %}
+      {% if place.can_edit %}
+      <form class="dm-quick" method="post" action="{{ app_base }}/p/{{ place.id }}/s/{{ s.id }}/loose" data-fetch>{{ csrf_field() }}
+        <label class="o-field dm-grow"><span class="o-label">{{ t('domus.loose.quick') }}</span>
+          <textarea class="o-input dm-textarea" name="lines" rows="2" placeholder="{{ t('domus.loose.quick_ph') }}" data-testid="loose-lines"></textarea></label>
+        <div class="dm-actions">
+          <button class="o-btn o-btn--sm" type="submit" data-testid="loose-add">{{ icon('list-plus', 14) }}{{ t('domus.loose.add') }}</button>
+          {% if ai_ok %}<label class="o-btn o-btn--sm dm-file-btn" data-testid="box-photo">{{ icon('camera', 14) }}{{ t('domus.loose.photo') }}
+            <input type="file" accept="image/*,.heic" capture="environment" data-ai-box="{{ app_base }}/p/{{ place.id }}/s/{{ s.id }}/photo" data-target="dm-box-{{ s.id }}"></label>{% endif %}
+        </div>
+      </form>
+      <dialog id="dm-box-{{ s.id }}" class="o-dialog dm-dialog" aria-labelledby="dm-box-{{ s.id }}-t">
+        <form method="post" action="{{ app_base }}/p/{{ place.id }}/s/{{ s.id }}/loose" data-ai-things-form>{{ csrf_field() }}
+          <div class="o-dialog-head"><div class="o-dialog-title" id="dm-box-{{ s.id }}-t">{{ t('domus.loose.photo') }} · {{ s.name }}</div>
+            <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+          <div class="o-dialog-body"><p class="dm-hint">{{ icon('sparkles', 14) }}{{ t('domus.loose.photo_hint') }}</p><ul class="dm-ticks" data-ai-things-list></ul></div>
+          <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+            <button class="o-btn o-btn--primary" type="submit" data-testid="box-save">{{ t('domus.loose.add_ticked') }}</button></div>
+        </form>
+      </dialog>
+      {% endif %}
+    {% else %}
+      {% if s['items'] %}<ul class="dm-list dm-list--tight">{% for it in s['items'] %}{{ item_row(it, place.id, cat_icon, alert=it.id in alerts) }}{% endfor %}</ul>
+      {% else %}<p class="dm-muted dm-small">{{ t('domus.spot.empty') }}</p>{% endif %}
+    {% endif %}
+  </section>
+  {% if place.can_edit %}
+  {% call dialog('dm-spot-edit-' ~ s.id, t('domus.spot.edit'), app_base ~ '/p/' ~ place.id ~ '/s/' ~ s.id, t('domus.save')) %}
+    <label class="o-field"><span class="o-label">{{ t('domus.spot.name') }}</span><input class="o-input" name="name" maxlength="60" required value="{{ s.name }}"></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.spot.room') }}</span>
+      <select class="o-select" name="room_id">{% for x in data.rooms %}<option value="{{ x.id }}"{% if x.id == r.id %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+    <input type="hidden" name="bulk_sent" value="1">
+    <label class="o-check"><input type="checkbox" name="bulk" value="1"{% if s.bulk %} checked{% endif %}>{{ t('domus.spot.bulk_label') }}</label>
+    <label class="o-field"><span class="o-label">{{ t('domus.field.notes') }}</span><input class="o-input" name="notes" maxlength="2000" value="{{ s.notes }}"></label>
+  {% endcall %}
+  {% endif %}
+  {% endfor %}
+
+  {% if not panel['items'] and not panel.spots %}
+  {% call empty('package-open', t('domus.room.empty_items'), t('domus.room.empty_items_desc')) %}{% endcall %}
+  {% endif %}
+
+  {% if panel.upkeep or panel.papers %}
+  <div class="dm-two">
+    {% if panel.upkeep %}<section class="dm-section"><h2 class="dm-h3">{{ t('domus.tab.care') }}</h2>
+      <ul class="dm-list">{% for u in panel.upkeep %}{{ upkeep_row(u, place, logic.upkeep_state(u, today)) }}{% endfor %}</ul></section>{% endif %}
+    {% if panel.papers %}<section class="dm-section"><h2 class="dm-h3">{{ t('domus.tab.papers') }}</h2>
+      <ul class="dm-list">{% for p in panel.papers %}{{ paper_row(p, place.id) }}{% endfor %}</ul></section>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if place.can_edit %}
+{% call dialog('dm-spot-add', t('domus.spot.add'), app_base ~ '/p/' ~ place.id ~ '/r/' ~ r.id ~ '/spots', t('domus.spot.add_btn'), auto=open_spot, testid='spot-save') %}
+  <label class="o-field"><span class="o-label">{{ t('domus.spot.name') }}</span><input class="o-input" name="name" maxlength="60" required placeholder="{{ t('domus.spot.name_ph') }}" data-testid="spot-name"></label>
+  <label class="o-check"><input type="checkbox" name="bulk" value="1" data-testid="spot-bulk">{{ t('domus.spot.bulk_label') }}</label>
+  <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.spot.bulk_hint') }}</p>
+{% endcall %}
+{% call dialog('dm-room-edit', t('domus.room.edit'), app_base ~ '/p/' ~ place.id ~ '/r/' ~ r.id, t('domus.save'), auto=open_edit) %}
+  <label class="o-field"><span class="o-label">{{ t('domus.room.name') }}</span><input class="o-input" name="name" maxlength="60" required value="{{ r.name }}"></label>
+  <div class="dm-row2">
+    <label class="o-field"><span class="o-label">{{ t('domus.level.level') }}</span>
+      <select class="o-select" name="level_id"><option value="">{{ t('domus.level.none') }}</option>{% for lv in data.levels %}<option value="{{ lv.id }}"{% if lv.id == r.level_id %} selected{% endif %}>{{ lv.name }}</option>{% endfor %}</select></label>
+    <label class="o-field"><span class="o-label">{{ t('domus.room.area_typed') }}</span>
+      <input class="o-input" name="area" inputmode="decimal" value="{{ (r.area_typed / 100)|string|replace('.', ',') if r.area_typed else '' }}" placeholder="{{ t('domus.room.area_ph') }}"></label>
+  </div>
+  <fieldset class="dm-fieldset"><legend class="o-label">{{ t('domus.room.color') }}</legend>
+    <div class="dm-colors">{% for c in range(8) %}<label class="dm-color dm-rc{{ c }}"><input type="radio" name="color" value="{{ c }}"{% if c == r.color %} checked{% endif %} aria-label="{{ t('domus.room.color') }} {{ c + 1 }}"><span></span></label>{% endfor %}</div></fieldset>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.notes') }}</span><textarea class="o-input dm-textarea" name="notes" rows="2">{{ r.notes }}</textarea></label>
+  <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.room.delete_hint') }}</p>
+  <button class="o-btn o-btn--sm o-btn--ghost dm-danger dm-self-start" type="submit" name="delete" value="1" data-confirm="{{ t('domus.room.delete_confirm') }}">{{ icon('trash-2', 14) }}{{ t('domus.room.delete') }}</button>
+{% endcall %}
+{% endif %}
+{% endblock %}

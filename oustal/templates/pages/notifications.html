@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar, csrf_field, empty with context %}
+{% block title %}{{ t('nav.notifications') }} · Oustal{% endblock %}
+{% block main %}
+{% call topbar(t('nav.notifications'), t('notif.sub')) %}
+  {% if unread_total %}<form method="post" action="/notifications/read">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit">{{ icon('check-check', 16) }}{{ t('notif.mark_all') }}</button></form>{% endif %}
+{% endcall %}
+<div class="o-page o-page--narrow">
+  {% if items %}
+  <div class="o-list">
+    {% for n in items %}
+    <a class="o-row" href="/notifications/{{ n.id }}/open">
+      <span class="o-inbox-dot{% if n.read_at %} o-inbox-dot--read{% endif %}"></span>
+      <span class="o-row-main"><span class="o-row-title">{{ n.title }}</span>{% if n.body %}<span class="o-row-sub">{{ n.body }}</span>{% endif %}</span>
+      <span class="o-small o-muted">{{ ago(n.created_at) }}{% if n.telegram == 'sent' %} · Telegram{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  {{ empty('inbox', t('notif.empty'), t('notif.empty.desc')) }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "@tasks/_base.html" %}
+{% from "@tasks/_macros.html" import rows_card, quick_add, ring, task_row with context %}
+{% block tasks %}
+<div class="tk-page">
+  <header class="tk-head">
+    {{ ring(view.progress) }}
+    <div class="tk-head-text"><h1 class="tk-h1">{{ t('tasks.tab.today') }}</h1><p class="tk-sub">{{ view.date_label }}</p></div>
+  </header>
+  <div class="tk-quick-wrap">{{ quick_add(t('tasks.quick.today'), here, '', '', True) }}</div>
+  <div data-region="today-lists" id="today-lists">
+  {% if view.overdue %}
+  <section class="tk-section">
+    <div class="tk-section-head"><h2 class="tk-h2 tk-h2--late">{{ t('tasks.overdue_n', n=view.overdue|length) }}</h2>
+      <form method="post" action="{{ app_base }}/overdue/today" data-action-form><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}"><button class="o-btn o-btn--ghost o-btn--sm" type="submit">{{ t('tasks.move_all_today') }}</button></form></div>
+    {{ rows_card(view.overdue, here) }}
+  </section>
+  {% endif %}
+  {% if view.due_today %}
+  <section class="tk-section">
+    {% if view.overdue %}<div class="tk-section-head"><h2 class="tk-h2 tk-h2--accent">{{ t('tasks.today_n', n=view.due_today|length) }}</h2></div>{% endif %}
+    {{ rows_card(view.due_today, here) }}
+  </section>
+  {% endif %}
+  {% if not view.overdue and not view.due_today %}
+    {% if view.done %}
+    <div class="tk-empty">{{ icon('calendar-check', 22) }}<div class="tk-empty-title">{{ t('tasks.empty.all_done') }}</div><p>{{ t('tasks.empty.all_done_desc', n=view.done|length) }}</p></div>
+    {% else %}
+    <div class="tk-empty">{{ icon('sun', 22) }}<div class="tk-empty-title">{{ t('tasks.empty.today') }}</div><p>{{ t('tasks.empty.today_desc') }}</p></div>
+    {% endif %}
+  {% endif %}
+  {% if view.done %}
+  <details class="tk-fold">
+    <summary>{{ icon('chevron-right', 14, 'tk-fold-i') }}{{ t('tasks.done_today', n=view.done|length) }}</summary>
+    <div class="tk-card">
+      {% for d in view.done %}
+      <div class="tk-row is-done">
+        {% if d.reopen %}
+        <form method="post" action="{{ app_base }}/t/{{ d.id }}/toggle" class="tk-check-form"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+          <button type="submit" class="tk-check tk-p0" aria-pressed="true" aria-label="{{ t('tasks.uncheck', title=d.title) }}"><svg class="tk-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button></form>
+        {% else %}<span class="tk-check tk-p0 is-static" aria-hidden="true"><svg class="tk-tick" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>{% endif %}
+        <a class="tk-row-main" href="{{ app_base }}/t/{{ d.id }}" data-open-task="{{ d.id }}"><span class="tk-title">{{ d.title }}</span><span class="tk-meta"><span class="tk-due">{{ d.at }}</span></span></a>
+      </div>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

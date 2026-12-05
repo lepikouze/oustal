@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar with context %}
+{% block title %}{{ code }} · Oustal{% endblock %}
+{% block main %}
+{% call topbar(t('error.' ~ code) if t('error.' ~ code) != 'error.' ~ code else t('error.generic')) %}{% endcall %}
+<div class="o-page o-page--narrow">
+  <div class="o-empty"><span class="o-empty-icon">{{ icon('circle-alert', 20) }}</span>
+    <div class="o-empty-title">{{ t('error.' ~ code) if t('error.' ~ code) != 'error.' ~ code else t('error.generic') }}</div>
+    <div class="o-empty-actions"><a class="o-btn" href="/today">{{ t('error.home') }}</a></div></div>
+</div>
+{% endblock %}
+{% block bare %}
+<div class="o-auth"><div class="o-auth-card"><div class="o-logo"><span class="o-logo-mark">O</span><span class="o-logo-name">Oustal</span></div>
+<div class="o-auth-title">{{ t('error.' ~ code) if t('error.' ~ code) != 'error.' ~ code else t('error.generic') }}</div>
+<a class="o-btn" href="/">{{ t('error.home') }}</a></div></div>
+{% endblock %}

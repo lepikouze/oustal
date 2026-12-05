@@ -1,0 +1,129 @@
+{% from "partials/ui.html" import csrf_field with context %}
+
+{#- A dialog holding a form: the caller gives the fields. -#}
+{% macro dialog(id, title, action, submit, auto=False, multipart=False, fetch=True, wide=False, testid='') -%}
+<dialog id="{{ id }}" class="o-dialog dm-dialog{% if wide %} dm-dialog--wide{% endif %}" aria-labelledby="{{ id }}-title"{% if auto %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ action }}"{% if multipart %} enctype="multipart/form-data"{% endif %}{% if fetch %} data-fetch{% endif %}>
+    {{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="{{ id }}-title">{{ title }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">{{ caller() }}</div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit" data-busy-label="{{ t('domus.busy') }}"{% if testid %} data-testid="{{ testid }}"{% endif %}>{{ submit }}</button></div>
+  </form>
+</dialog>
+{%- endmacro %}
+
+{#- Where a thing goes: a room, or a storage spot in a room ("r12" is the room itself). -#}
+{% macro where_select(data, room_id=None, spot_id=None, field='spot_id', label=None, blank=True) -%}
+<label class="o-field"><span class="o-label">{{ label or t('domus.item.where') }}</span>
+  <select class="o-select" name="{{ field }}" data-testid="where">
+    {% if blank %}<option value="">{{ t('domus.item.nowhere') }}</option>{% endif %}
+    {% for r in data.rooms %}
+    <option value="r{{ r.id }}"{% if room_id == r.id and not spot_id %} selected{% endif %}>{{ r.name }}</option>
+    {% for s in data.spots if s.room_id == r.id %}<option value="{{ s.id }}"{% if spot_id == s.id %} selected{% endif %}>&nbsp;&nbsp;{{ r.name }} › {{ s.name }}</option>{% endfor %}
+    {% endfor %}
+  </select></label>
+{%- endmacro %}
+
+{#- What a paper or an upkeep is about: the place, a room or an item. -#}
+{% macro about_select(data, field, item_id=None, room_id=None, label='') -%}
+<label class="o-field"><span class="o-label">{{ label }}</span>
+  <select class="o-select" name="{{ field }}">
+    <option value="">{{ t('domus.about.place') }}</option>
+    {% if data.rooms %}<optgroup label="{{ t('domus.tab.rooms') }}">{% for r in data.rooms %}<option value="r{{ r.id }}"{% if room_id == r.id and not item_id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</optgroup>{% endif %}
+    {% set things = data['items']|selectattr('kind', 'equalto', 'thing')|list %}
+    {% if things %}<optgroup label="{{ t('domus.tab.items') }}">{% for i in things %}<option value="i{{ i.id }}"{% if item_id == i.id %} selected{% endif %}>{{ i.name }}</option>{% endfor %}</optgroup>{% endif %}
+  </select></label>
+{%- endmacro %}
+
+{#- The fields of an item (add, edit, "Compléter la fiche"). Clothes have a type, a colour and a style. -#}
+{% macro item_fields(it, data, categories, prefill='', room_id=None, spot_id=None, full=True) -%}
+<div class="dm-row2">
+  <label class="o-field dm-span2"><span class="o-label">{{ t('domus.field.name') }}</span>
+    <input class="o-input" name="name" maxlength="120" required value="{{ it.name if it else prefill }}" placeholder="{{ t('domus.item.name_ph') }}" data-f="name" data-testid="item-name"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.category') }}</span>
+    <select class="o-select" name="category" data-f="category" data-cat-select>
+      <option value="">—</option>
+      {% for c in categories %}<option value="{{ c }}"{% if it and it.category == c %} selected{% endif %}>{{ t('domus.cat.' ~ c) }}</option>{% endfor %}
+    </select></label>
+  {{ where_select(data, it.room_id if it else room_id, it.spot_id if it else spot_id) }}
+</div>
+<div class="dm-row3" data-for-cat="clothing"{% if not it or it.category != 'clothing' %} hidden{% endif %}>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.clothing_type') }}</span>
+    <select class="o-select" name="clothing_type"><option value="">—</option>{% for c in clothing_types %}<option value="{{ c }}"{% if it and it.clothing_type == c %} selected{% endif %}>{{ t('domus.cloth.' ~ c) }}</option>{% endfor %}</select></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.colour') }}</span>
+    <input class="o-input" name="colour" maxlength="40" value="{{ it.colour if it else '' }}" placeholder="{{ t('domus.field.colour_ph') }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.style') }}</span>
+    <select class="o-select" name="style"><option value="">—</option>{% for c in styles %}<option value="{{ c }}"{% if it and it.style == c %} selected{% endif %}>{{ t('domus.style.' ~ c) }}</option>{% endfor %}</select></label>
+</div>
+{% if full %}
+<div class="dm-row3">
+  <label class="o-field"><span class="o-label">{{ t('domus.field.brand') }}</span><input class="o-input" name="brand" maxlength="60" value="{{ it.brand if it else '' }}" data-f="brand"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.model') }}</span><input class="o-input" name="model" maxlength="80" value="{{ it.model if it else '' }}" data-f="model"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.serial') }}</span><input class="o-input dm-mono" name="serial" maxlength="80" value="{{ it.serial if it else '' }}" data-f="serial"></label>
+</div>
+<div class="dm-row3">
+  <label class="o-field"><span class="o-label">{{ t('domus.field.bought_on') }}</span><input class="o-input" type="date" name="bought_on" value="{{ it.bought_on or '' if it else '' }}" data-f="bought_on"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.bought_at') }}</span><input class="o-input" name="bought_at" maxlength="80" value="{{ it.bought_at if it else '' }}" data-f="bought_at"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.price') }}</span><input class="o-input" name="price" inputmode="decimal" value="{{ vw.money_input(it.price) if it else '' }}" placeholder="0,00" data-f="price"></label>
+</div>
+<div class="dm-row3">
+  <label class="o-field"><span class="o-label">{{ t('domus.field.warranty_months') }}</span>
+    <input class="o-input" type="number" min="0" max="120" name="warranty_months" value="{{ it.warranty_months or '' if it else '' }}" placeholder="24" data-f="warranty_months"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.warranty_end') }}</span>
+    <input class="o-input" type="date" name="warranty_end" value="{{ it.warranty_end or '' if it else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('domus.field.state') }}</span>
+    <select class="o-select" name="state">{% for s in states %}<option value="{{ s }}"{% if (it.state if it else 'in_use') == s %} selected{% endif %}>{{ t('domus.state.' ~ s) }}</option>{% endfor %}</select></label>
+</div>
+{% endif %}
+<div class="dm-row3">
+  <label class="o-field"><span class="o-label">{{ t('domus.field.qty') }}</span><input class="o-input" type="number" min="1" max="9999" name="qty" value="{{ it.qty if it else 1 }}"></label>
+  <label class="o-field dm-span2"><span class="o-label">{{ t('domus.field.notes') }}</span><input class="o-input" name="notes" maxlength="2000" value="{{ it.notes if it else '' }}"></label>
+</div>
+{%- endmacro %}
+
+{#- A thing in a dense list: icon, name, where, the alerts of its warranty. -#}
+{% macro item_row(it, pid, cat_icon, where='', alert=False, testid='') -%}
+<li class="dm-row{% if it.state in ('given', 'thrown') %} is-gone{% endif %}"{% if testid %} data-testid="{{ testid }}"{% endif %}>
+  <a class="dm-row-link" href="{{ app_base }}/p/{{ pid }}/i/{{ it.id }}">
+    <span class="dm-ic{% if alert %} is-alert{% endif %}">{{ icon('box' if it.kind == 'loose' else cat_icon.get(it.category or '', 'package'), 16) }}</span>
+    <span class="dm-row-main">
+      <span class="dm-row-title">{{ it.name }}{% if it.qty > 1 %} <span class="dm-qty">× {{ it.qty }}</span>{% endif %}</span>
+      <span class="dm-row-sub">{% if where %}{{ where }}{% endif %}{% if it.brand or it.model %}{% if where %} · {% endif %}{{ it.brand }} {{ it.model }}{% endif %}{% if it.kind == 'loose' %} · <span class="dm-muted">{{ t('domus.loose.short') }}</span>{% endif %}</span>
+    </span>
+    {% if it.wstate == 'soon' %}<span class="o-chip o-chip--warn">{{ icon('shield-alert', 12) }}{{ short(it.wend) }}</span>
+    {% elif it.wstate == 'running' %}<span class="o-chip dm-hide-sm">{{ icon('shield-check', 12) }}{{ short(it.wend) }}</span>{% endif %}
+    {% if it.price %}<span class="dm-amount dm-hide-sm">{{ money(it.price) }}</span>{% endif %}
+  </a>
+</li>
+{%- endmacro %}
+
+{#- A paper in a list. -#}
+{% macro paper_row(p, pid, sub='', sel=False) -%}
+<li class="dm-row{% if sel %} is-current{% endif %}">
+  <a class="dm-row-link" href="{{ app_base }}/p/{{ pid }}/papers?paper={{ p.id }}" data-testid="paper-{{ p.id }}">
+    <span class="dm-ic">{{ icon('file-text' if p.mime == 'application/pdf' else 'image', 16) }}</span>
+    <span class="dm-row-main"><span class="dm-row-title">{{ p.title }}</span>
+      <span class="dm-row-sub">{{ t('domus.paper.' ~ p.kind) }}{% if p.doc_date %} · {{ short(p.doc_date) }}{% endif %}{% if sub %} · {{ sub }}{% endif %}</span></span>
+    {% if p.amount %}<span class="dm-amount">{{ money(p.amount) }}</span>{% endif %}
+  </a>
+  <a class="o-btn o-btn--ghost o-btn--sm" href="{{ app_base }}/p/{{ pid }}/f/{{ p.id }}?dl=1" title="{{ t('domus.paper.download') }}" aria-label="{{ t('domus.paper.download') }}">{{ icon('download', 15) }}</a>
+</li>
+{%- endmacro %}
+
+{#- An upkeep in a list, with its "Fait" button. -#}
+{% macro upkeep_row(u, place, state, about='') -%}
+<li class="dm-row dm-up dm-up--{{ state }}" data-testid="upkeep-{{ u.id }}">
+  <a class="dm-row-link" href="{{ app_base }}/p/{{ place.id }}/care?u={{ u.id }}">
+    <span class="dm-ic dm-ic--{{ state }}">{{ icon('wrench' if state != 'off' else 'pause', 16) }}</span>
+    <span class="dm-row-main"><span class="dm-row-title">{{ u.title }}{% if u.required %} <span class="o-chip o-chip--accent dm-chip-xs">{{ t('domus.care.required') }}</span>{% endif %}</span>
+      <span class="dm-row-sub">{% if about %}{{ about }} · {% endif %}{% if u.month_day %}{{ t('domus.care.yearly_on', day=day('2000-' ~ u.month_day, False)) }}{% else %}{{ t('domus.care.every', n=u.every_months) }}{% endif %}{% if u.last_done %} · {{ t('domus.care.last', day=short(u.last_done)) }}{% endif %}</span></span>
+    {% if state != 'off' and u.next_due %}<span class="dm-when dm-when--{{ state }}">{{ when(u.next_due) }}</span>{% endif %}
+  </a>
+  {% if place.can_edit and state != 'off' %}
+  <form method="post" action="{{ app_base }}/p/{{ place.id }}/upkeep/{{ u.id }}/done" data-fetch>{{ csrf_field() }}
+    <button class="o-btn o-btn--sm" type="submit" data-testid="done-{{ u.id }}">{{ icon('check', 14) }}<span class="dm-hide-sm">{{ t('domus.care.done') }}</span></button></form>
+  {% endif %}
+</li>
+{%- endmacro %}

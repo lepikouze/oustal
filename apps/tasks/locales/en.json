@@ -1,0 +1,459 @@
+{
+ "tasks.tab.today": "Today",
+ "tasks.tab.upcoming": "Upcoming",
+ "tasks.tab.lists": "Lists",
+ "tasks.tab.settings": "Settings",
+ "tasks.new": "New task",
+ "tasks.fab": "Add",
+ "tasks.add": "Add",
+ "tasks.task": "Task",
+ "tasks.completed_one": "Completed",
+ "tasks.menu.new_list": "New list",
+ "tasks.menu.download": "Download (JSON)",
+ "tasks.today": "Today",
+ "tasks.tomorrow": "Tomorrow",
+ "tasks.yesterday": "Yesterday",
+ "tasks.next_week": "Next week",
+ "tasks.no_date": "No date",
+ "tasks.all_day": "Make it all day",
+ "tasks.wd.short": [
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+  "Sun"
+ ],
+ "tasks.wd.min": [
+  "Mo",
+  "Tu",
+  "We",
+  "Th",
+  "Fr",
+  "Sa",
+  "Su"
+ ],
+ "tasks.list.inbox": "Inbox",
+ "tasks.list.personal": "Personal",
+ "tasks.list.home": "Home",
+ "tasks.list.work": "Work",
+ "tasks.list.shopping": "Shopping",
+ "tasks.quick.today": "Add a task for today — or \"… tomorrow 3pm\", \"… every Mon\"",
+ "tasks.quick.upcoming": "Add a task — \"Dentist Thu 10am\", \"Pay rent every month on the 1st\"",
+ "tasks.quick.list": "Add to {name}",
+ "tasks.quick.any": "Add a task — \"call mum tomorrow 6pm\"",
+ "tasks.add_for": "Add for {day}",
+ "tasks.sheet.help": "Try \"Bins out every Tue 7pm\", \"Rego in March !!!\", \"Milk #shopping\".",
+ "tasks.added_one": "Added {n} — keep typing, or close when you're done.",
+ "tasks.added_n": "Added {n} — keep typing, or close when you're done.",
+ "tasks.overdue_n": "Overdue · {n}",
+ "tasks.today_n": "Today · {n}",
+ "tasks.move_all_today": "Move all to today",
+ "tasks.done_today": "Done today ({n})",
+ "tasks.progress": "{done} of {total} done today",
+ "tasks.empty.today": "Nothing due today",
+ "tasks.empty.today_desc": "Type one in the box above, or pull a task in from Upcoming.",
+ "tasks.empty.all_done": "All done for today",
+ "tasks.empty.all_done_desc": "{n} ticked off. Enjoy the rest of the day.",
+ "tasks.empty.upcoming": "Nothing coming up",
+ "tasks.empty.upcoming_desc": "Tasks with a date show here, day by day.",
+ "tasks.empty.list": "Nothing in this list",
+ "tasks.empty.list_desc": "Add what you need — \"Milk\", \"Bread #shopping\".",
+ "tasks.empty.list_done": "All done here",
+ "tasks.empty.high": "Nothing urgent",
+ "tasks.empty.high_desc": "Tasks you flag as high priority collect here.",
+ "tasks.empty.completed": "Nothing ticked off yet",
+ "tasks.empty.completed_desc": "Completed tasks — repeats included — are logged here.",
+ "tasks.n_tasks": {
+  "one": "{n} task",
+  "other": "{n} tasks"
+ },
+ "tasks.no_date_n": "No date ({n})",
+ "tasks.high": "High priority",
+ "tasks.completed": "Completed",
+ "tasks.completed_n": "Completed ({n})",
+ "tasks.my_lists": "My lists",
+ "tasks.completed_sub": "{week} in the last 7 days · {all} in all",
+ "tasks.clear": "Clear",
+ "tasks.put_back": "Put \"{title}\" back on its list",
+ "tasks.check": "Tick off \"{title}\"",
+ "tasks.uncheck": "Untick \"{title}\"",
+ "tasks.meta.repeat": "Repeats",
+ "tasks.meta.reminder": "Reminder",
+ "tasks.meta.notes": "Notes",
+ "tasks.move.title": "Move to another day",
+ "tasks.move.pick": "Pick a date",
+ "tasks.move.go": "Move",
+ "tasks.search.placeholder": "Search tasks",
+ "tasks.search.matches": {
+  "one": "{n} match",
+  "other": "{n} matches"
+ },
+ "tasks.search.none": "No matches",
+ "tasks.search.done": "Done",
+ "tasks.search.task": "Task",
+ "tasks.list.new": "New list",
+ "tasks.list.edit": "Edit list",
+ "tasks.list.name": "Name",
+ "tasks.list.name_ph": "Groceries",
+ "tasks.list.icon": "Icon",
+ "tasks.list.no_icon": "No icon",
+ "tasks.list.colour": "Colour",
+ "tasks.list.create": "Create",
+ "tasks.list.share": "Share with",
+ "tasks.list.share_help": "The people you pick see the list, add and tick off its tasks, and get its reminders.",
+ "tasks.list.nobody": "Nobody else is on this Oustal yet.",
+ "tasks.list.shared": "Shared",
+ "tasks.list.shared_by": "Shared by {name}",
+ "tasks.list.shared_with": "Shared with {names}",
+ "tasks.list.member_text": "{name} shares this list with you. You can add, change and tick off its tasks, or leave it.",
+ "tasks.list.delete": "Delete list",
+ "tasks.list.delete_q": "Delete \"{name}\"?",
+ "tasks.list.delete_detail": {
+  "one": "Its open task will move to the Inbox.",
+  "other": "Its {n} open tasks will move to the Inbox."
+ },
+ "tasks.list.leave": "Leave list",
+ "tasks.colour.blue": "Blue",
+ "tasks.colour.terracotta": "Terracotta",
+ "tasks.colour.green": "Green",
+ "tasks.colour.purple": "Purple",
+ "tasks.colour.amber": "Amber",
+ "tasks.colour.berry": "Berry",
+ "tasks.colour.sky": "Sky",
+ "tasks.colour.brown": "Brown",
+ "tasks.field.title": "Title",
+ "tasks.field.notes": "Notes",
+ "tasks.field.due": "Due",
+ "tasks.field.day": "Day",
+ "tasks.field.time": "Time",
+ "tasks.field.reminders": "Reminders",
+ "tasks.field.repeat": "Repeat",
+ "tasks.field.priority_list": "Priority & list",
+ "tasks.field.priority": "Priority",
+ "tasks.field.list": "List",
+ "tasks.field.tags": "Tags",
+ "tasks.field.tags_ph": "errands, calls",
+ "tasks.field.steps": "Steps",
+ "tasks.field.step": "Step",
+ "tasks.field.add_step": "Add a step",
+ "tasks.reminders.need_day": "Give it a day to set a reminder.",
+ "tasks.alert.at_time": "At the time",
+ "tasks.alert.on_day": "On the day, {time}",
+ "tasks.alert.minutes": "{n} min before",
+ "tasks.alert.hours": {
+  "one": "{n} hour before",
+  "other": "{n} hours before"
+ },
+ "tasks.alert.days": {
+  "one": "{n} day before",
+  "other": "{n} days before"
+ },
+ "tasks.alert.weeks": {
+  "one": "{n} week before",
+  "other": "{n} weeks before"
+ },
+ "tasks.freq.none": "Doesn't repeat",
+ "tasks.freq.daily": "Daily",
+ "tasks.freq.weekly": "Weekly",
+ "tasks.freq.monthly": "Monthly",
+ "tasks.freq.yearly": "Yearly",
+ "tasks.rep.every_label": "Every",
+ "tasks.unit.daily": {
+  "one": "day",
+  "other": "days"
+ },
+ "tasks.unit.weekly": {
+  "one": "week",
+  "other": "weeks"
+ },
+ "tasks.unit.monthly": {
+  "one": "month",
+  "other": "months"
+ },
+ "tasks.unit.yearly": {
+  "one": "year",
+  "other": "years"
+ },
+ "tasks.rep.on": "On",
+ "tasks.rep.month_day": "On day of the month",
+ "tasks.rep.from_done": "Count from when it's done",
+ "tasks.rep.from_done_help": "\"Water the plants 3 days after I last did\"",
+ "tasks.rep.until": "Ends (optional)",
+ "tasks.rep.every.daily": {
+  "one": "every day",
+  "other": "every {n} days"
+ },
+ "tasks.rep.every.weekly": {
+  "one": "every week",
+  "other": "every {n} weeks"
+ },
+ "tasks.rep.every.monthly": {
+  "one": "every month",
+  "other": "every {n} months"
+ },
+ "tasks.rep.every.yearly": {
+  "one": "every year",
+  "other": "every {n} years"
+ },
+ "tasks.rep.weekdays": "every weekday",
+ "tasks.rep.on_days": "{base} on {days}",
+ "tasks.rep.on_day": "{base} on the {day}",
+ "tasks.rep.after_done": "{base} after done",
+ "tasks.priority.0": "None",
+ "tasks.priority.1": "Low",
+ "tasks.priority.2": "Medium",
+ "tasks.priority.3": "High",
+ "tasks.added_on": "Added {when}",
+ "tasks.done_on": "done {when}",
+ "tasks.by": "by {name}",
+ "tasks.in_shared": "shared list {name}",
+ "tasks.toast.added": "Added \"{title}\"",
+ "tasks.toast.done": "Completed \"{title}\"",
+ "tasks.toast.done_next": "\"{title}\" done — next due {when}",
+ "tasks.toast.back": "\"{title}\" is back on your list",
+ "tasks.toast.moved": "\"{title}\" moved to {when}",
+ "tasks.toast.moved_all": {
+  "one": "Moved {n} task to today",
+  "other": "Moved {n} tasks to today"
+ },
+ "tasks.toast.deleted": "Deleted \"{title}\"",
+ "tasks.toast.step_removed": "Removed \"{title}\"",
+ "tasks.toast.undone": "Undone",
+ "tasks.toast.cleared": {
+  "one": "Cleared {n} completed task",
+  "other": "Cleared {n} completed tasks"
+ },
+ "tasks.toast.list_created": "Created \"{name}\"",
+ "tasks.toast.list_deleted": "Deleted \"{name}\"",
+ "tasks.toast.left": "You left \"{name}\"",
+ "tasks.undo": "Undo",
+ "tasks.error": "That didn't work. Try again.",
+ "tasks.card.title": "Tasks",
+ "tasks.card.title_n": "Tasks · {n} due",
+ "tasks.card.link": "Tasks",
+ "tasks.card.empty": "Nothing due today.",
+ "tasks.card.due_on": "Due {date}",
+ "tasks.day.summary": {
+  "one": "{n} task due",
+  "other": "{n} tasks due"
+ },
+ "tasks.tile.left": "left today",
+ "tasks.tile.overdue": "{n} overdue",
+ "tasks.attn.overdue": {
+  "one": "{n} overdue task",
+  "other": "{n} overdue tasks"
+ },
+ "tasks.due.now": "Due now",
+ "tasks.due.today": "Due today",
+ "tasks.due.in_min": "Due in {n} min",
+ "tasks.due.in_hours": "Due in {n} h",
+ "tasks.due.tomorrow": "Due tomorrow",
+ "tasks.due.in_days": "Due in {n} days",
+ "tasks.due.at": "{base} at {time}",
+ "tasks.due.at_time": "Due at {time}",
+ "tasks.recent.list": "Task list",
+ "tasks.cmd.new": "New task",
+ "tasks.cmd.hint": "Type \"task …\"",
+ "tasks.cmd.remind": "New reminder",
+ "tasks.cmd.remind_hint": "Type \"remind me …\"",
+ "tasks.cmd.preview": "Add task \"{title}\"",
+ "tasks.cmd.preview_remind": "Remind me: \"{title}\"",
+ "tasks.cmd.due": "Due {when}",
+ "tasks.cmd.with_reminder": "with a reminder",
+ "tasks.cmd.done": "Added task \"{title}\"",
+ "tasks.cmd.done_remind": "Reminder set: \"{title}\"",
+ "tasks.set.reminders": "Reminders",
+ "tasks.set.at_time": "Remind me at the time",
+ "tasks.set.at_time_help": "A task given a time gets an at-the-time reminder.",
+ "tasks.set.default_time": "All-day tasks remind at",
+ "tasks.set.default_time_help": "When an all-day task has a reminder, this is when it goes off.",
+ "tasks.set.morning": "Morning summary",
+ "tasks.set.morning_help": "One message each morning with your day — tasks due and overdue. Set it on Today or in your account.",
+ "tasks.set.morning_link": "Set it",
+ "tasks.set.channels": "Reminders arrive in your Oustal notifications, and on Telegram if you linked it in your account.",
+ "tasks.set.week": "Week",
+ "tasks.set.week_start": "Week starts on",
+ "tasks.set.week_start_help": "Used for \"next week\".",
+ "tasks.set.typing": "Typing tasks",
+ "tasks.set.typing_help": "Just type it the way you'd say it, in English or French. The day, time and list come out of the title.",
+ "tasks.set.examples": [
+  [
+   "Call mum tomorrow 6pm",
+   "Due tomorrow at 6pm, with a reminder"
+  ],
+  [
+   "Bins out every Tuesday 7pm",
+   "Comes back every Tuesday"
+  ],
+  [
+   "Milk #shopping",
+   "Goes on your Shopping list"
+  ],
+  [
+   "Pay rego in March !!!",
+   "Due in March, flagged high priority"
+  ]
+ ],
+ "tasks.set.cheats": [
+  [
+   "Days",
+   "today, tomorrow, Fri, next week, 12 Mar, in 3 days, in March"
+  ],
+  [
+   "Times",
+   "9am, 6:30pm, 17:00, at 5, tonight, tomorrow morning"
+  ],
+  [
+   "Repeats",
+   "every day, every weekday, every Mon and Thu, every 2 weeks, every month on the 1st, every 3 days after done"
+  ],
+  [
+   "Lists",
+   "#shopping, #work. A # that isn't a list becomes a tag"
+  ],
+  [
+   "Tags",
+   "@calls, @errands"
+  ],
+  [
+   "Priority",
+   "! low, !! medium, !!! high"
+  ]
+ ],
+ "tasks.set.keyboard": "On a keyboard",
+ "tasks.key.new": "Start a new task",
+ "tasks.key.move": "Move between tasks",
+ "tasks.key.enter": "Enter or E",
+ "tasks.key.open": "Open the task",
+ "tasks.key.today": "Move the task to today",
+ "tasks.readonly": "Read only",
+ "tasks.readonly_help": "List “{name}” is shared with you read-only: you can see this task, not change it.",
+ "tasks.field.new_tag": "New tag…",
+ "tasks.field.tags_help": "Your tags, shared by every app (the same as in Notes). Only you see them.",
+ "tasks.ask.today": [
+  {
+   "label": "Plan my day",
+   "send": "Plan my day: put today's and overdue tasks in a sensible order and tell me what to push if it's too much."
+  },
+  {
+   "label": "Move everything overdue to tomorrow"
+  },
+  {
+   "label": "What did I get done this week?",
+   "send": "What did I get done this week? List what I finished since Monday, by list."
+  },
+  {
+   "label": "Remind me to…",
+   "fill": "Remind me to "
+  },
+  {
+   "label": "Add a weekly task…",
+   "fill": "Add a task that comes back every week: "
+  },
+  {
+   "label": "What's most urgent?",
+   "send": "Of my open tasks, what is most urgent? Give me the top three."
+  }
+ ],
+ "tasks.ask.upcoming": [
+  {
+   "label": "What's ahead this week?",
+   "send": "What's ahead in the next 7 days? Sum it up day by day."
+  },
+  {
+   "label": "Lighten my week",
+   "send": "My week is busy: suggest which tasks to move and to which day, without changing anything until I say yes."
+  },
+  {
+   "label": "Remind me to…",
+   "fill": "Remind me to "
+  },
+  {
+   "label": "Move everything overdue to tomorrow"
+  }
+ ],
+ "tasks.ask.lists": [
+  {
+   "label": "Sum up my lists",
+   "send": "Go through my lists: how many open tasks in each, and the most urgent ones."
+  },
+  {
+   "label": "Find tasks about…",
+   "fill": "Find my tasks about "
+  },
+  {
+   "label": "Add to a list…",
+   "fill": "Add to the list "
+  },
+  {
+   "label": "What did I get done this week?",
+   "send": "What did I get done this week? List what I finished since Monday, by list."
+  }
+ ],
+ "tasks.ask.list": [
+  {
+   "label": "Sum up this list",
+   "send": "Sum up this list: what's left, what's overdue, what's pressing."
+  },
+  {
+   "label": "Add to this list…",
+   "fill": "Add to this list: "
+  },
+  {
+   "label": "Where do I start?",
+   "send": "In this list, which task should I start with, and why?"
+  },
+  {
+   "label": "Date what has no date",
+   "send": "Suggest a date for each task of this list that has none, without changing anything until I say yes."
+  }
+ ],
+ "tasks.ask.high": [
+  {
+   "label": "Where do I start?",
+   "send": "Of my high-priority tasks, which one should I start with, and why?"
+  },
+  {
+   "label": "Plan my day",
+   "send": "Plan my day: put today's and overdue tasks in a sensible order and tell me what to push if it's too much."
+  },
+  {
+   "label": "Remind me to…",
+   "fill": "Remind me to "
+  }
+ ],
+ "tasks.ask.done": [
+  {
+   "label": "What did I get done this week?",
+   "send": "What did I get done this week? List what I finished since Monday, by list."
+  },
+  {
+   "label": "Give me a weekly review",
+   "send": "Give me a short review of my week from what I finished since Monday and what is still overdue."
+  }
+ ],
+ "tasks.ask.task": [
+  {
+   "label": "Break it into steps",
+   "send": "Break this task into a few simple steps and add them as steps."
+  },
+  {
+   "label": "Move it to tomorrow",
+   "send": "Move this task to tomorrow."
+  },
+  {
+   "label": "Remind me tomorrow at 9",
+   "send": "Set a reminder on this task for tomorrow at 9 am."
+  },
+  {
+   "label": "Mark it done",
+   "send": "Mark this task as done."
+  },
+  {
+   "label": "Make it repeat…",
+   "fill": "Make this task repeat: "
+  }
+ ]
+}

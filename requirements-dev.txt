@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+radicale==3.9.2
+mcp==2.3.0          # the official MCP client, to test Oustal's MCP server (not in the image)

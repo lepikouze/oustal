@@ -1,0 +1,25 @@
+{#- Small pieces drawn in several views: an event chip (month, all-day row), a task line, a holiday. Colours come from
+    classes (cc-0 … cc-7 for calendars, o-tagc-N for labels): no inline style. -#}
+{% macro chip(it, compact=False) -%}
+{% if it.kind == 'holiday' -%}
+<span class="cal-chip cal-chip--holiday" title="{{ it.title }}">{{ icon('party-popper', 12) }}<span class="cal-ellipsis">{{ it.title }}</span></span>
+{%- elif it.kind == 'meal' -%}
+<a class="cal-chip cal-chip--meal" href="{{ it.link }}" title="{{ it.slot }} · {{ it.title }}" data-meal><span class="cal-mealicon" aria-hidden="true">{{ icon('utensils', 11) }}</span><span class="cal-ellipsis">{% if not compact and it.slot %}<span class="cal-meal-slot">{{ it.slot }}</span> {% endif %}{{ it.title }}</span></a>
+{%- elif it.kind == 'task' -%}
+<a class="cal-chip cal-chip--task{% if it.done %} is-done{% endif %}" href="{{ it.link }}" title="{{ it.title }}" data-task="{{ it.id }}"><span class="cal-taskdot" aria-hidden="true"></span>{% if it.time %}<span class="cal-chip-time">{{ it.time }}</span>{% endif %}<span class="cal-ellipsis">{{ it.title }}</span></a>
+{%- elif it.all_day or it.spans -%}
+<a class="cal-chip cal-chip--bar {{ it.color }} {{ it.label_class }}{% if it.label_class %} has-label{% endif %}{% if it.cont_left %} cont-l{% endif %}{% if it.cont_right %} cont-r{% endif %}{% if it.busy %} is-busy{% endif %}" href="{{ app_base }}{{ it.link }}"
+   data-event="{{ it.id }}" data-occ="{{ it.stamp }}" data-recurring="{{ '1' if it.recurring else '' }}" data-allday="1" data-start="{{ it.start_iso }}" data-end="{{ it.end_iso }}"{% if it.can_edit %} draggable="true" data-movable{% endif %} title="{{ it.title }}"><span class="cal-ellipsis">{{ it.title if not it.cont_left or compact else it.title }}</span></a>
+{%- else -%}
+<a class="cal-chip cal-chip--timed {{ it.color }} {{ it.label_class }}{% if it.label_class %} has-label{% endif %}{% if it.busy %} is-busy{% endif %}" href="{{ app_base }}{{ it.link }}"
+   data-event="{{ it.id }}" data-occ="{{ it.stamp }}" data-recurring="{{ '1' if it.recurring else '' }}" data-start="{{ it.start_iso }}" data-end="{{ it.end_iso }}"{% if it.can_edit %} draggable="true" data-movable{% endif %} title="{{ it.time }} {{ it.title }}"><span class="cal-dot" aria-hidden="true"></span>{% if not compact %}<span class="cal-chip-time">{{ it.time }}</span>{% endif %}<span class="cal-ellipsis">{{ it.title }}</span></a>
+{%- endif %}
+{%- endmacro %}
+
+{% macro csrf_field() -%}<input type="hidden" name="_csrf" value="{{ csrf }}">{%- endmacro %}
+
+{% macro color_choices(name, current) -%}
+<div class="cal-swatches" role="radiogroup">
+  {% for c in palette %}<label class="cal-swatch cc-{{ loop.index0 }}" title="{{ t('cal.color.' ~ loop.index0) }}"><input type="radio" name="{{ name }}" value="{{ c }}"{% if c == current or (not current and loop.first) %} checked{% endif %} aria-label="{{ t('cal.color.' ~ loop.index0) }}"><span></span></label>{% endfor %}
+</div>
+{%- endmacro %}

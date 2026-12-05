@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Blog IA locale</title>
+  <link rel="alternate" type="text/html" href="https://ai.example.net/"/>
+  <link rel="self" href="https://ai.example.net/atom.xml"/>
+  <id>urn:ai</id>
+  <updated>2026-11-29T09:00:00Z</updated>
+  <entry>
+    <title type="html">Proxmox VE 9.2 sort : nouveau gestionnaire de stockage et plus</title>
+    <link rel="alternate" type="text/html" href="https://ai.example.net/2026/proxmox-92/"/>
+    <id>urn:ai:1</id>
+    <published>2026-11-29T08:30:00Z</published>
+    <summary>Un autre angle sur la sortie de Proxmox.</summary>
+  </entry>
+  <entry>
+    <title>Qwen 4 en local avec llama.cpp</title>
+    <link href="https://ai.example.net/2026/qwen4/"/>
+    <id>urn:ai:2</id>
+    <updated>2026-11-29T07:00:00+00:00</updated>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Faire tourner <em>Qwen</em> en local.</p></div></content>
+  </entry>
+</feed>

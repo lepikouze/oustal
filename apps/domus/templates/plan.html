@@ -1,0 +1,161 @@
+{% extends "@domus/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@domus/_macros.html" import dialog, item_row with context %}
+{% block domus %}
+<div class="dm-page dm-page--wide">
+  <div class="dm-headrow">
+    {% if data.levels %}
+    <nav class="dm-levels" aria-label="{{ t('domus.level.levels') }}">
+      {% for lv in data.levels %}<a class="dm-level{% if level and lv.id == level.id %} is-current{% endif %}" href="?level={{ lv.id }}{% if edit %}&edit=1{% endif %}" data-testid="level-{{ loop.index }}">{{ lv.name }}</a>{% endfor %}
+      {% if place.can_edit %}<button type="button" class="dm-level dm-level--add" data-dialog="dm-level-add" title="{{ t('domus.level.add') }}" aria-label="{{ t('domus.level.add') }}">{{ icon('plus', 14) }}</button>{% endif %}
+    </nav>
+    {% endif %}
+    <span class="dm-grow"></span>
+    {% if place.can_edit and level %}
+      {% if edit %}
+      <a class="o-btn o-btn--primary dm-desk" href="?level={{ level.id }}" data-testid="plan-done">{{ icon('check', 16) }}{{ t('domus.plan.done') }}</a>
+      {% else %}
+      <a class="o-btn dm-desk" href="?level={{ level.id }}&edit=1" data-testid="plan-edit">{{ icon('pencil-ruler', 16) }}{{ t('domus.plan.edit') }}</a>
+      <span class="dm-phone dm-muted dm-small">{{ icon('monitor', 13) }}{{ t('domus.plan.edit_on_desktop') }}</span>
+      {% endif %}
+    {% endif %}
+  </div>
+
+{% if edit %}
+  {# ---- The editor (desktop): the script draws it from the data below; the page without script says so. ---- #}
+  <div class="dm-editor" id="dm-editor" data-editor="{{ editor_json }}" data-place="{{ place.id }}" data-rooms-url="{{ app_base }}/p/{{ place.id }}/rooms"
+       data-ai-url="{{ app_base }}/p/{{ place.id }}/levels/{{ level.id }}/ai-rooms"
+       data-t-saved="{{ t('domus.plan.saved') }}" data-t-saving="{{ t('domus.plan.saving') }}" data-t-name="{{ t('domus.plan.new_room_name') }}"
+       data-t-measure="{{ t('domus.plan.measure_hint') }}" data-t-measure-ask="{{ t('domus.plan.measure_ask') }}" data-t-pick="{{ t('domus.plan.pick_hint') }}"
+       data-t-scaled="{{ t('domus.plan.scaled') }}" data-t-remove-shape="{{ t('domus.plan.remove_shape') }}" data-t-min-points="{{ t('domus.plan.min_points') }}"
+       data-scale-mode="{{ '1' if scale_mode else '' }}">
+    <div class="dm-ed-tools" role="toolbar" aria-label="{{ t('domus.plan.tools') }}">
+      <form class="dm-ed-rect" data-ed-rect>
+        <label class="o-field"><span class="o-label">{{ t('domus.plan.room') }}</span>
+          <select class="o-select dm-sel-sm" name="room" data-testid="ed-room">
+            {% for r in unplaced %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+            <option value="new">{{ t('domus.plan.new_room') }}</option>
+          </select></label>
+        <label class="o-field dm-ed-newname"><span class="o-label">{{ t('domus.plan.name') }}</span>
+          <input class="o-input dm-sel-sm" name="name" maxlength="60" placeholder="{{ t('domus.plan.new_room_name') }}" data-testid="ed-name"></label>
+        <label class="o-field dm-ed-num"><span class="o-label">{{ t('domus.plan.width') }}</span>
+          <input class="o-input dm-sel-sm" name="w" inputmode="decimal" value="4" data-testid="ed-w"></label>
+        <span class="dm-ed-x">×</span>
+        <label class="o-field dm-ed-num"><span class="o-label">{{ t('domus.plan.depth') }}</span>
+          <input class="o-input dm-sel-sm" name="h" inputmode="decimal" value="3" data-testid="ed-h"></label>
+        <span class="dm-muted dm-small">m</span>
+        <button class="o-btn o-btn--sm" type="submit" data-testid="ed-add">{{ icon('square-plus', 14) }}{{ t('domus.plan.add_rect') }}</button>
+      </form>
+      <span class="dm-ed-sep"></span>
+      <button type="button" class="o-btn o-btn--sm" data-ed="vertex" disabled data-testid="ed-vertex" title="{{ t('domus.plan.add_vertex_hint') }}">{{ icon('spline', 14) }}{{ t('domus.plan.add_vertex') }}</button>
+      <button type="button" class="o-btn o-btn--sm" data-ed="unvertex" disabled title="{{ t('domus.plan.remove_vertex') }}">{{ icon('minus', 14) }}{{ t('domus.plan.remove_vertex') }}</button>
+      <button type="button" class="o-btn o-btn--sm" data-ed="remove" disabled>{{ icon('eraser', 14) }}{{ t('domus.plan.remove_shape_btn') }}</button>
+      <span class="dm-ed-sep"></span>
+      <button type="button" class="o-btn o-btn--sm" data-dialog="dm-bg">{{ icon('image-up', 14) }}{{ t('domus.plan.bg_import') }}</button>
+      {% if level.bg_paper_id %}
+      <button type="button" class="o-btn o-btn--sm" data-ed="measure" data-testid="ed-measure">{{ icon('ruler', 14) }}{{ t('domus.plan.scale') }}</button>
+      <button type="button" class="o-btn o-btn--sm" data-ed="bgmove">{{ icon('move', 14) }}{{ t('domus.plan.bg_move') }}</button>
+      {% if ai_ok %}<button type="button" class="o-btn o-btn--sm" data-ed="ai" data-testid="ed-ai">{{ icon('sparkles', 14) }}{{ t('domus.plan.ai_rooms') }}</button>{% endif %}
+      {% endif %}
+      <span class="dm-grow"></span>
+      <span class="dm-ed-status dm-muted dm-small" data-ed-status aria-live="polite"></span>
+    </div>
+    <p class="dm-hint dm-ed-hint" data-ed-hint>{{ icon('mouse-pointer-click', 14) }}{{ t('domus.plan.editor_hint') }}</p>
+    <div class="dm-ed-canvas" data-ed-canvas tabindex="0" aria-label="{{ t('domus.plan.canvas') }}"></div>
+    <noscript><p class="dm-alert">{{ t('domus.plan.needs_script') }}</p></noscript>
+  </div>
+
+  {% call dialog('dm-bg', t('domus.plan.bg_import'), app_base ~ '/p/' ~ place.id ~ '/levels/' ~ level.id ~ '/background', t('domus.plan.bg_send'), multipart=True, auto=open_bg) %}
+    <p class="dm-hint">{{ icon('info', 14) }}{{ t('domus.plan.bg_hint') }}</p>
+    <input class="o-input" type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf,.heic" required data-testid="bg-file">
+    {% if level.bg_paper_id %}<button type="submit" class="o-btn o-btn--sm o-btn--ghost dm-danger" form="dm-bg-clear-form">{{ icon('image-off', 14) }}{{ t('domus.plan.bg_clear') }}</button>{% endif %}
+  {% endcall %}
+
+  <dialog id="dm-ai-rooms" class="o-dialog dm-dialog" aria-labelledby="dm-ai-rooms-title">
+    <form method="post" action="{{ app_base }}/p/{{ place.id }}/rooms" data-ai-rooms-form>
+      {{ csrf_field() }}
+      <div class="o-dialog-head"><div class="o-dialog-title" id="dm-ai-rooms-title">{{ t('domus.plan.ai_rooms') }}</div>
+        <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+      <div class="o-dialog-body"><p class="dm-hint">{{ icon('sparkles', 14) }}{{ t('domus.plan.ai_rooms_hint') }}</p>
+        <ul class="dm-ticks" data-ai-rooms-list></ul></div>
+      <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+        <button class="o-btn o-btn--primary" type="submit" data-testid="ai-rooms-add">{{ t('domus.plan.ai_rooms_add') }}</button></div>
+    </form>
+  </dialog>
+{% else %}
+  {# ---- The plan as drawn (every screen; read only on phones) ---- #}
+  {% if not data.rooms %}
+    {% call empty('map', t('domus.plan.empty_title'), t('domus.plan.empty_desc')) %}
+      {% if place.can_edit %}
+      <a class="o-btn o-btn--primary" href="{{ app_base }}/p/{{ place.id }}/rooms?add=1">{{ icon('plus', 16) }}{{ t('domus.room.add_list') }}</a>
+      {% if level %}<a class="o-btn dm-desk" href="?level={{ level.id }}&edit=1&bg=1">{{ icon('image-up', 16) }}{{ t('domus.plan.bg_import') }}</a>{% endif %}
+      {% endif %}
+    {% endcall %}
+  {% else %}
+  <div class="dm-plan">
+    <div class="dm-plan-view">
+      {% if rooms %}
+      <svg class="dm-svg" viewBox="{{ box|join(' ') }}" role="img" aria-label="{{ t('domus.plan.title_level', level=level.name if level else '') }}" data-testid="plan-svg">
+        {% for r in rooms %}
+        <a href="?level={{ level.id }}&room={{ r.id }}" class="dm-room dm-rc{{ r.color }}{% if sel and sel.id == r.id %} is-sel{% endif %}" data-room="{{ r.id }}">
+          <title>{{ r.name }}{% if r.area %} · {{ area(r.area) }}{% endif %}</title>
+          <polygon points="{{ r.path }}"></polygon>
+          <text x="{{ r.label[0]|round(1) }}" y="{{ r.label[1]|round(1) }}" class="dm-room-name{% if r.size %} dm-room-name--{{ r.size }}{% endif %}" text-anchor="middle">{{ r.name }}</text>
+          {% if r.area %}<text x="{{ r.label[0]|round(1) }}" y="{{ (r.label[1] + (30 if not r.size else 24))|round(1) }}" class="dm-room-area{% if r.size %} dm-room-area--sm{% endif %}" text-anchor="middle">{{ area(r.area) }}</text>{% endif %}
+        </a>
+        {% endfor %}
+        {#- Pins and the chosen room's dimensions over every shape, so that no neighbour hides them. -#}
+        {% for r in rooms %}{% for p in r.pins %}
+        <a href="{{ app_base }}/p/{{ place.id }}/i/{{ p.item.id }}" class="dm-pin{% if p.item.id in alerts %} is-alert{% endif %}"><title>{{ p.item.name }}</title>
+          <circle cx="{{ p.x|round(1) }}" cy="{{ p.y|round(1) }}" r="14"></circle></a>
+        {% endfor %}{% endfor %}
+        {% for r in rooms if sel and sel.id == r.id %}{% for e in r.edges %}<text x="{{ e[5]|round(1) }}" y="{{ e[6]|round(1) }}" class="dm-edge" text-anchor="middle" dominant-baseline="middle">{{ vw.length(e[4], lang) }}</text>{% endfor %}{% endfor %}
+      </svg>
+      <p class="dm-legend dm-muted dm-small"><span class="dm-dot"></span>{{ t('domus.plan.legend_item') }} <span class="dm-dot is-alert"></span>{{ t('domus.plan.legend_alert') }}</p>
+      {% else %}
+      {% call empty('pencil-ruler', t('domus.plan.not_drawn'), t('domus.plan.not_drawn_desc')) %}
+        {% if place.can_edit and level %}<a class="o-btn o-btn--primary dm-desk" href="?level={{ level.id }}&edit=1">{{ icon('pencil-ruler', 16) }}{{ t('domus.plan.edit') }}</a>{% endif %}
+      {% endcall %}
+      {% endif %}
+    </div>
+    <aside class="dm-plan-side">
+      {% if panel %}
+      <div class="dm-box" data-testid="room-panel">
+        <div class="dm-box-head"><h2 class="dm-h2"><span class="dm-swatch dm-rc{{ panel.room.color }}"></span>{{ panel.room.name }}</h2>
+          <a class="o-btn o-btn--ghost o-btn--sm" href="?level={{ level.id }}" aria-label="{{ t('action.close') }}">{{ icon('x', 14) }}</a></div>
+        <p class="dm-meta">{% if panel.room.area %}<span>{{ area(panel.room.area) }}{% if panel.room.area_typed is not none and not panel.room.pts %} ({{ t('domus.room.typed') }}){% endif %}</span>{% endif %}
+          <span>{{ t('domus.n_items', n=panel.count) }}</span>{% if panel.spots %}<span>{{ t('domus.n_spots', n=panel.spots|length) }}</span>{% endif %}</p>
+        {% if panel['items'] %}<ul class="dm-list dm-list--tight">{% for it in panel['items'][:8] %}{{ item_row(it, place.id, cat_icon, alert=it.id in alerts) }}{% endfor %}</ul>{% endif %}
+        {% for s in panel.spots %}<p class="dm-spotline">{{ icon('archive' if s.bulk else 'layout-panel-top', 14) }}<a class="dm-link" href="{{ app_base }}/p/{{ place.id }}/r/{{ panel.room.id }}#s{{ s.id }}">{{ s.name }}</a> <span class="dm-muted dm-small">· {{ t('domus.n_items', n=s['items']|length) }}</span></p>{% endfor %}
+        <div class="dm-actions"><a class="o-btn o-btn--sm" href="{{ app_base }}/p/{{ place.id }}/r/{{ panel.room.id }}" data-testid="open-room">{{ icon('door-open', 14) }}{{ t('domus.room.open') }}</a>
+          {% if place.can_edit %}<a class="o-btn o-btn--sm" href="{{ app_base }}/p/{{ place.id }}/items?add=1&room={{ panel.room.id }}">{{ icon('plus', 14) }}{{ t('domus.item.add') }}</a>{% endif %}</div>
+      </div>
+      {% else %}
+      <div class="dm-box">
+        <h2 class="dm-h2">{{ icon('door-open', 16) }}{{ t('domus.tab.rooms') }}</h2>
+        <ul class="dm-list dm-list--tight">
+          {% for r in data.rooms if r.level_id == (level.id if level else none) %}
+          <li class="dm-row"><a class="dm-row-link" href="{% if r.pts %}?level={{ level.id }}&room={{ r.id }}{% else %}{{ app_base }}/p/{{ place.id }}/r/{{ r.id }}{% endif %}">
+            <span class="dm-swatch dm-rc{{ r.color }}"></span><span class="dm-row-main"><span class="dm-row-title">{{ r.name }}</span></span>
+            {% if r.area %}<span class="dm-muted dm-small">{{ area(r.area) }}</span>{% elif not r.pts %}<span class="dm-muted dm-small">{{ t('domus.plan.not_placed') }}</span>{% endif %}</a></li>
+          {% endfor %}
+        </ul>
+        {% set total = data.rooms|selectattr('level_id', 'equalto', level.id if level else none)|selectattr('area')|sum(attribute='area') %}
+        {% if total %}<p class="dm-muted dm-small">{{ t('domus.plan.total', area=area(total)) }}</p>{% endif %}
+      </div>
+      {% endif %}
+    </aside>
+  </div>
+  {% endif %}
+{% endif %}
+</div>
+
+{% if place.can_edit %}
+{% call dialog('dm-level-add', t('domus.level.add'), app_base ~ '/p/' ~ place.id ~ '/levels', t('domus.level.add_btn'), auto=open_level) %}
+  <label class="o-field"><span class="o-label">{{ t('domus.level.name') }}</span>
+    <input class="o-input" name="name" maxlength="60" required placeholder="{{ t('domus.level.name_ph') }}"></label>
+{% endcall %}
+{% if level and level.bg_paper_id %}<form id="dm-bg-clear-form" method="post" action="{{ app_base }}/p/{{ place.id }}/levels/{{ level.id }}" hidden>{{ csrf_field() }}<input type="hidden" name="clear_bg" value="1"></form>{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if edit %}<script src="{{ app_base }}/static/{{ app.version }}/plan.js" defer></script>{% endif %}{% endblock %}

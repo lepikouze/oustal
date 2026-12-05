@@ -1,0 +1,27 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<section class="o-panel">
+  <div class="o-panel-head">{{ icon('mail', 16) }}{{ t('admin.email.smtp') }}<span class="o-spacer"></span>
+    {% if configured %}<span class="o-chip o-chip--ok">{{ t('admin.email.configured') }}</span>{% else %}<span class="o-chip">{{ t('admin.email.not_configured') }}</span>{% endif %}</div>
+  <form method="post" action="/admin/email">
+    {{ csrf_field() }}
+    <div class="o-panel-body">
+      <p class="o-help">{{ t('admin.email.help') }}</p>
+      <div class="o-grid2">
+        <label class="o-field"><span class="o-label">{{ t('admin.email.host') }}</span><input class="o-input" name="host" value="{{ smtp.host }}" placeholder="smtp.example.org"></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.email.port') }}</span><input class="o-input" name="port" value="{{ smtp.port }}" inputmode="numeric"></label>
+        <label class="o-field"><span class="o-label">{{ t('field.username') }}</span><input class="o-input" name="username" value="{{ smtp.username }}" autocomplete="off"></label>
+        <label class="o-field"><span class="o-label">{{ t('field.password') }}</span><input class="o-input" type="password" name="password" autocomplete="off" placeholder="{{ t('field.secret_kept') if smtp.has_password else '' }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.email.from_addr') }}</span><input class="o-input" type="email" name="from_addr" value="{{ smtp.from_addr }}"></label>
+        <label class="o-field"><span class="o-label">{{ t('admin.email.from_name') }}</span><input class="o-input" name="from_name" value="{{ smtp.from_name }}"></label>
+      </div>
+      <label class="o-row-split o-check"><span>{{ t('admin.email.starttls') }}</span><input class="o-switch" type="checkbox" role="switch" name="starttls" value="1"{% if smtp.starttls %} checked{% endif %}></label>
+      <label class="o-field"><span class="o-label">{{ t('admin.email.test_to') }}</span><input class="o-input" type="email" name="test_to" value="{{ user.email }}"></label>
+    </div>
+    <div class="o-panel-foot">
+      <button class="o-btn o-btn--sm" type="submit" name="action" value="test">{{ icon('send', 16) }}{{ t('admin.email.test') }}</button>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" name="action" value="save">{{ t('action.save') }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

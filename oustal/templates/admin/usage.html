@@ -1,0 +1,14 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<p class="o-help">{{ t('admin.usage.help') }}</p>
+{% if usage %}
+<div class="o-table-wrap">
+  <table class="o-table" data-usage>
+    <thead><tr><th>{{ t('admin.users.col.user') }}</th><th>{{ t('admin.usage.model') }}</th><th>{{ t('admin.usage.messages') }}</th><th>{{ t('admin.usage.prompt') }}</th><th>{{ t('admin.usage.tokens') }}</th></tr></thead>
+    <tbody>{% for u in usage %}{% set p = people.get(u.user_id) %}<tr><td><div class="o-person">{% if p %}{{ avatar(p) }}<span>{{ p.name }}</span>{% endif %}</div></td><td class="o-mono">{{ t('chat.model.hermes') if u.model == 'hermes' else u.model }}</td><td>{{ u.requests }}</td><td>{{ u.prompt_tokens }}</td><td>{{ u.completion_tokens }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% else %}
+<div class="o-callout">{{ icon('chart-column', 16, 'o-accent') }}<span class="o-grow">{{ t('admin.usage.none') }}</span></div>
+{% endif %}
+{% endblock %}

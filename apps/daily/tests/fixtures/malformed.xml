@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<rss version="2.0"><channel><title>Cassé & mal formé</title>
+<item><title>Titre avec & esperluette nue</title><link>https://broken.example.com/a?x=1&y=2</link>
+<pubDate>Sat, 28 Nov 2026 10:00:00 GMT</pubDate><description>Texte <b>gras non fermé</description></item>
+<item><title><![CDATA[Second élément]]></title><link>https://broken.example.com/b</link></item>
+</channel>

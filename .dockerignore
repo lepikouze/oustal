@@ -1,0 +1,14 @@
+.git
+.venv
+data
+dist
+tests
+e2e
+apps/hello
+apps/*/tests
+docs
+__pycache__
+*.pyc
+.env
+.forgejo
+.fabrique

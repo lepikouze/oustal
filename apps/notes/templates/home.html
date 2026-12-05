@@ -1,0 +1,111 @@
+{% extends "@notes/_base.html" %}
+{% from "@notes/_macros.html" import card, hidden_csrf with context %}
+{% block notes %}
+<header class="nt-head" data-head>
+  <h1 class="nt-title nt-ellipsis">{{ title }}</h1>
+  <form class="nt-search" method="get" action="{{ app_base }}/" role="search" data-nt-search>
+    {{ icon('search', 18, 'nt-search-i') }}
+    <input class="nt-search-input" type="search" name="q" value="{{ query }}" placeholder="{{ t('notes.search.placeholder') }}" aria-label="{{ t('notes.search.placeholder') }}" autocomplete="off" data-search-input>
+    {% if kind %}<input type="hidden" name="kind" value="list">{% endif %}{% if shared %}<input type="hidden" name="shared" value="1">{% endif %}
+    {% if color %}<input type="hidden" name="color" value="{{ color }}">{% endif %}{% if flabel %}<input type="hidden" name="label" value="{{ flabel }}">{% endif %}
+    {% if searching %}<a class="nt-search-clear" href="{{ app_base }}/" aria-label="{{ t('notes.search.clear') }}" title="{{ t('notes.search.clear') }}" data-search-clear>{{ icon('x', 16) }}</a>{% endif %}
+  </form>
+  <form method="post" action="{{ app_base }}/view" class="nt-viewform" data-viewform>
+    {{ hidden_csrf(here) }}<input type="hidden" name="view" value="{{ 'grid' if prefs.view == 'list' else 'list' }}">
+    <button type="submit" class="nt-iconbtn" data-view-toggle aria-label="{{ t('notes.view.grid') if prefs.view == 'list' else t('notes.view.list') }}" title="{{ t('notes.view.grid') if prefs.view == 'list' else t('notes.view.list') }}" data-grid-label="{{ t('notes.view.grid') }}" data-list-label="{{ t('notes.view.list') }}">{{ icon('layout-grid', 20, 'nt-when-list') }}{{ icon('rows-3', 20, 'nt-when-grid') }}</button>
+  </form>
+</header>
+<div class="nt-selbar" data-selbar hidden>
+  <button type="button" class="nt-iconbtn" data-sel-clear aria-label="{{ t('notes.sel.clear') }}" title="{{ t('notes.sel.clear') }}">{{ icon('x', 20) }}</button>
+  <span class="nt-selbar-n nt-grow" data-sel-count></span>
+  {% if view == 'trash' %}
+  <button type="button" class="nt-iconbtn" data-sel-op="restore" aria-label="{{ t('notes.restore') }}" title="{{ t('notes.restore') }}">{{ icon('archive-restore', 20) }}</button>
+  <button type="button" class="nt-iconbtn" data-sel-op="forever" aria-label="{{ t('notes.forever') }}" title="{{ t('notes.forever') }}">{{ icon('trash-2', 20) }}</button>
+  {% else %}
+  <button type="button" class="nt-iconbtn" data-sel-op="pin" aria-label="{{ t('notes.pin') }}" title="{{ t('notes.pin') }}">{{ icon('pin', 20) }}</button>
+  <button type="button" class="nt-iconbtn" popovertarget="nt-card-color" data-sel-color aria-label="{{ t('notes.color') }}" title="{{ t('notes.color') }}">{{ icon('palette', 20) }}</button>
+  <button type="button" class="nt-iconbtn" data-sel-op="{{ 'unarchive' if view == 'archive' else 'archive' }}" aria-label="{{ t('notes.unarchive' if view == 'archive' else 'notes.archive') }}" title="{{ t('notes.unarchive' if view == 'archive' else 'notes.archive') }}">{{ icon('archive-restore' if view == 'archive' else 'archive', 20) }}</button>
+  <button type="button" class="nt-iconbtn" data-sel-op="trash" aria-label="{{ t('notes.delete') }}" title="{{ t('notes.delete') }}">{{ icon('trash-2', 20) }}</button>
+  {% endif %}
+</div>
+
+<div class="nt-scroll" id="nt-scroll">
+<div class="nt-filters" id="nt-filters" data-region data-filters{% if not searching %} hidden{% endif %}>
+  {% if view != 'trash' %}
+  {% set qs = '&q=' ~ (query|urlencode) if query else '' %}
+  {% if filters.lists %}<a class="nt-fchip{% if kind %} is-on{% endif %}" href="{{ app_base }}/?{{ '' if kind else 'kind=list' }}{{ qs }}">{{ icon('list-checks', 14) }}{{ t('notes.filter.lists') }}</a>{% endif %}
+  {% if filters.shared %}<a class="nt-fchip{% if shared %} is-on{% endif %}" href="{{ app_base }}/?{{ '' if shared else 'shared=1' }}{{ qs }}">{{ icon('users', 14) }}{{ t('notes.filter.shared') }}</a>{% endif %}
+  {% for tag in filters.labels %}<a class="nt-fchip o-tagc-{{ tag.tone }}{% if flabel == tag.id|string %} is-on{% endif %}" href="{{ app_base }}/?{{ '' if flabel == tag.id|string else 'label=' ~ tag.id }}{{ qs }}"><span class="o-tagdot"></span>{{ tag.name }}</a>{% endfor %}
+  {% if filters.colors %}<span class="nt-fcolors">{% for c in filters.colors %}<a class="nt-fswatch nt-c-{{ c }}{% if color == c %} is-on{% endif %}" href="{{ app_base }}/?{{ '' if color == c else 'color=' ~ c }}{{ qs }}" aria-label="{{ t('notes.colors.' ~ c) }}" title="{{ t('notes.colors.' ~ c) }}"></a>{% endfor %}</span>{% endif %}
+  {% endif %}
+</div>
+
+{% if view in ('home', 'label') and not searching %}
+<div class="nt-composer" data-composer data-label="{{ label or '' }}">
+  <div class="nt-composer-bar" data-composer-bar>
+    <button type="button" class="nt-composer-take" data-compose="text">{{ t('notes.take') }}</button>
+    <button type="button" class="nt-iconbtn" data-compose="list" aria-label="{{ t('notes.new_list') }}" title="{{ t('notes.new_list') }}">{{ icon('list-checks', 20) }}</button>
+  </div>
+  <div class="nt-composer-ed" data-composer-ed hidden></div>
+  <noscript>
+    <form class="nt-composer-nojs" method="post" action="{{ app_base }}/notes">
+      {{ hidden_csrf(here) }}{% if label %}<input type="hidden" name="label" value="{{ label }}">{% endif %}
+      <input class="nt-ed-title" name="title" maxlength="300" placeholder="{{ t('notes.title') }}" aria-label="{{ t('notes.title') }}">
+      <textarea class="o-textarea" name="text" rows="3" placeholder="{{ t('notes.take') }}" aria-label="{{ t('notes.take') }}"></textarea>
+      <button type="submit" class="o-btn o-btn--sm">{{ t('notes.add') }}</button>
+    </form>
+  </noscript>
+</div>
+{% endif %}
+
+<div class="nt-board{% if prefs.view == 'list' %} is-list{% endif %}" id="nt-board" data-region data-board>
+  {% if view == 'trash' and not empty %}
+  <div class="nt-trashnote">
+    <span>{{ t('notes.trash.banner') }}</span>
+    <form method="post" action="{{ app_base }}/trash/empty" data-card-form data-ask="{{ t('notes.trash.empty_q') }}" data-ask-detail="{{ t('notes.trash.empty_detail') }}" data-ask-label="{{ t('notes.trash.empty') }}">
+      {{ hidden_csrf('/trash') }}<button type="submit" class="o-btn o-btn--ghost o-btn--sm nt-accent-text">{{ t('notes.trash.empty') }}</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if empty %}
+  <div class="nt-empty">
+    {% if searching %}
+    <span class="nt-empty-icon">{{ icon('search', 64) }}</span>
+    <div class="nt-empty-title">{{ t('notes.empty.search', q=query) if query else t('notes.empty.filters') }}</div>
+    <p>{{ t('notes.empty.search_desc') }}</p>
+    {% elif view == 'reminders' %}
+    <span class="nt-empty-icon">{{ icon('bell', 64) }}</span>
+    <div class="nt-empty-title">{{ t('notes.empty.reminders') }}</div><p>{{ t('notes.empty.reminders_desc') }}</p>
+    {% elif view == 'archive' %}
+    <span class="nt-empty-icon">{{ icon('archive', 64) }}</span>
+    <div class="nt-empty-title">{{ t('notes.empty.archive') }}</div><p>{{ t('notes.empty.archive_desc') }}</p>
+    {% elif view == 'trash' %}
+    <span class="nt-empty-icon">{{ icon('trash-2', 64) }}</span>
+    <div class="nt-empty-title">{{ t('notes.empty.trash') }}</div><p>{{ t('notes.empty.trash_desc') }}</p>
+    {% elif view == 'label' %}
+    <span class="nt-empty-icon">{{ icon('tag', 64) }}</span>
+    <div class="nt-empty-title">{{ t('notes.empty.label') }}</div><p>{{ t('notes.empty.label_desc', name=label_name) }}</p>
+    {% else %}
+    <span class="nt-empty-icon">{{ icon('lightbulb', 64) }}</span>
+    <div class="nt-empty-title">{{ t('notes.empty.home') }}</div><p class="nt-wide-only">{{ t('notes.empty.home_desc') }}</p><p class="nt-phone-only">{{ t('notes.empty.home_desc_phone') }}</p>
+    {% endif %}
+  </div>
+  {% else %}
+  {% for s in sections %}
+  <section class="nt-section" data-section="{{ s.key }}">
+    {% if s.title %}<h2 class="nt-section-title">{{ s.title }}</h2>{% endif %}
+    <div class="nt-cards" data-cards{% if s.sortable %} data-sortable{% endif %}>
+      {% for c in s.cards %}{{ card(c, view, s.sortable) }}{% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+  {% endif %}
+</div>
+</div>
+{% if view in ('home', 'label') and not searching %}
+<div class="nt-fabs">
+  <button type="button" class="nt-fab nt-fab--sm" data-compose="list" aria-label="{{ t('notes.new_list') }}" title="{{ t('notes.new_list') }}">{{ icon('list-checks', 20) }}</button>
+  <button type="button" class="nt-fab" data-compose="text" aria-label="{{ t('notes.new') }}" title="{{ t('notes.new') }}">{{ icon('plus', 24) }}</button>
+</div>
+{% endif %}
+{% endblock %}

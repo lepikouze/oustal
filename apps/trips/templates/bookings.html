@@ -1,0 +1,112 @@
+{% extends "@trips/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@trips/_macros.html" import head as trip_head, subnav, booking_fields with context %}
+{% block trips %}
+<div class="tp-page">
+  {{ trip_head(trip, data, head) }}
+  <div class="tp-toolbar">
+    {{ subnav(trip, 'bookings') }}
+    <span class="tp-grow"></span>
+    {% if trip.can_edit %}
+    <button type="button" class="o-btn o-btn--sm" data-dialog="tp-paste" data-testid="paste-open">{{ icon('clipboard-paste', 14) }}{{ t('trips.paste.open') }}</button>
+    <button type="button" class="o-btn o-btn--sm o-btn--primary tp-show-sm" data-dialog="tp-bk-add">{{ icon('plus', 14) }}{{ t('trips.bk.add') }}</button>
+    {% endif %}
+  </div>
+  {% if types|length > 1 %}
+  <div class="tp-filters" role="group" aria-label="{{ t('trips.bk.type') }}">
+    <a class="tp-filter{% if not f %} is-on{% endif %}" href="?">{{ t('trips.all') }}</a>
+    {% for x in types %}<a class="tp-filter{% if f == x %} is-on{% endif %}" href="?f={{ x }}">{{ icon(logic.TYPE_ICON.get(x, 'ticket'), 13) }}{{ t('trips.btype.' ~ x) }}</a>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if rows %}
+  <div class="tp-bks">
+    {% for b in rows %}
+    <details class="tp-bk{% if b.status == 'cancelled' %} is-cancelled{% endif %}" id="b-{{ b.id }}"{% if open_id == b.id %} open{% endif %} data-booking="{{ b.id }}">
+      <summary class="tp-bk-sum">
+        <span class="tp-item-icon tp-item-icon--bk">{{ icon(b.icon, 16) }}</span>
+        <span class="tp-bk-main">
+          <span class="tp-item-title">{{ b.label }}</span>
+          <span class="tp-meta">
+            <span>{{ day_label(b.start_local) }} {{ v.local_time(b.start_local, b.start_tz) }}</span>
+            {% if b.end_local %}<span>→ {% if tzm.day_of(b.end_local) != tzm.day_of(b.start_local) %}{{ day_label(b.end_local) }} {% endif %}{{ v.local_time(b.end_local, b.end_tz or b.start_tz) }}</span>{% endif %}
+            {% if b.duration is not none %}<span>{{ icon('clock', 12) }}{{ minutes(b.duration) }}</span>{% endif %}
+            {% if b.cost %}<span>{{ money(b.cost, b.currency) }}</span>{% endif %}
+          </span>
+        </span>
+        {% if b.issues %}<span class="o-chip o-chip--{{ 'danger' if b.issues[0].severity == 'error' else 'warn' }}">{{ icon('triangle-alert', 12) }}{{ b.issues|length }}</span>{% endif %}
+        {% if b.status != 'confirmed' %}<span class="o-chip">{{ t('trips.bstatus.' ~ b.status) }}</span>{% endif %}
+      </summary>
+      <div class="tp-bk-body">
+        {% for c in b.issues %}<div class="tp-alert tp-alert--{{ c.severity }}">{{ icon('triangle-alert', 14) }}<span>{{ c.text }}</span></div>{% endfor %}
+        <dl class="tp-dl">
+          {% if b.from_code or b.to_code %}<dt>{{ t('trips.bk.route') }}</dt><dd>{{ b.from_city or b.from_code }} ({{ b.from_code }}) → {{ b.to_city or b.to_code }} ({{ b.to_code }})</dd>{% endif %}
+          {% if b.from_place or b.to_place %}<dt>{{ t('trips.bk.route') }}</dt><dd>{{ b.from_place }} → {{ b.to_place }}</dd>{% endif %}
+          <dt>{{ t('trips.bk.start') }}</dt><dd>{{ day_label(b.start_local) }} {{ tzm.time_of(b.start_local) }} <span class="tp-muted">{{ b.start_tz }}</span></dd>
+          {% if b.end_local %}<dt>{{ t('trips.bk.end') }}</dt><dd>{{ day_label(b.end_local) }} {{ tzm.time_of(b.end_local) }} <span class="tp-muted">{{ b.end_tz or b.start_tz }}</span></dd>{% endif %}
+          {% if b.provider %}<dt>{{ t('trips.bk.provider') }}</dt><dd>{{ b.provider }}</dd>{% endif %}
+          {% if b.confirmation %}<dt>{{ t('trips.bk.confirmation') }}</dt><dd class="tp-mono">{{ b.confirmation }}</dd>{% endif %}
+          {% if b.terminal %}<dt>{{ t('trips.bk.terminal') }}</dt><dd>{{ b.terminal }}</dd>{% endif %}
+          {% if b.seat %}<dt>{{ t('trips.bk.seat') }}</dt><dd>{{ b.seat }}</dd>{% endif %}
+          {% if b.address %}<dt>{{ t('trips.bk.address') }}</dt><dd><a href="{{ v.maps_link(b.address) }}" target="_blank" rel="noopener noreferrer">{{ icon('map', 12) }}{{ b.address }}</a></dd>{% endif %}
+          {% if b.phone %}<dt>{{ t('trips.bk.phone') }}</dt><dd><a href="tel:{{ b.phone }}">{{ b.phone }}</a></dd>{% endif %}
+          {% if b.cost %}<dt>{{ t('trips.bk.cost') }}</dt><dd>{{ money(b.cost, b.currency) }}{% if b.paid %} · {{ t('trips.bk.paid_short') }}{% endif %}</dd>{% endif %}
+          {% if b.traveller_ids %}<dt>{{ t('trips.bk.travellers') }}</dt><dd>{{ data.travellers|selectattr('id', 'in', b.traveller_ids)|map(attribute='name')|join(', ') }}</dd>{% endif %}
+          {% if b.url %}<dt>{{ t('trips.link') }}</dt><dd><a href="{{ b.url }}" target="_blank" rel="noopener noreferrer">{{ icon('external-link', 12) }}{{ t('trips.open_link') }}</a></dd>{% endif %}
+          {% if b.notes %}<dt>{{ t('trips.notes') }}</dt><dd class="tp-notes">{{ b.notes }}</dd>{% endif %}
+        </dl>
+        {% if trip.can_edit %}
+        <div class="tp-actions">
+          <button type="button" class="o-btn o-btn--sm" data-dialog="tp-bk-{{ b.id }}">{{ icon('pencil', 14) }}{{ t('trips.edit') }}</button>
+          <form method="post" action="{{ app_base }}/t/{{ trip.id }}/bookings/{{ b.id }}" data-fetch>{{ csrf_field() }}<input type="hidden" name="delete" value="1">
+            <button class="o-btn o-btn--sm o-btn--ghost tp-danger" type="submit">{{ icon('trash-2', 14) }}{{ t('trips.delete') }}</button></form>
+        </div>
+        {% endif %}
+      </div>
+    </details>
+    {% if trip.can_edit %}
+    <dialog id="tp-bk-{{ b.id }}" class="o-dialog tp-dialog" aria-label="{{ t('trips.edit') }}">
+      <form method="post" action="{{ app_base }}/t/{{ trip.id }}/bookings/{{ b.id }}" data-fetch data-bk-form>{{ csrf_field() }}
+        <div class="o-dialog-head"><div class="o-dialog-title">{{ b.label }}</div>
+          <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+        <div class="o-dialog-body">{{ booking_fields(b, data, booking_types, booking_statuses, currencies, zones, 'e' ~ b.id ~ '-') }}</div>
+        <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+          <button class="o-btn o-btn--primary" type="submit">{{ t('trips.save') }}</button></div>
+      </form>
+    </dialog>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  {% call empty('ticket', t('trips.bk.empty'), t('trips.bk.empty_desc')) %}
+    {% if trip.can_edit %}<button type="button" class="o-btn o-btn--primary" data-dialog="tp-bk-add">{{ icon('plus', 16) }}{{ t('trips.bk.add') }}</button>{% endif %}
+  {% endcall %}
+  {% endif %}
+</div>
+
+{% if trip.can_edit %}
+<dialog id="tp-bk-add" class="o-dialog tp-dialog" aria-labelledby="tp-bk-add-title"{% if open_add %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/bookings" data-fetch data-bk-form>{{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="tp-bk-add-title">{{ t('trips.bk.add') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">{{ booking_fields(none, data, booking_types, booking_statuses, currencies, zones, 'bk-') }}</div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit" data-testid="bk-save">{{ t('trips.add') }}</button></div>
+  </form>
+</dialog>
+<dialog id="tp-paste" class="o-dialog tp-dialog" aria-labelledby="tp-paste-title"{% if open_paste %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/paste" data-fetch>{{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="tp-paste-title">{{ t('trips.paste.title') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <p class="tp-hint">{{ t('trips.paste.hint') }}</p>
+      {% if ai_ok %}
+      <textarea class="o-input tp-paste-text" name="text" rows="10" maxlength="12000" placeholder="{{ t('trips.paste.ph') }}" required></textarea>
+      {% else %}<div class="tp-alert tp-alert--warning">{{ icon('circle-alert', 14) }}<span>{{ t('trips.paste.no_ai') }}</span></div>{% endif %}
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      {% if ai_ok %}<button class="o-btn o-btn--primary" type="submit" data-busy-label="{{ t('trips.paste.reading') }}">{{ icon('sparkles', 16) }}{{ t('trips.paste.read') }}</button>{% endif %}</div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

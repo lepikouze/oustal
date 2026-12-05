@@ -1,0 +1,53 @@
+{% extends "@meals/_base.html" %}
+{% from "@meals/_macros.html" import csrf_field with context %}
+{% block meals %}
+<div class="ml-page ml-settings">
+  <section class="o-panel">
+    <div class="o-panel-head"><h2 class="ml-h2">{{ t('meals.settings.slots') }}</h2><p class="ml-help">{{ t('meals.settings.slots_help') }}</p></div>
+    <form class="o-panel-body" method="post" action="{{ app_base }}/settings/slots">
+      {{ csrf_field() }}
+      <div class="ml-radios">{% for key, label in all_slots %}<label class="ml-check"><input type="checkbox" name="slots[]" value="{{ key }}"{% if key in slots %} checked{% endif %}>{{ label }}</label>{% endfor %}</div>
+      <div class="ml-row-end"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('meals.save') }}</button></div>
+    </form>
+  </section>
+
+  <section class="o-panel" id="aisles">
+    <div class="o-panel-head"><h2 class="ml-h2">{{ t('meals.settings.aisles') }}</h2><p class="ml-help">{{ t('meals.settings.aisles_help') }}</p></div>
+    <div class="o-panel-body">
+      <form class="ml-inline" method="post" action="{{ app_base }}/settings/aisles">
+        {{ csrf_field() }}
+        <input class="o-input o-input--sm" name="food" required maxlength="80" placeholder="{{ t('meals.settings.food_ph') }}" aria-label="{{ t('meals.settings.food') }}">
+        <select class="o-select o-select--sm" name="aisle" aria-label="{{ t('meals.settings.aisle') }}">{% for a, label in aisles %}<option value="{{ a }}">{{ label }}</option>{% endfor %}</select>
+        <button class="o-btn o-btn--sm" type="submit">{{ t('meals.add') }}</button>
+      </form>
+      <form class="ml-inline" method="get" action="{{ app_base }}/settings#aisles" role="search">
+        <input class="o-input o-input--sm" type="search" name="q" value="{{ q }}" placeholder="{{ t('meals.settings.search_ph') }}" aria-label="{{ t('meals.search') }}">
+        <button class="o-btn o-btn--sm" type="submit">{{ icon('search', 14) }}</button>
+      </form>
+      <table class="ml-table">
+        <thead><tr><th>{{ t('meals.settings.food') }}</th><th>{{ t('meals.settings.aisle') }}</th><th></th></tr></thead>
+        <tbody>
+          {% for row in rows[:400] %}
+          <tr{% if row.own %} class="is-own"{% endif %}><td>{{ row.key }}</td>
+            <td>{{ t('meals.aisle.' ~ row.aisle) }}{% if row.own %} <span class="ml-chip ml-chip--sm">{{ t('meals.settings.own') }}</span>{% endif %}</td>
+            <td>{% if row.own %}<form method="post" action="{{ app_base }}/settings/aisles/delete">{{ csrf_field() }}<input type="hidden" name="key" value="{{ row.key }}">
+              <button class="ml-linkbtn" type="submit">{{ t('meals.settings.reset') }}</button></form>{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if rows|length > 400 %}<p class="ml-help">{{ t('meals.settings.more', n=rows|length - 400) }}</p>{% endif %}
+    </div>
+  </section>
+
+  {% if user.is_admin %}
+  <section class="o-panel">
+    <div class="o-panel-head"><h2 class="ml-h2">{{ t('meals.settings.network') }}</h2><p class="ml-help">{{ t('meals.settings.network_help') }}</p></div>
+    <form class="o-panel-body" method="post" action="{{ app_base }}/settings/network">
+      {{ csrf_field() }}<input type="hidden" name="allow_private" value="0">
+      <label class="ml-toggle">{{ t('meals.settings.allow_private') }}<input type="checkbox" class="o-switch" name="allow_private" value="1"{% if allow_private %} checked{% endif %}></label>
+      <div class="ml-row-end"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('meals.save') }}</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{#- "Turn into tasks": each chosen line becomes a task in the Tasks app (through its public action). -#}
+{% from "@notes/_macros.html" import hidden_csrf with context %}
+<form method="post" action="{{ app_base }}/n/{{ note.id }}/to-tasks" data-tasks-form>
+  {{ hidden_csrf('/n/' ~ note.id) }}
+  <div class="o-dialog-body">
+    {% if lines %}
+    <p class="nt-muted">{{ t('notes.tasks.desc') }}</p>
+    <div class="nt-tasks-lines">
+      {% for line in lines %}<label class="nt-tasks-line"><input type="checkbox" class="nt-cb" name="lines[]" value="{{ line }}" checked data-task-line><span>{{ line }}</span></label>{% endfor %}
+    </div>
+    <label class="o-field"><span class="o-label">{{ t('notes.tasks.list') }}</span>
+      <input class="o-input" name="list" maxlength="60" value="{{ list_name }}" placeholder="{{ t('notes.tasks.inbox') }}" autocomplete="off"></label>
+    {% else %}
+    <p class="nt-muted">{{ t('notes.tasks.nothing') }}</p>
+    {% endif %}
+  </div>
+  <div class="o-dialog-foot">
+    <button type="button" class="o-btn o-btn--ghost" data-close>{{ t('action.cancel') }}</button>
+    {% if lines %}<button type="submit" class="o-btn o-btn--primary" data-tasks-submit>{{ t('notes.tasks.add_n', n=lines|length) }}</button>{% endif %}
+  </div>
+</form>

@@ -1,0 +1,91 @@
+{#- The event editor (new or existing), as in the reference app: title, all day, starts / ends, repeat (with a custom
+    rule), calendar, label, place, notes, reminders; for a repeating event, which occurrences the change applies to. -#}
+{% from "@calendar/_macros.html" import csrf_field with context %}
+{% set editing = ev is not none %}
+{% set recurring = editing and occ and occ.recurring %}
+<form class="cal-editor" method="post" action="{{ app_base }}{{ ('/e/' ~ ev.id) if editing else '/events' }}" data-editor{% if recurring %} data-recurring{% endif %}>
+  {{ csrf_field() }}
+  {% if editing %}<input type="hidden" name="occ" value="{{ occ.stamp if occ.recurring else '' }}">{% endif %}
+  <input type="hidden" name="reminders_sent" value="1">
+  <div class="o-dialog-head"><div class="o-dialog-title">{{ t('cal.edit_event') if editing else t('cal.new_event') }}</div>
+    {% if panel %}<button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button>{% endif %}</div>
+  <div class="o-dialog-body cal-editor-body">
+    <input class="o-input cal-title-input" name="title" value="{{ values.title }}" maxlength="200" required autofocus placeholder="{{ t('cal.add_title') }}" aria-label="{{ t('cal.title') }}">
+    <label class="cal-allday-row"><span class="cal-grow">{{ t('cal.all_day') }}</span><input type="checkbox" class="o-switch" name="all_day" value="1" data-allday{% if values.all_day %} checked{% endif %}></label>
+    <div class="cal-when">
+      <span class="o-label">{{ t('cal.starts') }}</span>
+      <div class="cal-when-row"><input class="o-input" type="date" name="start_date" value="{{ values.start_date }}" required aria-label="{{ t('cal.start_date') }}" data-start-date>
+        <input class="o-input cal-time" type="time" name="start_time" value="{{ values.start_time }}" aria-label="{{ t('cal.start_time') }}" data-start-time{% if values.all_day %} hidden{% endif %}></div>
+      <span class="o-label">{{ t('cal.ends') }}</span>
+      <div class="cal-when-row"><input class="o-input" type="date" name="end_date" value="{{ values.end_date }}" required aria-label="{{ t('cal.end_date') }}" data-end-date>
+        <input class="o-input cal-time" type="time" name="end_time" value="{{ values.end_time }}" aria-label="{{ t('cal.end_time') }}" data-end-time{% if values.all_day %} hidden{% endif %}></div>
+    </div>
+    <label class="o-field"><span class="o-label">{{ t('cal.repeat') }}</span>
+      <select class="o-select" name="repeat" data-repeat>
+        {% if editing and values.rule_text and values.repeat == 'custom' %}<option value="keep" selected>{{ t('cal.repeat.keep') }}</option>{% endif %}
+        <option value=""{% if not values.repeat %} selected{% endif %}>{{ t('cal.repeat.none') }}</option>
+        <option value="daily"{% if values.repeat == 'daily' %} selected{% endif %}>{{ t('cal.repeat.daily') }}</option>
+        <option value="weekly"{% if values.repeat == 'weekly' %} selected{% endif %} data-label-weekly>{{ t('cal.repeat.weekly', day=values.anchor_weekday) }}</option>
+        <option value="monthly"{% if values.repeat == 'monthly' %} selected{% endif %}>{{ t('cal.repeat.monthly', n=values.anchor.day) }}</option>
+        <option value="monthly_nth"{% if values.repeat == 'monthly_nth' %} selected{% endif %}>{{ t('cal.repeat.monthly_nth', nth=values.anchor_nth, day=values.anchor_weekday) }}</option>
+        <option value="yearly"{% if values.repeat == 'yearly' %} selected{% endif %}>{{ t('cal.repeat.yearly', n=values.anchor.day, month=values.anchor_month) }}</option>
+        <option value="weekdays"{% if values.repeat == 'weekdays' %} selected{% endif %}>{{ t('cal.repeat.weekdays') }}</option>
+        <option value="custom"{% if values.repeat == 'custom' and not editing %} selected{% endif %}>{{ t('cal.repeat.custom') }}</option>
+      </select></label>
+    <details class="cal-custom" data-custom{% if values.repeat == 'custom' %} open{% endif %}>
+      <summary>{{ t('cal.repeat.custom_rule') }}</summary>
+      <div class="cal-custom-body">
+        <div class="cal-custom-line"><span>{{ t('cal.repeat.every') }}</span>
+          <input class="o-input cal-num" type="number" name="interval" min="1" max="99" value="{{ values.rule.interval or 1 }}" aria-label="{{ t('cal.repeat.interval') }}">
+          <select class="o-select" name="freq" aria-label="{{ t('cal.repeat.unit') }}">
+            {% for f in ['daily', 'weekly', 'monthly', 'yearly'] %}<option value="{{ f }}"{% if (values.rule.freq or 'weekly') == f or (values.rule.freq == 'weekdays' and f == 'weekly') %} selected{% endif %}>{{ t('cal.unit.' ~ f) }}</option>{% endfor %}
+          </select></div>
+        <div class="cal-days" role="group" aria-label="{{ t('cal.repeat.on_days') }}">
+          {% for i in range(7) %}{% set wd = (i + (6 if prefs.week_start == 6 else 0)) % 7 %}<label class="o-choice cal-daychip"><input type="checkbox" name="byday[]" value="{{ wd }}"{% if wd in values.rule.weekdays %} checked{% endif %}>{{ t('cal.wd.' ~ wd) }}</label>{% endfor %}
+        </div>
+        <label class="cal-custom-line"><span>{{ t('cal.repeat.monthly_how') }}</span>
+          <select class="o-select" name="month_mode"><option value="day"{% if values.rule.month_mode != 'nth' %} selected{% endif %}>{{ t('cal.repeat.monthly', n=values.anchor.day) }}</option>
+            <option value="nth"{% if values.rule.month_mode == 'nth' %} selected{% endif %}>{{ t('cal.repeat.monthly_nth', nth=values.anchor_nth, day=values.anchor_weekday) }}</option></select></label>
+        <div class="cal-ends" role="radiogroup" aria-label="{{ t('cal.repeat.ends') }}">
+          <span class="o-label">{{ t('cal.repeat.ends') }}</span>
+          <label class="o-check"><input type="radio" name="ends" value="never"{% if not values.rule.until and not values.rule.count %} checked{% endif %}>{{ t('cal.repeat.never') }}</label>
+          <label class="o-check cal-ends-line"><input type="radio" name="ends" value="until"{% if values.rule.until %} checked{% endif %}>{{ t('cal.repeat.on') }}<input class="o-input o-input--sm" type="date" name="until" value="{{ values.rule.until }}" aria-label="{{ t('cal.repeat.until') }}"></label>
+          <label class="o-check cal-ends-line"><input type="radio" name="ends" value="count"{% if values.rule.count %} checked{% endif %}>{{ t('cal.repeat.after') }}<input class="o-input o-input--sm cal-num" type="number" min="1" max="999" name="count" value="{{ values.rule.count or 10 }}" aria-label="{{ t('cal.repeat.count') }}">{{ t('cal.repeat.times') }}</label>
+        </div>
+      </div>
+    </details>
+    <label class="o-field"><span class="o-label">{{ t('cal.calendar') }}</span>
+      <select class="o-select" name="calendar_id">
+        {% for c in editable %}<option value="{{ c.id }}"{% if c.id == values.calendar_id %} selected{% endif %}>{{ c.display_name }}</option>{% endfor %}
+      </select></label>
+    <div class="o-field"><span class="o-label">{{ t('cal.label') }}</span>
+      <div class="cal-chips" role="radiogroup" aria-label="{{ t('cal.label') }}">
+        <label class="o-choice"><input type="radio" name="label" value=""{% if not values.label %} checked{% endif %}>{{ t('cal.label.none') }}</label>
+        {% for tag in tags %}<label class="o-choice o-tagc-{{ tag.tone }}"><input type="radio" name="label" value="{{ tag.id }}"{% if values.label == tag.id %} checked{% endif %}><span class="o-tagdot"></span>{{ tag.name }}</label>{% endfor %}
+      </div></div>
+    <label class="o-field"><span class="o-label">{{ t('cal.location') }}</span>
+      <span class="cal-iconfield">{{ icon('map-pin', 16) }}<input class="o-input" name="location" value="{{ values.location }}" maxlength="300" placeholder="{{ t('cal.add_place') }}"></span></label>
+    <label class="o-field"><span class="o-label">{{ t('cal.notes') }}</span>
+      <textarea class="o-textarea" name="notes" rows="3" maxlength="5000" placeholder="{{ t('cal.add_notes') }}">{{ values.notes }}</textarea></label>
+    <div class="o-field"><span class="o-label">{{ t('cal.reminders') }}</span>
+      <div class="cal-chips" role="group" aria-label="{{ t('cal.reminders') }}">
+        {% for m in reminder_choices %}<label class="o-choice"><input type="checkbox" name="reminders[]" value="{{ m }}"{% if m in values.reminders %} checked{% endif %}>{{ t('cal.rem.' ~ m) }}</label>{% endfor %}
+      </div></div>
+    <details class="cal-more">
+      <summary>{{ t('cal.time_zone') }} · {{ values.tz }}</summary>
+      <select class="o-select" name="tz" aria-label="{{ t('cal.time_zone') }}">
+        {% for z in zones %}<option value="{{ z }}"{% if z == values.tz %} selected{% endif %}>{{ z }}</option>{% endfor %}
+      </select>
+    </details>
+    {% if recurring %}
+    <fieldset class="cal-scope-field">
+      <legend class="o-label">{{ t('cal.scope.apply') }}</legend>
+      {% for scope in ['this', 'following', 'all'] %}<label class="o-check"><input type="radio" name="scope" value="{{ scope }}"{% if scope == 'this' %} checked{% endif %}>{{ t('cal.scope.' ~ scope) }}</label>{% endfor %}
+    </fieldset>
+    {% endif %}
+  </div>
+  <div class="o-dialog-foot cal-foot-split">
+    {% if panel %}<button type="button" class="o-btn cal-btn-wide" data-close>{{ t('action.cancel') }}</button>{% else %}<a class="o-btn cal-btn-wide" href="{{ app_base }}/">{{ t('action.cancel') }}</a>{% endif %}
+    <button class="o-btn o-btn--primary cal-btn-wide" type="submit">{{ t('cal.save') }}</button>
+  </div>
+</form>

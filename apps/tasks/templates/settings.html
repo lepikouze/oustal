@@ -1,0 +1,52 @@
+{% extends "@tasks/_base.html" %}
+{% block tasks %}
+<div class="tk-page">
+  <header class="tk-head tk-head--plain"><h1 class="tk-h1">{{ t('tasks.tab.settings') }}</h1></header>
+  <form method="post" action="{{ app_base }}/settings" class="tk-settings" data-settings>
+    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="form" value="reminders">
+    <section class="tk-set">
+      <h2 class="tk-set-title">{{ t('tasks.set.reminders') }}</h2>
+      <div class="tk-set-card">
+        <label class="tk-set-row"><span class="tk-grow"><span class="tk-set-label">{{ t('tasks.set.at_time') }}</span><span class="tk-set-help">{{ t('tasks.set.at_time_help') }}</span></span>
+          <input type="checkbox" class="o-switch" name="alert_timed" value="1"{% if prefs.alert_timed %} checked{% endif %}></label>
+        <label class="tk-set-field"><span class="tk-set-label">{{ t('tasks.set.default_time') }}</span>
+          <input class="o-input tk-time" type="time" name="default_time" value="{{ prefs.default_time }}" required>
+          <span class="tk-set-help">{{ t('tasks.set.default_time_help') }}</span></label>
+        <div class="tk-set-row tk-set-row--link"><span class="tk-grow"><span class="tk-set-label">{{ t('tasks.set.morning') }}</span><span class="tk-set-help">{{ t('tasks.set.morning_help') }}</span></span>
+          <a class="o-btn o-btn--ghost o-btn--sm" href="/account#morning">{{ t('tasks.set.morning_link') }}{{ icon('arrow-up-right', 14) }}</a></div>
+        <p class="tk-set-help">{{ t('tasks.set.channels') }}</p>
+      </div>
+    </section>
+    <section class="tk-set">
+      <h2 class="tk-set-title">{{ t('tasks.set.week') }}</h2>
+      <div class="tk-set-card">
+        <div class="tk-set-row"><span class="tk-grow"><span class="tk-set-label">{{ t('tasks.set.week_start') }}</span><span class="tk-set-help">{{ t('tasks.set.week_start_help') }}</span></span>
+          <div class="o-segmented tk-seg" role="radiogroup" aria-label="{{ t('tasks.set.week_start') }}">
+            <label><input type="radio" name="week_start" value="0"{% if prefs.week_start == 0 %} checked{% endif %}><span>{{ t('tasks.wd.short')[0] }}</span></label>
+            <label><input type="radio" name="week_start" value="6"{% if prefs.week_start == 6 %} checked{% endif %}><span>{{ t('tasks.wd.short')[6] }}</span></label>
+          </div></div>
+      </div>
+    </section>
+    <noscript><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('action.save') }}</button></noscript>
+  </form>
+  <section class="tk-set">
+    <h2 class="tk-set-title">{{ t('tasks.set.typing') }}</h2>
+    <p class="tk-set-intro">{{ t('tasks.set.typing_help') }}</p>
+    <div class="tk-set-card">
+      <dl class="tk-examples">
+        {% for ex, what in t('tasks.set.examples') %}<div><dt>« {{ ex }} »</dt><dd>{{ what }}</dd></div>{% endfor %}
+      </dl>
+      <div class="tk-cheats">
+        {% for head, body in t('tasks.set.cheats') %}<div><b>{{ head }}</b><span>{{ body }}</span></div>{% endfor %}
+      </div>
+    </div>
+  </section>
+  <section class="tk-set">
+    <h2 class="tk-set-title">{{ t('tasks.set.keyboard') }}</h2>
+    <div class="tk-set-card tk-keys">
+      <div><kbd>Q</kbd>{{ t('tasks.key.new') }}</div><div><kbd>↑ ↓</kbd>{{ t('tasks.key.move') }}</div>
+      <div><kbd>{{ t('tasks.key.enter') }}</kbd>{{ t('tasks.key.open') }}</div><div><kbd>T</kbd>{{ t('tasks.key.today') }}</div>
+    </div>
+  </section>
+</div>
+{% endblock %}

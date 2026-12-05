@@ -1,0 +1,121 @@
+{% from "partials/ui.html" import csrf_field with context %}
+<header class="o-today-head">
+  {% if d.progress %}
+  {% set p = d.progress %}
+  <span class="o-ring" role="img" aria-label="{{ t('today.progress', pct=p.pct, done=p.done, total=p.total) }}">
+    <svg width="{{ p.size }}" height="{{ p.size }}" viewBox="0 0 {{ p.size }} {{ p.size }}" aria-hidden="true">
+      <circle class="o-ring-track" cx="{{ p.half }}" cy="{{ p.half }}" r="{{ p.r }}" fill="none" stroke-width="{{ p.stroke }}"/>
+      <circle class="o-ring-bar" cx="{{ p.half }}" cy="{{ p.half }}" r="{{ p.r }}" fill="none" stroke-width="{{ p.stroke }}" stroke-linecap="round"
+        stroke-dasharray="{{ p.c }}" stroke-dashoffset="{{ p.offset }}" transform="rotate(-90 {{ p.half }} {{ p.half }})"/>
+    </svg>
+    <span class="o-ring-pct">{{ p.pct }}%</span>
+  </span>
+  {% endif %}
+  <div class="o-today-title">
+    <h2 class="o-h-greet">{{ d.greeting }}</h2>
+    <p class="o-today-sub">{{ d.date }}{% if d.summary %} · {{ d.summary }}{% endif %}</p>
+    {% if d.next %}
+    <a class="o-today-next" href="{{ d.next.link }}">{{ icon('clock', 14) }}<span>{% if d.next.due %}{{ t('today.due_now', title=d.next.title) }}{% else %}{{ t('today.next_at', time=d.next.time, title=d.next.title) }}{% endif %}</span></a>
+    {% endif %}
+  </div>
+  <button type="button" class="o-quickadd" data-search title="{{ t('today.add_anything.tip') }}">{{ icon('plus', 16) }}<span>{{ t('today.add_anything') }}</span><kbd>Ctrl K</kbd></button>
+</header>
+
+{% if d.attention %}
+<div class="o-attn-strip" role="list" aria-label="{{ t('today.sec.attention') }}">
+  {% for a in d.attention %}
+  <a role="listitem" class="o-attn o-attn--{{ a.level }}{% if loop.index > d.attention_on_phone %} is-extra{% endif %}" href="{{ a.link }}"{% if a.card %} data-card-target="today-card-{{ a.card }}"{% endif %}>
+    {{ icon(a.icon, 16) }}<span class="o-attn-title">{{ a.title }}</span>{% if a.detail %}<span class="o-attn-detail">{{ a.detail }}</span>{% endif %}
+  </a>
+  {% endfor %}
+  {% if d.attention|length > d.attention_on_phone %}
+  <button type="button" class="o-attn o-attn-more" data-attn-more>{{ t('today.attn.more', n=d.attention|length - d.attention_on_phone) }}</button>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if d.tiles %}
+<div class="o-glance">
+  {% for tile in d.tiles %}
+  <a class="o-tile" href="{{ tile.link }}">
+    <span class="o-tile-label">{{ tile.label }}</span>
+    <span class="o-tile-row"><span class="o-tile-value{% if tile.over %} is-over{% endif %}">{{ tile.value }}</span>{% if tile.sub %}<span class="o-tile-sub">{{ tile.sub }}</span>{% endif %}</span>
+    {% if tile.pct is not none %}
+    <svg class="o-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="o-bar-track" width="100" height="4"/><rect class="o-bar-fill{% if tile.over %} is-over{% endif %}" width="{{ tile.pct|round(1) }}" height="4"/></svg>
+    {% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if d.recents %}
+<section class="o-recent" aria-label="{{ t('today.recent.title') }}">
+  <div class="o-recent-head">
+    {{ icon('history', 16) }}<h3>{{ t('today.recent.title') }}</h3>
+    <form method="post" action="/today/recents/clear" class="js-recents-clear">{{ csrf_field() }}
+      <button type="submit" class="o-recent-clear">{{ icon('x', 12) }}{{ t('today.recent.clear') }}</button></form>
+  </div>
+  <ul class="o-recent-list o-scroll">
+    {% for r in d.recents %}
+    <li><a class="o-recent-item" href="{{ r.link }}" title="{{ r.title }}" data-recent="{{ r.app }}:{{ r.kind }}:{{ r.id }}">{{ icon(r.icon, 16) }}
+      <span class="o-grow-min"><span class="o-recent-title">{{ r.title }}</span><span class="o-recent-sub">{{ r.detail }} · {{ r.ago }}</span></span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if d.cards %}
+<div class="o-cards">
+  {% for c in d.cards %}
+  <div class="o-today-slot" id="today-card-{{ c.key }}" data-card="{{ c.key }}">
+    <section class="o-card">
+      <div class="o-card-head">{{ icon(c.icon, 16) }}<h3 class="o-card-title">{{ c.title }}{% if c.count %} · {{ c.count }}{% endif %}</h3>
+        <a class="o-card-link" href="{{ c.link }}">{{ c.link_label or c.app.name }}{{ icon('chevron-right', 12) }}</a></div>
+      {% if c.core and c.apps %}
+      <ul class="o-card-lines">
+        {% for a in c.apps %}
+        <li><a class="o-card-row" href="{{ a.link }}">{{ icon('layers', 16, 'o-muted') }}<span class="o-card-main"><span class="o-row-title">{{ a.name }}</span>{% if a.why %}<span class="o-row-sub">{{ a.why }}</span>{% endif %}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% elif c.lines %}
+      <ul class="o-card-lines">
+        {% for line in c.lines %}
+        <li class="o-card-row{% if line.done %} is-done{% endif %}">
+          {% if line.check %}<button type="button" class="o-tick" data-check="{{ line.check }}" data-title="{{ line.text }}" aria-label="{{ t('today.tick', title=line.text) }}"{% if line.done %} aria-pressed="true"{% endif %}>{{ icon('check', 12) }}</button>{% endif %}
+          {% if line.link %}<a class="o-card-main" href="{{ line.link }}">{% else %}<span class="o-card-main">{% endif %}
+            <span class="o-row-title">{{ line.text }}</span>{% if line.detail %}<span class="o-row-sub{% if line.level == 'danger' %} is-danger{% endif %}">{{ line.detail }}</span>{% endif %}
+          {% if line.link %}</a>{% else %}</span>{% endif %}
+        </li>
+        {% endfor %}
+        {% if c.more %}<li class="o-card-more"><a href="{{ c.link }}">{{ t('today.card.more', n=c.more) }}</a></li>{% endif %}
+      </ul>
+      {% else %}
+      <p class="o-card-empty">{{ c.empty or t('today.card.empty') }}</p>
+      {% endif %}
+    </section>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not d.any_data %}
+<p class="o-today-note">{{ t('today.clear_day') }}</p>
+{% elif not d.cards %}
+<p class="o-today-note">{{ t('today.all_hidden') }}</p>
+{% endif %}
+
+{% if d.show_morning %}
+<section class="o-morning" id="today-morning">
+  {{ icon('bell', 16) }}
+  <div class="o-grow-min o-morning-text">
+    <label class="o-morning-title" for="o-morning-on">{{ t('today.morning.title') }}</label>
+    <div class="o-morning-desc">{{ t('today.morning.text') }} {{ t('today.morning.also') }} <a href="/account#morning">{{ t('today.morning.account') }}</a>.</div>
+  </div>
+  <form method="post" action="/today/morning" class="o-morning-form js-morning">
+    {{ csrf_field() }}
+    <input type="time" name="time" class="o-morning-time" value="{{ d.morning.time }}" aria-label="{{ t('today.morning.time') }}"{% if not d.morning.on %} hidden{% endif %}>
+    <input type="checkbox" class="o-switch" id="o-morning-on" name="on" value="1" role="switch"{% if d.morning.on %} checked{% endif %}>
+    <noscript><button type="submit" class="o-btn o-btn--sm">{{ t('action.save') }}</button></noscript>
+  </form>
+</section>
+{% endif %}

@@ -1,0 +1,34 @@
+# Oustal v3 in one container. Build locally (`docker compose build`) or point OUSTAL_IMAGE at a published image.
+# Nothing is required for a first start: open the page and create the administrator account (Tasks, Notes and Calendar
+# are installed from the image on that first start).
+services:
+  oustal:
+    build: .
+    image: ${OUSTAL_IMAGE:-oustal:v3}
+    restart: unless-stopped
+    ports:
+      - "${OUSTAL_PORT:-8080}:8080"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}               # e.g. https://oustal.example.org (also settable in Settings)
+      SESSION_SECRET: ${SESSION_SECRET:-}       # generated and kept in /data/secrets when empty
+      OUSTAL_SECRET_KEY: ${OUSTAL_SECRET_KEY:-} # encrypts stored tokens; generated when empty
+      OUSTAL_LANG: ${OUSTAL_LANG:-fr}
+      OUSTAL_STORE_DIR: ${OUSTAL_STORE_DIR:-}   # optional local app registry
+      OUSTAL_STORE_URL: ${OUSTAL_STORE_URL:-}   # the Forgejo registry of the store (read-only in Settings when set)
+      OUSTAL_STORE_OWNER: ${OUSTAL_STORE_OWNER:-}
+      OUSTAL_STORE_TOKEN: ${OUSTAL_STORE_TOKEN:-} # optional read token (private packages)
+    volumes:
+      - data:/data          # core.sqlite, apps/, app-data/, backups/, secrets/: include it in your backups
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  data:

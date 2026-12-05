@@ -1,0 +1,10 @@
+{# The message box at the bottom of the chat page and of the Ask AI panel. #}
+<form class="o-composer" data-composer autocomplete="off">
+  <div class="o-slash" data-slash hidden role="listbox" aria-label="{{ t('chat.slash.title') }}"></div>
+  <div class="o-composer-box">
+    <textarea name="text" rows="1" maxlength="20000" placeholder="{{ placeholder or t('chat.placeholder') }}" aria-label="{{ placeholder or t('chat.placeholder') }}" data-input></textarea>
+    <button type="submit" class="o-send" data-send title="{{ t('chat.send.help') }}" aria-label="{{ t('chat.send') }}">{{ icon('arrow-up', 18) }}</button>
+    <button type="button" class="o-send o-send--stop" data-stop hidden title="{{ t('chat.stop') }}" aria-label="{{ t('chat.stop') }}">{{ icon('square', 14) }}</button>
+  </div>
+  <p class="o-composer-foot"><span data-status aria-live="polite"></span><span class="o-composer-hint">{{ t('chat.hint') }}</span></p>
+</form>

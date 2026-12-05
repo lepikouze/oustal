@@ -1,0 +1,17 @@
+{% from "@calendar/_macros.html" import chip with context %}
+{% set g = cv.grid %}
+<div class="cal-month">
+  <div class="cal-month-head">{% for h in g.heads %}<span>{{ h }}</span>{% endfor %}</div>
+  <div class="cal-month-grid cal-month-grid--{{ g.weeks|length }}">
+    {% for week in g.weeks %}{% for c in week %}
+    <div class="cal-mcell{% if not c.in_month %} is-out{% endif %}{% if c.is_today %} is-today{% endif %}" data-day="{{ c.iso }}" data-drop-day>
+      <a class="cal-mday" href="{{ app_base }}/?view=day&d={{ c.iso }}" aria-label="{{ c.label }}">{{ c.label }}</a>
+      <div class="cal-mitems">
+        {% for it in c.shown %}{{ chip(it) }}{% endfor %}
+        {% if c.more %}<a class="cal-more" href="{{ app_base }}/?view=day&d={{ c.iso }}">{{ t('cal.more_n', n=c.more) }}</a>{% endif %}
+      </div>
+      <span class="cal-mdots" aria-hidden="true">{% for it in c.entries[:4] %}<i class="{{ it.color or ('cal-dot-task' if it.kind == 'task' else 'cal-dot-meal' if it.kind == 'meal' else 'cal-dot-holiday') }}"></i>{% endfor %}</span>
+    </div>
+    {% endfor %}{% endfor %}
+  </div>
+</div>

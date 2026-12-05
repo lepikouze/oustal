@@ -1,0 +1,72 @@
+# What changed in Meals, for the people who use it (plain French and English, newest first).
+# The technical history for developers is in CHANGELOG.md.
+
+[[release]]
+version = "1.3.0"
+date = "2026-12-04"
+fr = [
+  "« Envoyer vers Notes » tient une seule note de courses pour toute la maison : elle est partagée avec chaque personne qui utilise Meals, et chacun peut cocher, ajouter et l'envoyer à nouveau.",
+  "Si vous aviez chacun votre propre note de courses, elles sont réunies dans une seule, sans perdre ce qu'il restait à acheter ; les anciennes notes restent dans vos Notes.",
+  "Les pages s'adaptent à la place disponible quand la barre latérale et « Demander à l'IA » sont ouverts : le menu de la semaine et les recettes ne sont plus écrasés.",
+]
+en = [
+  "“Send to Notes” keeps one shopping note for the whole household: it is shared with everyone who uses Meals, and anyone can tick, add and send to it again.",
+  "If you each had your own shopping note, they are brought together in one, without losing what was still to buy; the old notes stay in your Notes.",
+  "Pages follow the room they have when the sidebar and “Ask AI” are both open: the week's menu and the recipes are no longer squeezed.",
+]
+
+[[release]]
+version = "1.2.0"
+date = "2026-12-01"
+fr = [
+  "« Demander à l'IA » propose des questions qui vont avec la page : « Que faire avec ce que j'ai ? » sur les recettes, « Adapte-la pour 2 personnes » sur une recette, « Propose le menu de la semaine » sur le menu, « Qu'est-ce que j'oublie ? » sur la liste de courses.",
+  "« Que faire avec ce que j'ai ? » et « Proposer le menu » ont quitté les pages : on les retrouve dans « Demander à l'IA ». L'IA regarde d'abord vos recettes, ne remplit que les repas encore vides, et tout s'annule d'un clic.",
+  "L'IA peut garder une recette qu'elle vous a écrite, ajouter à la liste ce qu'il faut pour le menu de la semaine, et enlever ce qui est coché (elle vous demande avant).",
+  "Correction : « 4 endive(s) » importé d'un site ne donne plus « 4 Endives s » mais « 4 endives ».",
+  "Les ingrédients importés d'un site sont écrits en minuscules (« de roquefort », « d'huile de noix »), en gardant les noms propres et les marques (« moutarde de Dijon », « Maïzena »).",
+]
+en = [
+  "“Ask AI” suggests questions that fit the page: “What can I make with what I have?” on the recipes, “Make it for 2” on a recipe, “Plan this week's menu” on the menu, “What am I missing?” on the shopping list.",
+  "“What can I make with what I have?” and “Plan the menu” left the pages: they are in “Ask AI” now. The AI looks at your recipes first, fills only the meals still empty, and everything can be undone in one click.",
+  "The AI can keep a recipe it wrote for you, add what this week's menu needs to the list, and remove what is ticked (it asks first).",
+  "Fix: “4 endive(s)” imported from a site no longer shows as “4 Endives s” but as “4 endives”.",
+  "Ingredients imported from a site are written in lower case (“roquefort”, “walnut oil”), keeping proper nouns and brands (“moutarde de Dijon”, “Maïzena”).",
+]
+
+[[release]]
+version = "1.1.0"
+date = "2026-12-01"
+fr = [
+  "Quand vous changez les portions, ce qui se compte est arrondi au-dessus : « 2 gousses d'ail » plutôt que « 1 ⅓ gousse », un œuf entier, une demi-pomme au besoin.",
+  "Les litres et les grammes s'affichent sans fausse précision : « 1,8 l » plutôt que « 1,83 l », « 185 g » plutôt que « 183 g ».",
+  "Les mots s'accordent avec la quantité : « 1 œuf », « 3 œufs », « 2 gousses ».",
+  "Ajouter deux fois le menu de la semaine ne double plus la liste de courses : elle est mise à jour (portions changées, repas retirés), et ce que vous avez ajouté à la main ne bouge pas.",
+  "Sur téléphone, gardez le doigt sur une recette puis faites-la glisser sur un jour du menu. Le bouton « + » reste là.",
+  "« Envoyer vers Notes » met à jour la même note à chaque fois, rangée par rayon, sans le nom du rayon devant chaque ligne.",
+]
+en = [
+  "When you change the servings, things you count are rounded up: “2 garlic cloves” rather than “1 ⅓ clove”, a whole egg, half an apple when it makes sense.",
+  "Litres and grams show without false precision: “1.8 l” rather than “1.83 l”, “185 g” rather than “183 g”.",
+  "Words agree with the quantity: “1 egg”, “3 eggs”, “2 cloves”.",
+  "Adding the week's menu twice no longer doubles the shopping list: it is updated (changed servings, meals taken off), and what you added by hand stays as it is.",
+  "On a phone, hold a recipe and drag it onto a day of the menu. The “+” button is still there.",
+  "“Send to Notes” updates the same note each time, sorted by aisle, without the aisle's name in front of each line.",
+]
+
+[[release]]
+version = "1.0.0"
+date = "2026-11-30"
+fr = [
+  "Première version : les recettes de la maison, tapées à la main ou importées d'un site de cuisine (sans IA).",
+  "Les portions s'ajustent, et le mode cuisine affiche une étape à la fois en grand, l'écran restant allumé.",
+  "Le menu de la semaine, rempli par glisser-déposer ; il s'affiche sur Aujourd'hui et dans le Calendrier.",
+  "La liste de courses se fait seule depuis le menu ou des recettes : ingrédients additionnés et rangés par rayon, à cocher en magasin, et à envoyer vers Notes.",
+  "L'IA de la maison propose une recette avec ce que vous avez, ou remplit la semaine avec vos recettes.",
+]
+en = [
+  "First version: the house's recipes, typed in or imported from a cooking site (no AI).",
+  "Servings adjust, and cooking mode shows one step at a time in large text, with the screen kept on.",
+  "The week's menu, filled by drag and drop; it shows on Today and in the Calendar.",
+  "The shopping list makes itself from the menu or recipes: ingredients added up and sorted by aisle, ticked in the shop, and sent to Notes.",
+  "The house AI suggests a recipe from what you have, or fills the week with your recipes.",
+]

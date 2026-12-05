@@ -1,0 +1,7 @@
+{% extends "@calendar/_base.html" %}
+{% block calendar %}
+<div class="cal-page">
+  <a class="cal-backlink" href="{{ app_base }}/">{{ icon('arrow-left', 16) }}{{ t('cal.back') }}</a>
+  <div class="cal-pagecard cal-pagecard--editor">{% include "@calendar/_editor.html" %}</div>
+</div>
+{% endblock %}

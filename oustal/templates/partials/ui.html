@@ -1,0 +1,73 @@
+{# Shell components. Import with context: {% from "partials/ui.html" import topbar, app_icon with context %} #}
+
+{% macro hamburger() -%}
+<button type="button" class="o-hamburger" data-open-nav aria-label="{{ t('nav.open') }}">{{ icon('menu', 20) }}{% if unread %}<span class="o-dot"></span>{% endif %}</button>
+{%- endmacro %}
+
+{% macro askai_button() -%}
+<button type="button" class="o-askai" data-askai aria-pressed="false" aria-controls="o-askai">{{ icon('sparkles', 16) }}<span>{{ t('app.ask_ai') }}</span></button>
+{%- endmacro %}
+
+{% macro topbar(title, sub="") -%}
+<header class="o-topbar">
+  <div class="o-topbar-title">
+    {{ hamburger() }}
+    <div class="o-grow-min">
+      <h1>{{ title }}</h1>
+      {% if sub %}<div class="o-topbar-sub">{{ sub }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="o-topbar-actions">{% if caller %}{{ caller() }}{% endif %}{{ askai_button() }}</div>
+</header>
+{%- endmacro %}
+
+{% macro app_icon(app_id, icon_name, size=16, cls="o-app-icon") -%}
+<span class="{{ cls }} app-c-{{ app_id }}" aria-hidden="true">{{ icon(icon_name, size) }}</span>
+{%- endmacro %}
+
+{% macro avatar(u, cls="") -%}
+<span class="o-avatar o-av-{{ (u.color or '#D97757')|lower|replace('#', '') }} {{ cls }}" aria-hidden="true">{{ u.initials }}</span>
+{%- endmacro %}
+
+{% macro empty(icon_name, title, desc="") -%}
+<div class="o-empty">
+  <span class="o-empty-icon">{{ icon(icon_name, 20) }}</span>
+  <div class="o-empty-title">{{ title }}</div>
+  {% if desc %}<p class="o-empty-desc">{{ desc }}</p>{% endif %}
+  {% if caller %}<div class="o-empty-actions">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro csrf_field() -%}<input type="hidden" name="_csrf" value="{{ csrf }}">{%- endmacro %}
+
+{% macro pw_rules(id) -%}
+<ul class="o-pw-rules" id="{{ id }}">
+  <li data-rule="length">{{ icon('circle-check', 14) }}{{ t('pw.rule.length') }}</li>
+  <li data-rule="digit">{{ icon('circle-check', 14) }}{{ t('pw.rule.digit') }}</li>
+  <li data-rule="symbol">{{ icon('circle-check', 14) }}{{ t('pw.rule.symbol') }}</li>
+</ul>
+{%- endmacro %}
+
+{# The models a person can pick, as <option>s grouped by provider (then custom models, then Hermes). #}
+{% macro model_options(models, current, suffix=False) -%}
+{%- set ns = namespace(group=None) -%}
+{%- for m in models -%}
+{%- if m.group != ns.group -%}{%- if ns.group is not none %}</optgroup>{% endif %}{% set ns.group = m.group -%}
+<optgroup label="{{ m.group_label or (t('chat.model.custom') if m.group == 'custom' else t('chat.model.agent')) }}">
+{%- endif -%}
+<option value="{{ m.value }}"{% if m.value == current %} selected{% endif %}>{{ m.label }}{% if suffix and m.kind == 'hermes' %} · {{ t('account.default_model.hermes') }}{% endif %}</option>
+{%- endfor -%}
+{%- if ns.group is not none %}</optgroup>{% endif -%}
+{%- endmacro %}
+
+{#- User-facing news ("Nouveautés"): releases newest first, each with its version, date and items. -#}
+{% macro news_list(releases, compact=False) -%}
+<ol class="o-news{% if compact %} o-news--compact{% endif %}">
+  {% for r in releases %}
+  <li class="o-news-rel" data-news-version="{{ r.version }}">
+    <div class="o-news-head"><span class="o-news-v">{{ r.version }}</span>{% if r.when %}<time class="o-news-date" datetime="{{ r.date }}">{{ r.when }}</time>{% endif %}</div>
+    <ul class="o-news-items">{% for item in r["items"] %}<li>{{ item }}</li>{% endfor %}</ul>
+  </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}

@@ -1,0 +1,33 @@
+{% extends "@tasks/_base.html" %}
+{% from "@tasks/_macros.html" import rows_card, quick_add with context %}
+{% block tasks %}
+<div class="tk-page">
+  <header class="tk-head tk-head--plain"><h1 class="tk-h1">{{ t('tasks.tab.upcoming') }}</h1></header>
+  <div class="tk-quick-wrap">{{ quick_add(t('tasks.quick.upcoming'), here) }}</div>
+  <div data-region="upcoming-days" id="upcoming-days">
+  {% for d in view.days %}
+  <section class="tk-day{% if d.weekend %} is-weekend{% endif %}" data-day-drop="{{ d.iso }}">
+    <div class="tk-day-head">
+      <h2 class="tk-day-title">{% if d.word %}<span class="tk-day-word{% if loop.first %} is-today{% endif %}">{{ d.word }}</span> <span class="tk-day-date">{{ d.label }}</span>{% else %}{{ d.label }}{% endif %}</h2>
+      <button type="button" class="tk-iconbtn" data-day-add="{{ d.iso }}" aria-label="{{ d.add_label }}" title="{{ d.add_label }}">{{ icon('plus', 16) }}</button>
+    </div>
+    <div class="tk-day-add" data-day-form="{{ d.iso }}" hidden>{{ quick_add(d.add_label, here, '', d.iso, False, 'day-' ~ d.iso) }}</div>
+    {% if d.rows %}{{ rows_card(d.rows, here, 'day') }}{% else %}<div class="tk-day-line"></div>{% endif %}
+  </section>
+  {% endfor %}
+  {% for m in view.months %}
+  <section class="tk-section">
+    <div class="tk-section-head"><h2 class="tk-h2">{{ m.label }}</h2><span class="tk-hintr">{{ t('tasks.n_tasks', n=m.rows|length) }}</span></div>
+    {{ rows_card(m.rows, here) }}
+  </section>
+  {% endfor %}
+  {% if view.undated %}
+  <details class="tk-fold">
+    <summary>{{ icon('chevron-right', 14, 'tk-fold-i') }}{{ t('tasks.no_date_n', n=view.undated|length) }}</summary>
+    {{ rows_card(view.undated, here) }}
+  </details>
+  {% endif %}
+  {% if view.empty %}<div class="tk-empty">{{ icon('calendar-days', 22) }}<div class="tk-empty-title">{{ t('tasks.empty.upcoming') }}</div><p>{{ t('tasks.empty.upcoming_desc') }}</p></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

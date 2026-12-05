@@ -1,0 +1,20 @@
+{#- The frame of every Trips page: the app bar of the page (on a trip's pages, tabs that lead to that trip and a main
+    button that adds what the tab is about), stylesheet and script, the undo banner (after a change made without
+    JavaScript), then the page. Every page works without JavaScript; the script makes actions answer in place with
+    an "Undo" toast and opens the dialog asked for in the address. -#}
+{% extends "app_shell.html" %}
+{% set app_spec = page_spec or app_spec %}
+{% from "partials/ui.html" import csrf_field with context %}
+{% block app_content %}
+<link rel="stylesheet" href="{{ app_base }}/static/{{ app.version }}/trips.css">
+<div class="tp-root" id="tp-root" data-base="{{ app_base }}" data-t-undo="{{ t('trips.undo') }}" data-t-error="{{ t('trips.error') }}"
+     data-t-open="{{ t('trips.open') }}" data-t-busy="{{ t('trips.busy') }}">
+{% if banner %}
+<div class="tp-banner" role="status">{{ icon('circle-check', 16) }}<span class="tp-grow">{{ banner.message }}</span>
+  <form method="post" action="{{ banner.undo }}">{{ csrf_field() }}<button class="o-btn o-btn--sm" type="submit">{{ icon('undo-2', 14) }}{{ t('trips.undo') }}</button></form>
+</div>
+{% endif %}
+{% block trips %}{% endblock %}
+</div>
+<script src="{{ app_base }}/static/{{ app.version }}/trips.js" defer></script>
+{% endblock %}

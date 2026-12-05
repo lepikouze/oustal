@@ -1,0 +1,468 @@
+{
+ "tasks.tab.today": "Aujourd'hui",
+ "tasks.tab.upcoming": "À venir",
+ "tasks.tab.lists": "Listes",
+ "tasks.tab.settings": "Réglages",
+ "tasks.new": "Nouvelle tâche",
+ "tasks.fab": "Ajouter",
+ "tasks.add": "Ajouter",
+ "tasks.task": "Tâche",
+ "tasks.completed_one": "Terminée",
+ "tasks.menu.new_list": "Nouvelle liste",
+ "tasks.menu.download": "Télécharger (JSON)",
+ "tasks.today": "Aujourd'hui",
+ "tasks.tomorrow": "Demain",
+ "tasks.yesterday": "Hier",
+ "tasks.next_week": "Semaine prochaine",
+ "tasks.no_date": "Sans date",
+ "tasks.all_day": "Toute la journée",
+ "tasks.wd.short": [
+  "lun.",
+  "mar.",
+  "mer.",
+  "jeu.",
+  "ven.",
+  "sam.",
+  "dim."
+ ],
+ "tasks.wd.min": [
+  "Lu",
+  "Ma",
+  "Me",
+  "Je",
+  "Ve",
+  "Sa",
+  "Di"
+ ],
+ "tasks.list.inbox": "Boîte de réception",
+ "tasks.list.personal": "Perso",
+ "tasks.list.home": "Maison",
+ "tasks.list.work": "Travail",
+ "tasks.list.shopping": "Courses",
+ "tasks.quick.today": "Ajouter une tâche pour aujourd'hui — ou « … demain 15h », « … tous les lundis »",
+ "tasks.quick.upcoming": "Ajouter une tâche — « Dentiste jeudi 10h », « Loyer le 1er de chaque mois »",
+ "tasks.quick.list": "Ajouter à {name}",
+ "tasks.quick.any": "Ajouter une tâche — « appeler maman demain 18h »",
+ "tasks.add_for": "Ajouter pour {day}",
+ "tasks.sheet.help": "Essayez « Poubelles tous les mardis 19h », « Impôts en mars !!! », « Lait #courses ».",
+ "tasks.added_one": "{n} ajoutée — continuez, ou fermez quand vous avez fini.",
+ "tasks.added_n": "{n} ajoutées — continuez, ou fermez quand vous avez fini.",
+ "tasks.overdue_n": "En retard · {n}",
+ "tasks.today_n": "Aujourd'hui · {n}",
+ "tasks.move_all_today": "Tout mettre à aujourd'hui",
+ "tasks.done_today": "Fait aujourd'hui ({n})",
+ "tasks.progress": "{done} sur {total} faites aujourd'hui",
+ "tasks.empty.today": "Rien à faire aujourd'hui",
+ "tasks.empty.today_desc": "Tapez-en une dans le champ ci-dessus, ou avancez une tâche depuis À venir.",
+ "tasks.empty.all_done": "Tout est fait pour aujourd'hui",
+ "tasks.empty.all_done_desc": {
+  "one": "{n} tâche cochée. Profitez du reste de la journée.",
+  "other": "{n} tâches cochées. Profitez du reste de la journée."
+ },
+ "tasks.empty.upcoming": "Rien à venir",
+ "tasks.empty.upcoming_desc": "Les tâches datées s'affichent ici, jour par jour.",
+ "tasks.empty.list": "Rien dans cette liste",
+ "tasks.empty.list_desc": "Ajoutez ce qu'il faut — « Lait », « Pain #courses ».",
+ "tasks.empty.list_done": "Tout est fait ici",
+ "tasks.empty.high": "Rien d'urgent",
+ "tasks.empty.high_desc": "Les tâches en priorité haute se retrouvent ici.",
+ "tasks.empty.completed": "Rien de coché pour l'instant",
+ "tasks.empty.completed_desc": "Les tâches terminées — répétitions comprises — sont notées ici.",
+ "tasks.n_tasks": {
+  "one": "{n} tâche",
+  "other": "{n} tâches"
+ },
+ "tasks.no_date_n": "Sans date ({n})",
+ "tasks.high": "Priorité haute",
+ "tasks.completed": "Terminées",
+ "tasks.completed_n": "Terminées ({n})",
+ "tasks.my_lists": "Mes listes",
+ "tasks.completed_sub": "{week} ces 7 derniers jours · {all} en tout",
+ "tasks.clear": "Effacer",
+ "tasks.put_back": "Remettre « {title} » sur sa liste",
+ "tasks.check": "Cocher « {title} »",
+ "tasks.uncheck": "Décocher « {title} »",
+ "tasks.meta.repeat": "Se répète",
+ "tasks.meta.reminder": "Rappel",
+ "tasks.meta.notes": "Notes",
+ "tasks.move.title": "Déplacer à un autre jour",
+ "tasks.move.pick": "Choisir une date",
+ "tasks.move.go": "Déplacer",
+ "tasks.search.placeholder": "Rechercher des tâches",
+ "tasks.search.matches": {
+  "one": "{n} résultat",
+  "other": "{n} résultats"
+ },
+ "tasks.search.none": "Aucun résultat",
+ "tasks.search.done": "Faite",
+ "tasks.search.task": "Tâche",
+ "tasks.list.new": "Nouvelle liste",
+ "tasks.list.edit": "Modifier la liste",
+ "tasks.list.name": "Nom",
+ "tasks.list.name_ph": "Courses",
+ "tasks.list.icon": "Icône",
+ "tasks.list.no_icon": "Pas d'icône",
+ "tasks.list.colour": "Couleur",
+ "tasks.list.create": "Créer",
+ "tasks.list.share": "Partager avec",
+ "tasks.list.share_help": "Les personnes choisies voient la liste, ajoutent et cochent ses tâches, et reçoivent ses rappels.",
+ "tasks.list.nobody": "Personne d'autre n'a encore de compte sur cet Oustal.",
+ "tasks.list.shared": "Partagée",
+ "tasks.list.shared_by": "Partagée par {name}",
+ "tasks.list.shared_with": "Partagée avec {names}",
+ "tasks.list.member_text": "{name} partage cette liste avec vous. Vous pouvez ajouter, modifier et cocher ses tâches, ou la quitter.",
+ "tasks.list.delete": "Supprimer la liste",
+ "tasks.list.delete_q": "Supprimer « {name} » ?",
+ "tasks.list.delete_detail": {
+  "one": "Sa tâche ouverte ira dans la boîte de réception.",
+  "other": "Ses {n} tâches ouvertes iront dans la boîte de réception."
+ },
+ "tasks.list.leave": "Quitter la liste",
+ "tasks.colour.blue": "Bleu",
+ "tasks.colour.terracotta": "Terracotta",
+ "tasks.colour.green": "Vert",
+ "tasks.colour.purple": "Violet",
+ "tasks.colour.amber": "Ambre",
+ "tasks.colour.berry": "Framboise",
+ "tasks.colour.sky": "Ciel",
+ "tasks.colour.brown": "Brun",
+ "tasks.field.title": "Titre",
+ "tasks.field.notes": "Notes",
+ "tasks.field.due": "Échéance",
+ "tasks.field.day": "Jour",
+ "tasks.field.time": "Heure",
+ "tasks.field.reminders": "Rappels",
+ "tasks.field.repeat": "Répétition",
+ "tasks.field.priority_list": "Priorité & liste",
+ "tasks.field.priority": "Priorité",
+ "tasks.field.list": "Liste",
+ "tasks.field.tags": "Étiquettes",
+ "tasks.field.tags_ph": "courses, appels",
+ "tasks.field.steps": "Étapes",
+ "tasks.field.step": "Étape",
+ "tasks.field.add_step": "Ajouter une étape",
+ "tasks.reminders.need_day": "Donnez-lui un jour pour poser un rappel.",
+ "tasks.alert.at_time": "À l'heure",
+ "tasks.alert.on_day": "Le jour même, {time}",
+ "tasks.alert.minutes": "{n} min avant",
+ "tasks.alert.hours": {
+  "one": "{n} heure avant",
+  "other": "{n} heures avant"
+ },
+ "tasks.alert.days": {
+  "one": "{n} jour avant",
+  "other": "{n} jours avant"
+ },
+ "tasks.alert.weeks": {
+  "one": "{n} semaine avant",
+  "other": "{n} semaines avant"
+ },
+ "tasks.freq.none": "Ne se répète pas",
+ "tasks.freq.daily": "Chaque jour",
+ "tasks.freq.weekly": "Chaque semaine",
+ "tasks.freq.monthly": "Chaque mois",
+ "tasks.freq.yearly": "Chaque année",
+ "tasks.rep.every_label": "Tous les",
+ "tasks.unit.daily": {
+  "one": "jour",
+  "other": "jours"
+ },
+ "tasks.unit.weekly": {
+  "one": "semaine",
+  "other": "semaines"
+ },
+ "tasks.unit.monthly": {
+  "one": "mois",
+  "other": "mois"
+ },
+ "tasks.unit.yearly": {
+  "one": "an",
+  "other": "ans"
+ },
+ "tasks.rep.on": "Le",
+ "tasks.rep.month_day": "Le jour du mois",
+ "tasks.rep.from_done": "Compter à partir du jour où c'est fait",
+ "tasks.rep.from_done_help": "« Arroser les plantes 3 jours après la dernière fois »",
+ "tasks.rep.until": "Fin (facultatif)",
+ "tasks.rep.every.daily": {
+  "one": "chaque jour",
+  "other": "tous les {n} jours"
+ },
+ "tasks.rep.every.weekly": {
+  "one": "chaque semaine",
+  "other": "toutes les {n} semaines"
+ },
+ "tasks.rep.every.monthly": {
+  "one": "chaque mois",
+  "other": "tous les {n} mois"
+ },
+ "tasks.rep.every.yearly": {
+  "one": "chaque année",
+  "other": "tous les {n} ans"
+ },
+ "tasks.rep.weekdays": "chaque jour de semaine",
+ "tasks.rep.on_days": "{base} le {days}",
+ "tasks.rep.on_day": "{base} le {day}",
+ "tasks.rep.after_done": "{base} après fait",
+ "tasks.priority.0": "Aucune",
+ "tasks.priority.1": "Basse",
+ "tasks.priority.2": "Moyenne",
+ "tasks.priority.3": "Haute",
+ "tasks.added_on": "Ajoutée {when}",
+ "tasks.done_on": "faite {when}",
+ "tasks.by": "par {name}",
+ "tasks.in_shared": "liste partagée {name}",
+ "tasks.toast.added": "Ajoutée : « {title} »",
+ "tasks.toast.done": "Terminée : « {title} »",
+ "tasks.toast.done_next": "« {title} » faite — prochaine fois {when}",
+ "tasks.toast.back": "« {title} » est de retour sur sa liste",
+ "tasks.toast.moved": "« {title} » déplacée à {when}",
+ "tasks.toast.moved_all": {
+  "one": "{n} tâche déplacée à aujourd'hui",
+  "other": "{n} tâches déplacées à aujourd'hui"
+ },
+ "tasks.toast.deleted": "« {title} » supprimée",
+ "tasks.toast.step_removed": "Étape « {title} » retirée",
+ "tasks.toast.undone": "Annulé",
+ "tasks.toast.cleared": {
+  "one": "{n} tâche terminée effacée",
+  "other": "{n} tâches terminées effacées"
+ },
+ "tasks.toast.list_created": "Liste « {name} » créée",
+ "tasks.toast.list_deleted": "Liste « {name} » supprimée",
+ "tasks.toast.left": "Vous avez quitté « {name} »",
+ "tasks.undo": "Annuler",
+ "tasks.error": "Ça n'a pas marché. Réessayez.",
+ "tasks.card.title": "Tâches",
+ "tasks.card.title_n": {
+  "one": "Tâches · {n} à faire",
+  "other": "Tâches · {n} à faire"
+ },
+ "tasks.card.link": "Tâches",
+ "tasks.card.empty": "Rien à faire aujourd'hui.",
+ "tasks.card.due_on": "Pour le {date}",
+ "tasks.day.summary": {
+  "one": "{n} tâche à faire",
+  "other": "{n} tâches à faire"
+ },
+ "tasks.tile.left": "restantes aujourd'hui",
+ "tasks.tile.overdue": {
+  "one": "{n} en retard",
+  "other": "{n} en retard"
+ },
+ "tasks.attn.overdue": {
+  "one": "{n} tâche en retard",
+  "other": "{n} tâches en retard"
+ },
+ "tasks.due.now": "C'est l'heure",
+ "tasks.due.today": "À faire aujourd'hui",
+ "tasks.due.in_min": "Dans {n} min",
+ "tasks.due.in_hours": "Dans {n} h",
+ "tasks.due.tomorrow": "Pour demain",
+ "tasks.due.in_days": "Dans {n} jours",
+ "tasks.due.at": "{base} à {time}",
+ "tasks.due.at_time": "Pour {time}",
+ "tasks.recent.list": "Liste de tâches",
+ "tasks.cmd.new": "Nouvelle tâche",
+ "tasks.cmd.hint": "Tapez « tâche … »",
+ "tasks.cmd.remind": "Nouveau rappel",
+ "tasks.cmd.remind_hint": "Tapez « rappelle-moi … »",
+ "tasks.cmd.preview": "Ajouter la tâche « {title} »",
+ "tasks.cmd.preview_remind": "Rappel : « {title} »",
+ "tasks.cmd.due": "Pour {when}",
+ "tasks.cmd.with_reminder": "avec rappel",
+ "tasks.cmd.done": "Tâche ajoutée : « {title} »",
+ "tasks.cmd.done_remind": "Rappel posé : « {title} »",
+ "tasks.set.reminders": "Rappels",
+ "tasks.set.at_time": "Me rappeler à l'heure",
+ "tasks.set.at_time_help": "Une tâche avec une heure reçoit un rappel à cette heure-là.",
+ "tasks.set.default_time": "Les tâches sans heure rappellent à",
+ "tasks.set.default_time_help": "Quand une tâche sans heure a un rappel, il sonne à cette heure.",
+ "tasks.set.morning": "Résumé du matin",
+ "tasks.set.morning_help": "Un message chaque matin avec votre journée — tâches à faire et en retard. Il se règle sur Aujourd'hui ou dans votre compte.",
+ "tasks.set.morning_link": "Régler",
+ "tasks.set.channels": "Les rappels arrivent dans vos notifications Oustal, et sur Telegram si vous l'avez relié dans votre compte.",
+ "tasks.set.week": "Semaine",
+ "tasks.set.week_start": "La semaine commence le",
+ "tasks.set.week_start_help": "Utilisé pour « semaine prochaine ».",
+ "tasks.set.typing": "Saisir des tâches",
+ "tasks.set.typing_help": "Écrivez-la comme vous la diriez, en français ou en anglais. Le jour, l'heure et la liste sont tirés du titre.",
+ "tasks.set.examples": [
+  [
+   "Appeler maman demain 18h",
+   "Pour demain à 18h, avec un rappel"
+  ],
+  [
+   "Poubelles tous les mardis 19h",
+   "Revient chaque mardi"
+  ],
+  [
+   "Lait #courses",
+   "Va dans votre liste Courses"
+  ],
+  [
+   "Impôts en mars !!!",
+   "Pour mars, priorité haute"
+  ]
+ ],
+ "tasks.set.cheats": [
+  [
+   "Jours",
+   "aujourd'hui, demain, vendredi, semaine prochaine, 12 mars, dans 3 jours, en mars"
+  ],
+  [
+   "Heures",
+   "9h, 18h30, 17:00, midi, ce soir, demain matin"
+  ],
+  [
+   "Répétitions",
+   "tous les jours, en semaine, tous les lundis et jeudis, toutes les 2 semaines, le 1er de chaque mois, tous les 3 jours après l'avoir fait"
+  ],
+  [
+   "Listes",
+   "#courses, #travail. Un # qui n'est pas une liste devient une étiquette"
+  ],
+  [
+   "Étiquettes",
+   "@appels, @courses"
+  ],
+  [
+   "Priorité",
+   "! basse, !! moyenne, !!! haute"
+  ]
+ ],
+ "tasks.set.keyboard": "Au clavier",
+ "tasks.key.new": "Nouvelle tâche",
+ "tasks.key.move": "Passer d'une tâche à l'autre",
+ "tasks.key.enter": "Entrée ou E",
+ "tasks.key.open": "Ouvrir la tâche",
+ "tasks.key.today": "Mettre la tâche à aujourd'hui",
+ "tasks.readonly": "En lecture seule",
+ "tasks.readonly_help": "Liste « {name} » partagée en lecture seule : vous voyez cette tâche sans pouvoir la modifier.",
+ "tasks.field.new_tag": "Nouvelle étiquette…",
+ "tasks.field.tags_help": "Vos étiquettes, communes à toutes les apps (les mêmes que dans Notes). Elles ne sont visibles que de vous.",
+ "tasks.ask.today": [
+  {
+   "label": "Planifier ma journée",
+   "send": "Planifie ma journée : mets les tâches du jour et en retard dans un ordre raisonnable et dis-moi quoi reporter si c'est trop."
+  },
+  {
+   "label": "Repousse tout ce qui est en retard à demain"
+  },
+  {
+   "label": "Qu'ai-je fait cette semaine ?",
+   "send": "Qu'ai-je fait cette semaine ? Liste ce que j'ai terminé depuis lundi, par liste."
+  },
+  {
+   "label": "Rappelle-moi de…",
+   "fill": "Rappelle-moi de "
+  },
+  {
+   "label": "Ajoute une tâche chaque semaine…",
+   "fill": "Ajoute une tâche qui revient chaque semaine : "
+  },
+  {
+   "label": "Qu'est-ce qui est le plus urgent ?",
+   "send": "Parmi mes tâches ouvertes, qu'est-ce qui est le plus urgent ? Donne-moi les trois premières."
+  }
+ ],
+ "tasks.ask.upcoming": [
+  {
+   "label": "Qu'est-ce qui m'attend cette semaine ?",
+   "send": "Qu'est-ce qui m'attend dans les 7 prochains jours ? Résume jour par jour."
+  },
+  {
+   "label": "Allège ma semaine",
+   "send": "Ma semaine est chargée : propose quelles tâches décaler et à quel jour, sans rien changer avant que je dise oui."
+  },
+  {
+   "label": "Rappelle-moi de…",
+   "fill": "Rappelle-moi de "
+  },
+  {
+   "label": "Repousse tout ce qui est en retard à demain"
+  }
+ ],
+ "tasks.ask.lists": [
+  {
+   "label": "Résume mes listes",
+   "send": "Fais le tour de mes listes : combien de tâches ouvertes dans chacune, et les plus urgentes."
+  },
+  {
+   "label": "Trouve les tâches sur…",
+   "fill": "Trouve mes tâches sur "
+  },
+  {
+   "label": "Ajoute à une liste…",
+   "fill": "Ajoute à la liste "
+  },
+  {
+   "label": "Qu'ai-je fait cette semaine ?",
+   "send": "Qu'ai-je fait cette semaine ? Liste ce que j'ai terminé depuis lundi, par liste."
+  }
+ ],
+ "tasks.ask.list": [
+  {
+   "label": "Résume cette liste",
+   "send": "Résume cette liste : ce qui reste, ce qui est en retard, ce qui presse."
+  },
+  {
+   "label": "Ajoute à cette liste…",
+   "fill": "Ajoute à cette liste : "
+  },
+  {
+   "label": "Par quoi commencer ?",
+   "send": "Dans cette liste, par quelle tâche commencer, et pourquoi ?"
+  },
+  {
+   "label": "Donne des dates à ce qui n'en a pas",
+   "send": "Propose une date pour chaque tâche de cette liste qui n'en a pas, sans rien changer avant que je dise oui."
+  }
+ ],
+ "tasks.ask.high": [
+  {
+   "label": "Par quoi commencer ?",
+   "send": "Parmi mes tâches prioritaires, par laquelle commencer, et pourquoi ?"
+  },
+  {
+   "label": "Planifier ma journée",
+   "send": "Planifie ma journée : mets les tâches du jour et en retard dans un ordre raisonnable et dis-moi quoi reporter si c'est trop."
+  },
+  {
+   "label": "Rappelle-moi de…",
+   "fill": "Rappelle-moi de "
+  }
+ ],
+ "tasks.ask.done": [
+  {
+   "label": "Qu'ai-je fait cette semaine ?",
+   "send": "Qu'ai-je fait cette semaine ? Liste ce que j'ai terminé depuis lundi, par liste."
+  },
+  {
+   "label": "Fais-moi un bilan de la semaine",
+   "send": "Fais-moi un court bilan de ma semaine à partir de ce que j'ai terminé depuis lundi et de ce qui reste en retard."
+  }
+ ],
+ "tasks.ask.task": [
+  {
+   "label": "Découpe-la en étapes",
+   "send": "Découpe cette tâche en quelques étapes simples et ajoute-les comme étapes."
+  },
+  {
+   "label": "Repousse-la à demain",
+   "send": "Repousse cette tâche à demain."
+  },
+  {
+   "label": "Rappelle-la-moi demain à 9 h",
+   "send": "Mets un rappel à cette tâche demain à 9 h."
+  },
+  {
+   "label": "Marque-la comme faite",
+   "send": "Marque cette tâche comme faite."
+  },
+  {
+   "label": "Fais-en une tâche répétée…",
+   "fill": "Fais de cette tâche une tâche répétée : "
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+{% extends "@trips/_base.html" %}
+{% from "partials/ui.html" import empty, csrf_field with context %}
+{% from "@trips/_macros.html" import head as trip_head with context %}
+{% block trips %}
+<div class="tp-page">
+  {{ trip_head(trip, data, head) }}
+  <div class="tp-progress-row">
+    <div class="tp-progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ progress.total }}" aria-valuenow="{{ progress.packed }}" aria-label="{{ t('trips.pk.title') }}">
+      <span class="tp-progress-bar tp-w{{ (progress.pct // 5) * 5 }}" data-progress-bar></span></div>
+    <span class="tp-small" data-progress-text>{{ t('trips.pk.progress', packed=progress.packed, total=progress.total) }}</span>
+  </div>
+  {% if progress.essentials_left %}<div class="tp-alert tp-alert--warning">{{ icon('star', 14) }}<span>{{ t('trips.pk.essentials_left', what=progress.essentials_left[:6]|join(', ')) }}</span></div>{% endif %}
+
+  <div class="tp-toolbar">
+    <div class="tp-filters" role="group" aria-label="{{ t('trips.doc.who') }}">
+      <a class="tp-filter{% if not who %} is-on{% endif %}" href="?{{ 'hide=1' if hide else '' }}">{{ t('trips.all') }}</a>
+      <a class="tp-filter{% if who == 'common' %} is-on{% endif %}" href="?who=common{{ '&hide=1' if hide else '' }}">{{ t('trips.pk.common') }}</a>
+      {% for x in data.travellers %}<a class="tp-filter{% if who == x.id|string %} is-on{% endif %}" href="?who={{ x.id }}{{ '&hide=1' if hide else '' }}">{{ x.name }}</a>{% endfor %}
+    </div>
+    <span class="tp-grow"></span>
+    <a class="o-btn o-btn--sm o-btn--ghost" href="?{{ ('who=' ~ who ~ '&') if who else '' }}hide={{ '0' if hide else '1' }}">{{ icon('eye' if hide else 'eye-off', 14) }}{{ t('trips.pk.show_packed') if hide else t('trips.pk.hide_packed') }}</a>
+  </div>
+
+  {% if trip.can_edit %}
+  <details class="tp-panel"{% if not data.packing %} open{% endif %}>
+    <summary class="tp-panel-sum">{{ icon('clipboard-list', 16) }}{{ t('trips.pk.from_template') }}</summary>
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/packing" class="tp-panel-body" data-fetch>{{ csrf_field() }}
+      <div class="tp-templates">{% for k, label in templates %}<label class="tp-tpl"><input type="radio" name="template" value="{{ k }}"{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+      {% if data.travellers|length > 1 %}<div class="tp-checks"><span class="o-label">{{ t('trips.pk.for') }}</span>{% for x in data.travellers %}<label class="o-check"><input type="checkbox" name="for[]" value="{{ x.id }}" checked>{{ x.name }}</label>{% endfor %}</div>{% endif %}
+      <p class="tp-hint">{{ t('trips.pk.template_hint') }}</p>
+      <button class="o-btn o-btn--primary o-btn--sm" type="submit" data-testid="pk-template">{{ icon('plus', 14) }}{{ t('trips.pk.add_template') }}</button>
+    </form>
+  </details>
+  {% endif %}
+
+  {% if cats %}
+  {% for c in cats %}
+  <section class="tp-section">
+    <h2 class="tp-h3">{{ t('trips.pkcat.' ~ c.key) }} <span class="tp-muted tp-small">{{ c.packed }}/{{ c.rows|length }}</span></h2>
+    <ul class="tp-pack">
+      {% for p in c.rows %}
+      <li class="tp-pk{% if p.packed %} is-packed{% endif %}" data-pack="{{ p.id }}">
+        {% if trip.can_edit %}
+        <form method="post" action="{{ app_base }}/t/{{ trip.id }}/packing/{{ p.id }}/toggle" class="tp-pk-toggle" data-fetch data-pack-form>{{ csrf_field() }}
+          <input type="hidden" name="packed" value="{{ '0' if p.packed else '1' }}">
+          <button type="submit" class="tp-box{% if p.packed %} is-on{% endif %}" aria-pressed="{{ 'true' if p.packed else 'false' }}" aria-label="{{ t('trips.pk.packed') }} : {{ p.name }}">{{ icon('check', 14) }}</button>
+        </form>
+        {% else %}<span class="tp-box{% if p.packed %} is-on{% endif %}">{{ icon('check', 14) }}</span>{% endif %}
+        <span class="tp-pk-name">{{ p.name }}{% if p.qty > 1 %} <span class="tp-muted">×{{ p.qty }}</span>{% endif %}{% if p.essential %} <span class="tp-star" title="{{ t('trips.pk.essential') }}">{{ icon('star', 12) }}</span>{% endif %}</span>
+        {% if p.traveller_id in names %}<span class="tp-av tp-av-sm" title="{{ names[p.traveller_id] }}">{{ v.initials(names[p.traveller_id]) }}</span>{% endif %}
+        {% if trip.can_edit %}
+        <form method="post" action="{{ app_base }}/t/{{ trip.id }}/packing/{{ p.id }}/delete" data-fetch>{{ csrf_field() }}
+          <button class="o-btn o-btn--ghost o-btn--sm tp-more" type="submit" aria-label="{{ t('trips.delete') }} : {{ p.name }}" title="{{ t('trips.delete') }}">{{ icon('x', 14) }}</button></form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  {% elif data.packing %}
+  <p class="tp-muted">{{ t('trips.pk.all_packed') }}</p>
+  {% else %}
+  {% call empty('luggage', t('trips.pk.empty'), t('trips.pk.empty_desc')) %}{% endcall %}
+  {% endif %}
+
+  {% if trip.can_edit %}<button type="button" class="o-btn tp-add-btn" data-dialog="tp-pk-add" data-testid="pk-add">{{ icon('plus', 16) }}{{ t('trips.pk.add') }}</button>{% endif %}
+  {% if trip.can_edit and data.packing %}
+  <div class="tp-actions tp-actions--end">
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/packing-all" data-fetch>{{ csrf_field() }}<input type="hidden" name="op" value="unpack">
+      <button class="o-btn o-btn--sm o-btn--ghost" type="submit">{{ icon('circle-dashed', 14) }}{{ t('trips.pk.unpack_all') }}</button></form>
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/packing-all" data-fetch>{{ csrf_field() }}<input type="hidden" name="op" value="clear">
+      <button class="o-btn o-btn--sm o-btn--ghost tp-danger" type="submit">{{ icon('trash-2', 14) }}{{ t('trips.pk.clear') }}</button></form>
+  </div>
+  {% endif %}
+</div>
+{% if trip.can_edit %}
+<dialog id="tp-pk-add" class="o-dialog tp-dialog" aria-labelledby="tp-pk-add-title"{% if open_add %} open data-autoopen{% endif %}>
+  <form method="post" action="{{ app_base }}/t/{{ trip.id }}/packing" data-fetch>{{ csrf_field() }}
+    <div class="o-dialog-head"><div class="o-dialog-title" id="tp-pk-add-title">{{ t('trips.pk.add') }}</div>
+      <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+    <div class="o-dialog-body">
+      <label class="o-field"><span class="o-label">{{ t('trips.pk.name') }}</span><textarea class="o-input" name="name" rows="3" maxlength="2000" placeholder="{{ t('trips.pk.name_ph') }}" required></textarea></label>
+      <div class="tp-row2">
+        <label class="o-field"><span class="o-label">{{ t('trips.pk.category') }}</span>
+          <select class="o-select" name="category">{% for c in categories %}<option value="{{ c }}"{% if c == 'other' %} selected{% endif %}>{{ t('trips.pkcat.' ~ c) }}</option>{% endfor %}</select></label>
+        <label class="o-field"><span class="o-label">{{ t('trips.doc.who') }}</span>
+          <select class="o-select" name="traveller_id"><option value="">{{ t('trips.pk.common') }}</option>{% for x in data.travellers %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</select></label>
+      </div>
+      <div class="tp-row2">
+        <label class="o-field"><span class="o-label">{{ t('trips.pk.qty') }}</span><input class="o-input" type="number" name="qty" min="1" max="99" value="1"></label>
+        <label class="o-check tp-check-end"><input type="checkbox" name="essential" value="1">{{ t('trips.pk.essential') }}</label>
+      </div>
+    </div>
+    <div class="o-dialog-foot"><button type="button" class="o-btn" data-close>{{ t('action.cancel') }}</button>
+      <button class="o-btn o-btn--primary" type="submit">{{ t('trips.add') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

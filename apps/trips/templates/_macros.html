@@ -1,0 +1,161 @@
+{% from "partials/ui.html" import csrf_field with context %}
+
+{#- The top of every page of a trip: emoji, title, dates, places, travellers, countdown, the check, and the links
+    with the other apps (Tasks, Notes). -#}
+{% macro head(trip, data, head) -%}
+<section class="tp-head tp-c{{ trip.color }}">
+  <div class="tp-head-main">
+    <span class="tp-emoji" aria-hidden="true">{{ data.emoji }}</span>
+    <div class="tp-grow-min">
+      <h1 class="tp-title">{{ data.title }}</h1>
+      <div class="tp-sub">
+        {% if data.start_date %}<span>{{ range_label(data.start_date, data.end_date) }}</span>{% if head.nights %}<span>{{ t('trips.nights', n=head.nights) }}</span>{% endif %}
+        {% else %}<span>{{ t('trips.no_dates') }}</span>{% endif %}
+        {% if data.destinations %}<span>{{ icon('map-pin', 13) }}{{ data.destinations|map(attribute='name')|join(', ') }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="tp-head-meta">
+    <span class="o-chip o-chip--accent" data-testid="countdown">{{ icon('calendar-days', 13) }}{{ head.countdown }}</span>
+    {% if head.serious %}<a class="o-chip o-chip--danger" href="{{ app_base }}/t/{{ trip.id }}/check">{{ icon('triangle-alert', 13) }}{{ t('trips.check.n_serious', n=head.serious|length) }}</a>
+    {% elif head.warnings %}<a class="o-chip o-chip--warn" href="{{ app_base }}/t/{{ trip.id }}/check">{{ icon('circle-alert', 13) }}{{ t('trips.check.n_warnings', n=head.warnings|length) }}</a>
+    {% else %}<a class="o-chip o-chip--ok" href="{{ app_base }}/t/{{ trip.id }}/check">{{ icon('circle-check', 13) }}{{ t('trips.check.all_good') }}</a>{% endif %}
+    {% if trip.role != 'owner' %}<span class="o-chip" title="{{ t('trips.shared_by_owner') }}">{{ icon('users', 13) }}{{ t('trips.role.' ~ trip.role) }}</span>{% endif %}
+    <span class="tp-people">{% for x in data.travellers[:6] %}<span class="tp-av tp-av{{ loop.index0 % 8 }}" title="{{ x.name }}">{{ v.initials(x.name) }}</span>{% endfor %}{% if data.travellers|length > 6 %}<span class="tp-av tp-av-more">+{{ data.travellers|length - 6 }}</span>{% endif %}</span>
+    <span class="tp-grow"></span>
+    <form method="post" action="{{ app_base }}/t/{{ trip.id }}/tasks" data-fetch>{{ csrf_field() }}<input type="hidden" name="next" value="{{ here }}">
+      <button class="o-btn o-btn--sm" type="submit" data-busy-label="{{ t('trips.busy') }}" data-testid="to-tasks">{{ icon('list-todo', 14) }}<span class="tp-hide-sm">{{ t('trips.tasks.send') }}</span></button></form>
+    {% if head.note_id %}<a class="o-btn o-btn--sm" href="/apps/notes/n/{{ head.note_id }}">{{ icon('notebook-pen', 14) }}<span class="tp-hide-sm">{{ t('trips.note.open') }}</span></a>
+    {% else %}<form method="post" action="{{ app_base }}/t/{{ trip.id }}/note">{{ csrf_field() }}
+      <button class="o-btn o-btn--sm" type="submit">{{ icon('notebook-pen', 14) }}<span class="tp-hide-sm">{{ t('trips.note.make') }}</span></button></form>{% endif %}
+  </div>
+</section>
+{%- endmacro %}
+
+{#- Bookings | Documents, under the Bookings tab. -#}
+{% macro subnav(trip, current) -%}
+<nav class="o-segmented tp-seg" aria-label="{{ t('trips.tab.bookings') }}">
+  <a class="tp-seg-item{% if current == 'bookings' %} is-current{% endif %}" href="{{ app_base }}/t/{{ trip.id }}/bookings">{{ icon('ticket', 14) }}{{ t('trips.bk.title') }}</a>
+  <a class="tp-seg-item{% if current == 'documents' %} is-current{% endif %}" href="{{ app_base }}/t/{{ trip.id }}/documents">{{ icon('id-card', 14) }}{{ t('trips.doc.title') }}</a>
+</nav>
+{%- endmacro %}
+
+{#- "Placer le…": a list of the days (and the ideas) to put an activity or an idea on, as a small form; no drag and drop. -#}
+{% macro place_form(trip, it, days) -%}
+<form method="post" action="{{ app_base }}/t/{{ trip.id }}/items/{{ it.id }}/place" class="tp-place" data-fetch>{{ csrf_field() }}
+  <label class="tp-place-label"><span>{{ t('trips.plan.place_on') }}</span>
+  <select class="o-select tp-sel-sm" name="day" data-autosubmit aria-label="{{ t('trips.plan.place_on') }}">
+    <option value="">{{ t('trips.plan.ideas') }}</option>
+    {% for d in days %}<option value="{{ d }}"{% if d == it.day %} selected{% endif %}>{{ day_label(d) }}</option>{% endfor %}
+  </select></label>
+  <noscript><button class="o-btn o-btn--sm" type="submit">{{ t('trips.ok') }}</button></noscript>
+</form>
+{%- endmacro %}
+
+{#- The fields of an activity or an idea (add and edit dialogs). -#}
+{% macro item_fields(it, item_types, priorities, d, currency, idea=False) -%}
+<label class="o-field"><span class="o-label">{{ t('trips.plan.what') }}</span>
+  <input class="o-input" name="title" maxlength="160" required value="{{ it.title if it else '' }}" placeholder="{{ t('trips.plan.what_ph') }}"></label>
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.plan.type') }}</span>
+    <select class="o-select" name="type">{% for x in item_types %}<option value="{{ x }}"{% if (it.type if it else 'activity') == x %} selected{% endif %}>{{ t('trips.itype.' ~ x) }}</option>{% endfor %}</select></label>
+  {% if idea %}<label class="o-field"><span class="o-label">{{ t('trips.plan.priority') }}</span>
+    <select class="o-select" name="priority"><option value="">—</option>{% for x in priorities %}<option value="{{ x }}"{% if it and it.priority == x %} selected{% endif %}>{{ t('trips.prio.' ~ x) }}</option>{% endfor %}</select></label>
+  {% else %}<label class="o-field"><span class="o-label">{{ t('trips.plan.time') }}</span>
+    <input class="o-input" type="time" name="time" value="{{ it.time if it else '' }}"></label>{% endif %}
+</div>
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.plan.duration') }}</span>
+    <input class="o-input" type="number" name="duration_min" min="0" max="1440" step="5" value="{{ it.duration_min if it and it.duration_min else '' }}" placeholder="90"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.plan.area') }}</span>
+    <input class="o-input" name="area" maxlength="80" value="{{ it.area if it else '' }}" placeholder="{{ t('trips.plan.area_ph') }}"></label>
+</div>
+<label class="o-field"><span class="o-label">{{ t('trips.plan.place') }}</span>
+  <input class="o-input" name="place" maxlength="160" value="{{ it.place if it else '' }}"></label>
+<label class="o-field"><span class="o-label">{{ t('trips.plan.address') }}</span>
+  <input class="o-input" name="address" maxlength="300" value="{{ it.address if it else '' }}"></label>
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.plan.cost') }} ({{ currency }})</span>
+    <input class="o-input" name="cost" inputmode="decimal" value="{{ tzm.major_text(it.cost, it.currency) if it and it.cost else '' }}" placeholder="≈"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.plan.travel_after') }}</span>
+    <input class="o-input" name="travel_after" maxlength="80" value="{{ it.travel_after if it else '' }}" placeholder="{{ t('trips.plan.travel_after_ph') }}"></label>
+</div>
+{% if idea %}<label class="o-field"><span class="o-label">{{ t('trips.plan.hours') }}</span>
+  <input class="o-input" name="hours" maxlength="120" value="{{ it.hours if it else '' }}"></label>{% endif %}
+<label class="o-field"><span class="o-label">{{ t('trips.plan.url') }}</span>
+  <input class="o-input" type="url" name="url" maxlength="500" value="{{ it.url if it else '' }}" placeholder="https://"></label>
+<label class="o-field"><span class="o-label">{{ t('trips.notes') }}</span>
+  <textarea class="o-input" name="notes" rows="2" maxlength="2000">{{ it.notes if it else '' }}</textarea></label>
+<input type="hidden" name="book_ahead_sent" value="1">
+<label class="o-check"><input type="checkbox" name="book_ahead" value="1"{% if it and it.book_ahead %} checked{% endif %}>{{ t('trips.plan.book_ahead') }}</label>
+{%- endmacro %}
+
+{#- The fields of a booking (add and edit). Times are the local ones printed on the ticket; the zone of each end is
+    filled from the airport code, else from the trip's place that day ("auto"). The script shows only the fields of
+    the chosen type. -#}
+{% macro booking_fields(b, data, booking_types, booking_statuses, currencies, zones, prefix) -%}
+{% set ty = b.type if b else 'flight' %}
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.type') }}</span>
+    <select class="o-select" name="type" data-bk-type>{% for x in booking_types %}<option value="{{ x }}"{% if x == ty %} selected{% endif %}>{{ t('trips.btype.' ~ x) }}</option>{% endfor %}</select></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.status') }}</span>
+    <select class="o-select" name="status">{% for x in booking_statuses %}<option value="{{ x }}"{% if (b.status if b else 'confirmed') == x %} selected{% endif %}>{{ t('trips.bstatus.' ~ x) }}</option>{% endfor %}</select></label>
+</div>
+<div class="tp-row2" data-for="flight train bus ferry">
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.provider_move') }}</span><input class="o-input" name="provider" maxlength="120" value="{{ b.provider if b else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.number') }}</span><input class="o-input" name="number" maxlength="40" value="{{ b.number if b else '' }}" placeholder="TP437" data-testid="{{ prefix }}number"></label>
+</div>
+<div class="tp-row2" data-for="flight">
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.from_code') }}</span><input class="o-input tp-code" name="from_code" maxlength="3" value="{{ b.from_code if b else '' }}" placeholder="ORY" autocapitalize="characters" data-airport="start" data-testid="{{ prefix }}from"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.to_code') }}</span><input class="o-input tp-code" name="to_code" maxlength="3" value="{{ b.to_code if b else '' }}" placeholder="LIS" autocapitalize="characters" data-airport="end" data-testid="{{ prefix }}to"></label>
+</div>
+<div class="tp-row2" data-for="train bus ferry car tour other">
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.from_place') }}</span><input class="o-input" name="from_place" maxlength="160" value="{{ b.from_place if b else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.to_place') }}</span><input class="o-input" name="to_place" maxlength="160" value="{{ b.to_place if b else '' }}"></label>
+</div>
+<label class="o-field" data-for="stay car tour ticket insurance other"><span class="o-label">{{ t('trips.bk.title') }}</span>
+  <input class="o-input" name="title" maxlength="160" value="{{ b.title if b else '' }}" placeholder="{{ t('trips.bk.title_ph') }}" data-testid="{{ prefix }}title"></label>
+<label class="o-field" data-for="stay car tour ticket insurance other"><span class="o-label">{{ t('trips.bk.provider') }}</span>
+  <input class="o-input" name="provider" maxlength="120" value="{{ b.provider if b else '' }}" disabled data-dup></label>
+<label class="o-field" data-for="stay car tour ticket other"><span class="o-label">{{ t('trips.bk.address') }}</span>
+  <input class="o-input" name="address" maxlength="300" value="{{ b.address if b else '' }}"></label>
+<fieldset class="tp-fieldset"><legend class="o-label"><span data-for="stay">{{ t('trips.bk.checkin') }}</span><span data-for="flight train bus ferry car tour ticket insurance other">{{ t('trips.bk.start') }}</span></legend>
+  <div class="tp-row3">
+    <input class="o-input" type="date" name="start_date" value="{{ tzm.day_of(b.start_local) if b else '' }}" aria-label="{{ t('trips.bk.date') }}" required data-testid="{{ prefix }}start-date">
+    <input class="o-input" type="time" name="start_time" value="{{ tzm.time_of(b.start_local) if b else '' }}" aria-label="{{ t('trips.bk.time') }}" data-testid="{{ prefix }}start-time">
+    <select class="o-select" name="start_tz" aria-label="{{ t('trips.bk.zone') }}" data-zone="start"><option value="">{{ t('trips.bk.zone_auto') }}</option>{% for z in zones %}<option value="{{ z }}"{% if b and b.start_tz == z %} selected{% endif %}>{{ z }}</option>{% endfor %}</select>
+  </div>
+</fieldset>
+<fieldset class="tp-fieldset"><legend class="o-label"><span data-for="stay">{{ t('trips.bk.checkout') }}</span><span data-for="flight train bus ferry car tour ticket insurance other">{{ t('trips.bk.end') }}</span></legend>
+  <div class="tp-row3">
+    <input class="o-input" type="date" name="end_date" value="{{ tzm.day_of(b.end_local) if b else '' }}" aria-label="{{ t('trips.bk.date') }}" data-testid="{{ prefix }}end-date">
+    <input class="o-input" type="time" name="end_time" value="{{ tzm.time_of(b.end_local) if b else '' }}" aria-label="{{ t('trips.bk.time') }}" data-testid="{{ prefix }}end-time">
+    <select class="o-select" name="end_tz" aria-label="{{ t('trips.bk.zone') }}" data-zone="end"><option value="">{{ t('trips.bk.zone_auto') }}</option>{% for z in zones %}<option value="{{ z }}"{% if b and b.end_tz == z %} selected{% endif %}>{{ z }}</option>{% endfor %}</select>
+  </div>
+  <p class="tp-hint">{{ t('trips.bk.local_hint') }}</p>
+</fieldset>
+<div class="tp-row3" data-for="flight train bus ferry">
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.terminal') }}</span><input class="o-input" name="terminal" maxlength="20" value="{{ b.terminal if b else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.seat') }}</span><input class="o-input" name="seat" maxlength="40" value="{{ b.seat if b else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.cabin') }}</span><input class="o-input" name="cabin" maxlength="40" value="{{ b.cabin if b else '' }}"></label>
+</div>
+<div class="tp-row3">
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.confirmation') }}</span><input class="o-input" name="confirmation" maxlength="60" value="{{ b.confirmation if b else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.cost') }}</span><input class="o-input" name="cost" inputmode="decimal" value="{{ tzm.major_text(b.cost, b.currency) if b and b.cost else '' }}" data-testid="{{ prefix }}cost"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.currency') }}</span>
+    <select class="o-select" name="currency">{% for c in currencies %}<option value="{{ c }}"{% if (b.currency if b else data.currency) == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+</div>
+<input type="hidden" name="paid_sent" value="1">
+<label class="o-check"><input type="checkbox" name="paid" value="1"{% if b and b.paid %} checked{% endif %}>{{ t('trips.bk.paid') }}</label>
+{% if data.travellers|length > 1 %}
+<fieldset class="tp-fieldset"><legend class="o-label">{{ t('trips.bk.travellers') }}</legend><input type="hidden" name="travellers_sent" value="1">
+  <div class="tp-checks">{% for x in data.travellers %}<label class="o-check"><input type="checkbox" name="travellers[]" value="{{ x.id }}"{% if b and x.id in b.traveller_ids %} checked{% endif %}>{{ x.name }}</label>{% endfor %}</div>
+  <p class="tp-hint">{{ t('trips.bk.travellers_hint') }}</p>
+</fieldset>
+{% endif %}
+<div class="tp-row2">
+  <label class="o-field"><span class="o-label">{{ t('trips.bk.phone') }}</span><input class="o-input" type="tel" name="phone" maxlength="60" value="{{ b.phone if b else '' }}"></label>
+  <label class="o-field"><span class="o-label">{{ t('trips.plan.url') }}</span><input class="o-input" type="url" name="url" maxlength="500" value="{{ b.url if b else '' }}" placeholder="https://"></label>
+</div>
+<label class="o-field"><span class="o-label">{{ t('trips.notes') }}</span><textarea class="o-input" name="notes" rows="2" maxlength="2000">{{ b.notes if b else '' }}</textarea></label>
+{%- endmacro %}

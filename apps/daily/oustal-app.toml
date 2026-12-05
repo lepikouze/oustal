@@ -1,0 +1,14 @@
+# Daily: the household's news reader. Feeds collected once for the household (RSS / Atom, GitHub releases),
+# stories ranked by code for each person, "À la une" twice a day with AI summaries made from the text read, a dense
+# list with a reader panel, Today card, morning summary headlines, palette, AI actions, "urgent" notifications.
+id = "daily"
+version = "1.1.1"
+core_api = ">=1.11,<2"
+name = { fr = "Daily", en = "Daily" }
+tagline = { fr = "Votre veille : l'essentiel du jour, résumé", en = "Your news: the day's essentials, summarised" }
+description = { fr = "Daily lit vos sources (flux RSS et Atom, nouvelles versions GitHub), regroupe les articles qui parlent du même sujet, trie selon vos centres d'intérêt et vous présente « À la une » matin et soir, avec un résumé de l'IA locale fait uniquement à partir du texte lu. Chacun ses sources ; un article n'est téléchargé et résumé qu'une fois pour la maison.", en = "Daily reads your sources (RSS and Atom feeds, GitHub releases), groups the articles about the same story, ranks them by your interests and shows \"À la une\" morning and evening, with a summary by the local AI made only from the text read. Everyone has their own sources; an article is fetched and summarised once for the household." }
+category = "information"
+icon = "newspaper"
+color = "#C25B3F"
+entrypoint = "daily:APP"
+provides = ["today", "day", "commands", "recents", "assistant", "search", "badge", "jobs", "notifications"]

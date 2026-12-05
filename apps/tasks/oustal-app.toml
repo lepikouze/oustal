@@ -1,0 +1,13 @@
+# Tasks & reminders: lists (shared with other accounts), plain-language quick add in French and English, repeats,
+# reminders delivered by the core (inbox + Telegram), Today card, "Needs you", morning summary, palette commands.
+id = "tasks"
+version = "1.5.0"
+core_api = ">=1.10,<2"
+name = { fr = "Tâches & rappels", en = "Tasks & reminders" }
+tagline = { fr = "Listes, échéances, répétitions et rappels", en = "Lists, due dates, repeats and reminders" }
+description = { fr = "Notez ce qu'il y a à faire comme vous le diriez (« appeler maman demain 18h », « poubelles tous les mardis »), rangez-le dans des listes que vous pouvez partager, et recevez un rappel au bon moment.", en = "Jot down what needs doing the way you'd say it (\"call mum tomorrow 6pm\", \"bins out every Tuesday\"), keep it in lists you can share, and get reminded at the right time." }
+category = "productivity"
+icon = "list-todo"
+color = "#DB4C3F"
+entrypoint = "tasks:APP"
+provides = ["today", "attention", "commands", "recents", "reminders", "assistant", "search", "badge"]

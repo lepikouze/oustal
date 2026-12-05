@@ -1,0 +1,15 @@
+# Calendar: day / week / month / schedule views, calendars per person with colours, repeating events, reminders through
+# the core, calendars shared with other accounts, two-way sync with CalDAV (iCloud too) and Google Calendar, read-only
+# ICS subscriptions, public holidays, a subscribe link for phones, Today and palette contributions.
+id = "calendar"
+version = "1.5.1"
+core_api = ">=1.11,<2"
+name = { fr = "Agenda", en = "Calendar" }
+tagline = { fr = "Jour, semaine, mois, planning ; partagé et synchronisé", en = "Day, week, month, schedule; shared and synced" }
+description = { fr = "Vos rendez-vous dans des agendas en couleur, avec répétitions et rappels, saisis comme vous les diriez (« dentiste jeudi 10h »). Partagez un agenda avec un autre compte et synchronisez-le avec Google, iCloud ou tout serveur CalDAV.", en = "Your appointments in colour-coded calendars, with repeats and reminders, typed the way you'd say them (\"dentist Thursday 10am\"). Share a calendar with another account and sync it with Google, iCloud or any CalDAV server." }
+category = "productivity"
+icon = "calendar"
+color = "#4F7FE0"
+entrypoint = "calendar:APP"
+libraries = ["icalendar", "dateutil", "holidays"]
+provides = ["today", "attention", "commands", "recents", "reminders", "assistant", "search", "jobs"]

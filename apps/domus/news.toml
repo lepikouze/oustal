@@ -1,0 +1,32 @@
+# What changed in Domus, for the people who use it (plain French and English, newest first).
+# The technical history for developers is in CHANGELOG.md.
+
+[[release]]
+version = "1.0.0"
+date = "2026-12-04"
+fr = [
+  "Nouvelle app Domus : l'inventaire de la maison. Un lieu (maison, appartement, résidence secondaire, cave, garage, box) a ses niveaux, ses pièces, ses rangements et ses équipements. Il est partagé en lecture et écriture avec l'autre compte, modifiable à tout moment.",
+  "Le plan se dessine sur ordinateur : une pièce s'ajoute par ses dimensions puis se retouche par ses coins (pièces en L comprises), sur une grille de 50 cm, au clavier comme à la souris. Un plan importé (photo ou PDF) se met sous le dessin et à l'échelle à partir d'une longueur connue. Sur le téléphone, le plan se consulte.",
+  "« Préremplir les pièces » : l'IA locale lit les noms des pièces et les surfaces écrites sur le plan importé ; vous cochez ce qu'il faut ajouter. Les formes restent à dessiner.",
+  "Chaque équipement a sa fiche : marque, modèle, numéro de série, achat, prix, garantie. « Lire une facture ou une étiquette » remplit la fiche, et Domus écarte une date, un montant ou un numéro qui n'est pas écrit tel quel sur le document.",
+  "Les papiers (factures, garanties, notices, diagnostics) se rangent avec l'équipement, la pièce ou le lieu, en PDF ou en photo, et s'ouvrent ou se téléchargent depuis Domus.",
+  "Les rangements fourre-tout (un carton, une étagère) se remplissent vite : une chose par ligne, ou « Photo du contenu » lue par l'IA. « Compléter la fiche » transforme une chose en équipement.",
+  "« Où est… ? » cherche dans tous vos lieux et répond avec le chemin : Cave › Étagère du fond › Carton 3.",
+  "L'entretien se planifie (chaudière, ramonage, VMC, détecteurs…) avec un rappel le jour venu et quelques jours avant. Les interventions et leurs factures restent dans l'historique. Sur demande, l'entretien s'affiche dans l'Agenda et « Créer une tâche » l'envoie dans Tâches.",
+  "Une garantie prévient 30 jours avant sa fin. Aujourd'hui montre les trois prochaines échéances de la maison, seulement quand il y en a une dans les 30 jours.",
+  "« Ce qu'il y a déjà là-bas » : les vêtements laissés dans un autre logement, par type, couleur et style, pour savoir quoi ne pas emporter.",
+  "Export CSV de l'inventaire, étiquettes communes, palette Ctrl K (« où est la perceuse »), et l'assistant comme Hermes peuvent tout faire dans Domus, chaque changement s'annule d'un clic.",
+]
+en = [
+  "New Domus app: the inventory of your home. A place (house, flat, second home, cellar, garage, storage unit) has its levels, rooms, storage spots and equipment. It is shared read and write with the other account, which you can change at any time.",
+  "The plan is drawn on a computer: a room is added from its dimensions, then reshaped by its corners (L-shaped rooms too), on a 50 cm grid, with the keyboard or the mouse. An imported plan (photo or PDF) goes under the drawing and is scaled from a known length. On a phone, the plan is there to look at.",
+  "“Prefill the rooms”: the local AI reads the room names and the areas written on the imported plan; you tick what to add. The shapes are still yours to draw.",
+  "Each piece of equipment has its record: brand, model, serial number, purchase, price, warranty. “Read an invoice or a label” fills the record, and Domus leaves out a date, an amount or a number not written as such on the document.",
+  "Papers (invoices, warranties, manuals, surveys) are kept with the equipment, the room or the place, as PDF or photos, and open or download from Domus.",
+  "Catch-all storage (a box, a shelf) fills quickly: one thing per line, or a “Photo of the contents” read by the AI. “Complete the record” turns a thing into equipment.",
+  "“Where is…?” searches all your places and answers with the path: Cellar › Back shelf › Box 3.",
+  "Upkeep is planned (boiler, chimney, ventilation, smoke alarms…) with a reminder on the day and a few days before. Repairs and their invoices stay in the history. If you want, upkeep shows in the Calendar, and “Create a task” sends it to Tasks.",
+  "A warranty warns you 30 days before it ends. Today shows the next three deadlines of the home, only when one falls within 30 days.",
+  "“What's already there”: the clothes left in another home, by type, colour and style, so you know what not to pack.",
+  "CSV export of the inventory, shared tags, the Ctrl K palette (“where is the drill”), and both the assistant and Hermes can do everything in Domus; every change can be undone in one click.",
+]

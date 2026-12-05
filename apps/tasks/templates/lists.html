@@ -1,0 +1,89 @@
+{% extends "@tasks/_base.html" %}
+{% from "@tasks/_macros.html" import rows_card, quick_add, list_icon, list_chip with context %}
+{% block tasks %}
+<div class="tk-page tk-page--wide">
+<div class="tk-lists{% if index_only %} is-index{% endif %}">
+  <nav class="tk-index" aria-label="{{ t('tasks.tab.lists') }}">
+    <form class="o-input-search tk-search" method="get" action="{{ app_base }}/lists" role="search">
+      {{ icon('search', 16) }}<input class="o-input" type="search" name="q" value="{{ view.query if mode == 'search' else '' }}" placeholder="{{ t('tasks.search.placeholder') }}" aria-label="{{ t('tasks.search.placeholder') }}">
+    </form>
+    <div class="tk-index-group" data-region="index-smart" id="index-smart">
+      <a class="tk-index-row{% if mode == 'high' %} is-current{% endif %}" href="{{ app_base }}/lists/high"><span class="tk-lico tk-red">{{ icon('flag', 16) }}</span><span class="tk-grow">{{ t('tasks.high') }}</span>{% if index.high_count %}<span class="tk-count">{{ index.high_count }}</span>{% endif %}</a>
+      <a class="tk-index-row{% if mode == 'done' %} is-current{% endif %}" href="{{ app_base }}/lists/done"><span class="tk-lico tk-green">{{ icon('check-check', 16) }}</span><span class="tk-grow">{{ t('tasks.completed') }}</span></a>
+    </div>
+    <div class="tk-index-label"><span>{{ t('tasks.my_lists') }}</span><button type="button" class="tk-iconbtn" data-dialog="tk-list-new" aria-label="{{ t('tasks.list.new') }}" title="{{ t('tasks.list.new') }}">{{ icon('list-plus', 16) }}</button></div>
+    <div class="tk-index-group" data-region="index-lists" id="index-lists" data-sortable-lists="{{ app_base }}/lists/order">
+      {% for l in index.lists %}
+      <a class="tk-index-row{% if mode == 'list' and view.list.id == l.id %} is-current{% endif %}" href="{{ app_base }}/lists/{{ l.id }}" data-id="{{ l.id }}"{% if not l.is_inbox %} draggable="true"{% endif %}>
+        {{ list_icon(l) }}<span class="tk-grow tk-ellipsis">{{ l.name }}</span>
+        {% if l.shared %}<span class="tk-shared" title="{{ t('tasks.list.shared_by', name=l.owner_name) if not l.is_owner else t('tasks.list.shared') }}">{{ icon('users', 14) }}</span>{% endif %}
+        {% if l.open_count %}<span class="tk-count">{{ l.open_count }}</span>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+
+  <section class="tk-detail">
+  {% if mode == 'list' %}
+    {% set l = view.list %}
+    <a class="tk-back" href="{{ app_base }}/lists">{{ icon('arrow-left', 16) }}{{ t('tasks.tab.lists') }}</a>
+    <header class="tk-detail-head">
+      <h1 class="tk-h1">{{ list_icon(l, 20) }}<span class="tk-ellipsis">{{ l.name }}</span></h1>
+      {% if not l.is_inbox %}{% set lbl = t('tasks.list.edit') if l.is_owner else t('tasks.list.shared_by', name=l.owner_name) %}<button type="button" class="tk-iconbtn" data-dialog="tk-list-edit" aria-label="{{ lbl }}" title="{{ lbl }}">{{ icon('pencil' if l.is_owner else 'users', 16) }}</button>{% endif %}
+    </header>
+    {% if l.shared %}<p class="tk-sharedline">{{ icon('users', 14) }}{% if l.is_owner %}{{ t('tasks.list.shared_with', names=l.member_names|join(', ')) }}{% else %}{{ t('tasks.list.shared_by', name=l.owner_name) }}{% if not l.can_edit %} · <span class="tk-ro-badge" data-readonly>{{ icon('eye', 13) }}{{ t('share.role.read') }}</span>{% endif %}{% endif %}</p>{% endif %}
+    {% if l.can_edit %}<div class="tk-quick-wrap">{{ quick_add(t('tasks.quick.list', name=l.name), here, l.id) }}</div>{% endif %}
+    <div class="tk-detail-rows" data-region="rows" id="list-rows">
+    {% if view.open %}{{ rows_card(view.open, here, 'list', app_base ~ '/lists/' ~ l.id ~ '/order' if l.can_edit else '') }}
+    {% elif view.done %}<div class="tk-empty">{{ icon('check-check', 22) }}<div class="tk-empty-title">{{ t('tasks.empty.list_done') }}</div></div>
+    {% else %}<div class="tk-empty">{{ icon('list', 22) }}<div class="tk-empty-title">{{ t('tasks.empty.list') }}</div><p>{{ t('tasks.empty.list_desc') }}</p></div>{% endif %}
+    {% if view.done %}
+    <details class="tk-fold">
+      <summary>{{ icon('chevron-right', 14, 'tk-fold-i') }}<span class="tk-grow">{{ t('tasks.completed_n', n=view.done|length) }}</span></summary>
+      {% if l.can_edit %}<form method="post" action="{{ app_base }}/lists/{{ l.id }}/clear" class="tk-clear" data-action-form><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}"><button type="submit" class="o-btn o-btn--ghost o-btn--sm">{{ t('tasks.clear') }}</button></form>{% endif %}
+      {{ rows_card(view.done, here) }}
+    </details>
+    {% endif %}
+    </div>
+  {% elif mode == 'high' %}
+    <a class="tk-back" href="{{ app_base }}/lists">{{ icon('arrow-left', 16) }}{{ t('tasks.tab.lists') }}</a>
+    <header class="tk-detail-head"><h1 class="tk-h1"><span class="tk-lico tk-red">{{ icon('flag', 20) }}</span>{{ t('tasks.high') }}</h1></header>
+    <div class="tk-detail-rows" data-region="rows" id="list-rows">
+    {% if view.rows %}{{ rows_card(view.rows, here) }}{% else %}<div class="tk-empty">{{ icon('flag', 22) }}<div class="tk-empty-title">{{ t('tasks.empty.high') }}</div><p>{{ t('tasks.empty.high_desc') }}</p></div>{% endif %}
+    </div>
+  {% elif mode == 'done' %}
+    <a class="tk-back" href="{{ app_base }}/lists">{{ icon('arrow-left', 16) }}{{ t('tasks.tab.lists') }}</a>
+    <header class="tk-detail-head"><h1 class="tk-h1"><span class="tk-lico tk-green">{{ icon('check-check', 20) }}</span>{{ t('tasks.completed') }}</h1></header>
+    <div class="tk-detail-rows" data-region="rows" id="list-rows">
+    <p class="tk-sub">{{ t('tasks.completed_sub', week=view.week, all=view.all) }}</p>
+    {% for g in view.groups %}
+    <section class="tk-section">
+      <div class="tk-section-head"><h2 class="tk-h2">{{ g.label }}</h2><span class="tk-hintr">{{ g.rows|length }}</span></div>
+      <div class="tk-card">
+        {% for r in g.rows %}
+        <div class="tk-row tk-row--log">
+          <span class="tk-logcheck">{{ icon('check', 16) }}</span>
+          <span class="tk-row-main"><span class="tk-title">{{ r.title }}</span>{% if r.list %}<span class="tk-meta">{{ list_chip(r.list) }}</span>{% endif %}</span>
+          <span class="tk-hintr">{{ r.time }}</span>
+          {% if r.reopen and r.can_edit %}<form method="post" action="{{ app_base }}/t/{{ r.task_id }}/toggle" data-action-form><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}"><button type="submit" class="tk-iconbtn" aria-label="{{ t('tasks.put_back', title=r.title) }}" title="{{ t('tasks.put_back', title=r.title) }}">{{ icon('rotate-ccw', 16) }}</button></form>
+          {% elif r.exists %}<a class="tk-iconbtn" href="{{ app_base }}/t/{{ r.task_id }}" data-open-task="{{ r.task_id }}" aria-label="{{ t('action.open') }}">{{ icon('chevron-right', 16) }}</a>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% else %}
+    <div class="tk-empty">{{ icon('check-check', 22) }}<div class="tk-empty-title">{{ t('tasks.empty.completed') }}</div><p>{{ t('tasks.empty.completed_desc') }}</p></div>
+    {% endfor %}
+    </div>
+  {% elif mode == 'search' %}
+    <header class="tk-detail-head"><h1 class="tk-h1">{{ icon('search', 20) }}{{ view.query }}</h1></header>
+    <div class="tk-detail-rows" data-region="rows" id="list-rows">
+    <p class="tk-sub">{{ t('tasks.search.matches', n=view.rows|length) if view.rows else t('tasks.search.none') }}</p>
+    {% if view.rows %}{{ rows_card(view.rows, here) }}{% endif %}
+    </div>
+  {% endif %}
+  </section>
+</div>
+</div>
+{% include "@tasks/_list_dialog.html" %}
+{% endblock %}

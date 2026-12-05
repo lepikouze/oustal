@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+  <title>Le Quotidien du Homelab</title>
+  <link>https://news.example.org/</link>
+  <description>Fixture</description>
+  <item>
+    <title>Proxmox VE 9.2 sort avec un nouveau gestionnaire de stockage</title>
+    <link>https://news.example.org/proxmox-9-2?utm_source=rss&amp;utm_medium=feed</link>
+    <guid isPermaLink="false">pve-92</guid>
+    <pubDate>Sun, 29 Nov 2026 08:00:00 +0100</pubDate>
+    <dc:creator>Alice</dc:creator>
+    <description><![CDATA[<p>La nouvelle version de <b>Proxmox</b> apporte un gestionnaire de stockage.</p>]]></description>
+  </item>
+  <item>
+    <title>Docker Compose: des profils plus simples</title>
+    <link>https://news.example.org/compose-profiles</link>
+    <pubDate>Sun, 29 Nov 2026 07:30:00 +0100</pubDate>
+    <description>Compose simplifie les profils &amp; les dépendances.</description>
+    <content:encoded><![CDATA[<p>Un long texte sur Compose.</p><script>alert("feed")</script>]]></content:encoded>
+  </item>
+  <item>
+    <title>Horoscope de la semaine pour les serveurs</title>
+    <link>https://news.example.org/horoscope</link>
+    <pubDate>Sun, 29 Nov 2026 06:00:00 +0100</pubDate>
+    <description>Sans intérêt.</description>
+  </item>
+</channel>
+</rss>

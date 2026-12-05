@@ -1,0 +1,26 @@
+{# Pieces cloned by assistant.js while an answer streams (no HTML built from strings), and its texts. #}
+<div id="o-chat-texts" hidden
+  data-err="{{ t('chat.err.failed') }}" data-copied="{{ t('chat.copied') }}" data-new-title="{{ t('nav.new_chat') }}"
+  data-confirm-yes="{{ t('chat.confirm.yes') }}" data-confirm-no="{{ t('chat.confirm.no') }}" data-confirm-hint="{{ t('chat.confirm.hint') }}"
+  data-queue="{{ t('chat.queue.position') }}" data-queue-next="{{ t('chat.queue.next') }}" data-waiting="{{ t('chat.waiting') }}"
+  data-thinking="{{ t('chat.thinking') }}" data-writing="{{ t('chat.writing') }}" data-tool-done="{{ t('chat.tool.done') }}" data-tool-denied="{{ t('chat.tool.denied') }}"
+  data-tool-failed="{{ t('chat.tool.failed') }}" data-tool-running="{{ t('chat.tool.running') }}" data-tool-confirm="{{ t('chat.tool.confirm') }}"
+  data-save-resend="{{ t('chat.edit.send') }}" data-cancel="{{ t('action.cancel') }}" data-elapsed="{{ t('chat.elapsed') }}"
+  data-slash-none="{{ t('chat.slash.none') }}" data-slash-nothing="{{ t('chat.slash.nothing') }}" data-slash-head="{{ t('chat.slash.title') }}"
+  data-slash-runs="{{ t('chat.slash.runs') }}" data-slash-foot="{{ t('chat.slash.foot') }}" data-confirm-run="{{ t('chat.slash.confirm') }}"></div>
+<template id="o-tpl-ai">
+  <article class="o-msg o-msg--ai is-live" data-role="assistant">
+    <div class="o-msg-head"><span class="o-msg-avatar">{{ icon('sparkles', 14) }}</span><span class="o-msg-name">Oustal</span></div>
+    <ul class="o-tool-list o-tool-list--live" hidden></ul>
+    <div class="o-md" data-md></div>
+    <div class="o-live-status"><span class="o-dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-live-text>{{ t('chat.thinking') }}</span></div>
+  </article>
+</template>
+<template id="o-tpl-user"><article class="o-msg o-msg--user" data-role="user"><div class="o-msg-bubble"></div></article></template>
+<template id="o-icon-tool-done">{{ icon('check', 14) }}</template>
+<template id="o-icon-tool-error">{{ icon('triangle-alert', 14) }}</template>
+<template id="o-icon-tool-denied">{{ icon('ban', 14) }}</template>
+<template id="o-icon-tool-running">{{ icon('loader-circle', 14) }}</template>
+<template id="o-icon-tool-confirm">{{ icon('shield-alert', 14) }}</template>
+<template id="o-icon-slash-prompt">{{ icon('file-text', 14) }}</template>
+<template id="o-icon-slash-command">{{ icon('zap', 14) }}</template>

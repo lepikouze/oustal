@@ -1,0 +1,89 @@
+{% extends "@meals/_base.html" %}
+{% from "@meals/_macros.html" import csrf_field with context %}
+{% from "partials/ui.html" import empty with context %}
+{% block meals %}
+<div class="ml-page ml-shop">
+  <div class="ml-shop-head">
+    <div>
+      <h1 class="ml-title ml-title--sm">{{ t('meals.tab.shopping') }}</h1>
+      <p class="ml-muted" data-shop-count>{{ t('meals.shop.left', n=data.left) }}{% if data.checked %} · {{ t('meals.shop.checked_n', n=data.checked) }}{% endif %}</p>
+    </div>
+    <div class="ml-shop-actions">
+      <button type="button" class="o-btn o-btn--sm" data-dialog="ml-from-dlg">{{ icon('list-plus', 14) }}{{ t('meals.shop.from') }}</button>
+      <form method="post" action="{{ app_base }}/shopping/clear-checked" data-fetch>{{ csrf_field() }}
+        <button class="o-btn o-btn--sm" type="submit" data-action="clear-checked"{% if not data.checked %} disabled{% endif %}>{{ icon('eraser', 14) }}{{ t('meals.shop.clear') }}</button></form>
+      {% if can_notes %}<form method="post" action="{{ app_base }}/shopping/to-notes" data-fetch>{{ csrf_field() }}
+        <button class="o-btn o-btn--sm" type="submit" data-action="to-notes"{% if not data.left %} disabled{% endif %}>{{ icon('send', 14) }}{{ t('meals.shop.to_notes') }}</button></form>{% endif %}
+    </div>
+  </div>
+
+  <form class="ml-shop-add" method="post" action="{{ app_base }}/shopping/add" data-fetch>
+    {{ csrf_field() }}
+    {{ icon('plus', 16) }}<input class="ml-shop-input" name="text" maxlength="600" required placeholder="{{ t('meals.shop.add_ph') }}" aria-label="{{ t('meals.shop.add') }}" autocomplete="off">
+    <button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('meals.add') }}</button>
+  </form>
+
+  {% if data.groups %}
+  <div class="ml-aisles">
+    {% for g in data.groups %}
+    <section class="ml-aisle" data-aisle="{{ g.aisle }}">
+      <h2 class="ml-aisle-h">{{ g.label }} <span class="ml-muted">{{ g["items"]|length }}</span></h2>
+      <ul class="ml-items">
+        {% for i in g["items"] %}
+        <li class="ml-item{% if i.checked %} is-checked{% endif %}" data-item="{{ i.id }}">
+          <form method="post" action="{{ app_base }}/shopping/{{ i.id }}/check" class="ml-item-check" data-check-form>
+            {{ csrf_field() }}<input type="hidden" name="checked" value="{{ '0' if i.checked else '1' }}">
+            <button type="submit" class="ml-tick{% if i.checked %} is-on{% endif %}" role="checkbox" aria-checked="{{ 'true' if i.checked else 'false' }}" aria-label="{{ i.text }}">{{ icon('check', 14) }}</button>
+          </form>
+          <div class="ml-item-text">
+            <span class="ml-item-main">{% if i.qty_text %}<strong class="ml-qty">{{ i.qty_text }}</strong> {% endif %}{{ i.food }}{% if i.note %} <span class="ml-ing-note">{{ i.note }}</span>{% endif %}</span>
+            {% if i.sources %}<span class="ml-item-src">{{ i.sources|join(' · ') }}</span>{% endif %}
+          </div>
+          <button type="button" class="ml-iconbtn" popovertarget="ml-item-menu-{{ i.id }}" aria-label="{{ t('meals.more') }}" title="{{ t('meals.more') }}">{{ icon('ellipsis', 16) }}</button>
+          <div id="ml-item-menu-{{ i.id }}" popover class="o-menu ml-item-menu" data-placement="bottom-end">
+            <form method="post" action="{{ app_base }}/shopping/{{ i.id }}/aisle" data-fetch class="ml-aisle-form">{{ csrf_field() }}
+              <label class="o-menu-label" for="ml-aisle-{{ i.id }}">{{ t('meals.shop.move_to') }}</label>
+              <select class="o-select o-select--sm" name="aisle" id="ml-aisle-{{ i.id }}" data-autosubmit>{% for a, label in data.aisles %}<option value="{{ a }}"{% if a == i.aisle %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+              <button class="o-btn o-btn--sm ml-nojs" type="submit">{{ t('meals.save') }}</button>
+            </form>
+            <div class="o-menu-sep"></div>
+            <form method="post" action="{{ app_base }}/shopping/{{ i.id }}/delete" data-fetch>{{ csrf_field() }}
+              <button class="o-menu-row o-menu-row--danger" type="submit">{{ icon('trash-2', 16) }}{{ t('meals.delete') }}</button></form>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  {% else %}
+  {% call empty('shopping-basket', t('meals.shop.empty'), t('meals.shop.empty_desc')) %}{% endcall %}
+  {% endif %}
+</div>
+
+<dialog id="ml-from-dlg" class="o-dialog ml-dialog ml-dialog--wide" aria-labelledby="ml-from-title">
+  <div class="o-dialog-head"><div class="o-dialog-title" id="ml-from-title">{{ t('meals.shop.from') }}</div>
+    <button type="button" class="o-dialog-close" data-close aria-label="{{ t('action.close') }}">{{ icon('x', 16) }}</button></div>
+  <div class="o-dialog-body">
+    <h3 class="ml-h3">{{ t('meals.shop.from_week') }}</h3>
+    <div class="ml-weeks">
+      {% for w in weeks %}
+      <form method="post" action="{{ app_base }}/shopping/from-plan" data-fetch>{{ csrf_field() }}<input type="hidden" name="w" value="{{ w.iso }}">
+        <button class="ml-weekbtn" type="submit"{% if not w.n %} disabled{% endif %} data-week-btn="{{ w.iso }}">{{ icon('calendar-days', 16) }}<span><strong>{{ w.label }}</strong><span class="ml-muted">{{ t('meals.shop.week_recipes', n=w.n) }}</span></span></button>
+      </form>
+      {% endfor %}
+    </div>
+    <h3 class="ml-h3">{{ t('meals.shop.from_recipes') }}</h3>
+    <form method="post" action="{{ app_base }}/shopping/from-recipes" data-fetch>
+      {{ csrf_field() }}
+      <input class="o-input o-input--sm" type="search" placeholder="{{ t('meals.search') }}" data-filter-pick aria-label="{{ t('meals.search') }}">
+      <ul class="ml-pick">
+        {% for r in recipes %}<li class="ml-pick-row" data-name="{{ r.title|lower }}"><label class="ml-check"><input type="checkbox" name="recipes[]" value="{{ r.id }}"><span class="ml-ellipsis">{{ r.title }}</span></label>
+          <input class="o-input o-input--sm ml-num" type="number" name="servings_{{ r.id }}" min="1" max="100" value="{{ r.servings }}" aria-label="{{ t('meals.servings') }}"></li>
+        {% else %}<li class="ml-muted">{{ t('meals.plan.no_recipes') }}</li>{% endfor %}
+      </ul>
+      <div class="ml-row-end"><button class="o-btn o-btn--primary" type="submit">{{ t('meals.shop.add_recipes') }}</button></div>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "@daily/_base.html" %}
+{% from "@daily/_macros.html" import row with context %}
+{% block daily %}
+<div class="dl-app dl-app--front">
+  <section class="dl-list" id="dl-list" aria-label="{{ t('daily.tab.saved') }}">
+    <p class="dl-intro dl-muted">{{ t('daily.saved.intro') }}</p>
+    {% for r in rows %}{{ row(r, '/saved') }}{% else %}
+    <div class="o-empty dl-empty">{{ icon('star', 28) }}<p>{{ t('daily.saved.empty') }}</p></div>
+    {% endfor %}
+  </section>
+  <aside class="dl-reader" id="dl-reader" aria-label="{{ t('daily.reader.label') }}">{% include "@daily/_reader_empty.html" %}</aside>
+</div>
+{% endblock %}

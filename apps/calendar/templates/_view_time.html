@@ -1,0 +1,45 @@
+{#- Day and week: a row of 15 minutes per grid line (gs-/ge- classes), overlapping events side by side (gc-/gce-),
+    the all-day row on top, the "now" line on today. -#}
+{% from "@calendar/_macros.html" import chip with context %}
+{% set g = cv.grid %}
+<div class="cal-tg cal-tg--{{ g.days|length }}" data-grid data-now-row="{{ g.now_row }}">
+  <div class="cal-tg-head">
+    <div class="cal-tg-gutter">{% if g.tz2 %}<span class="cal-tz2">{{ g.tz2 }}</span>{% endif %}</div>
+    {% for d in g.days %}
+    <a class="cal-tg-dayhead{% if d.is_today %} is-today{% endif %}" href="{{ app_base }}/?view=day&d={{ d.iso }}">
+      <span class="cal-tg-wd">{{ d.weekday }}</span><span class="cal-tg-num">{{ d.date.day }}</span></a>
+    {% endfor %}
+  </div>
+  <div class="cal-tg-allday">
+    <div class="cal-tg-gutter cal-tg-alllabel">{{ t('cal.all_day_short') }}</div>
+    {% for d in g.days %}
+    <div class="cal-tg-allcell" data-day="{{ d.iso }}" data-drop-day>
+      {% for it in d.allday %}{{ chip(it) }}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="cal-tg-scroll" data-scroll>
+    <div class="cal-tg-body">
+      <div class="cal-tg-hours" aria-hidden="true">
+        {% for h in g.hours %}<span class="cal-tg-hour gs-{{ h.row }}">{% if not loop.first %}{{ h.label }}{% if h.label2 %}<em>{{ h.label2 }}</em>{% endif %}{% endif %}</span>{% endfor %}
+      </div>
+      {% for d in g.days %}
+      <div class="cal-tg-col{% if d.is_today %} is-today{% endif %}{% if d.past %} is-past{% endif %}" data-day="{{ d.iso }}" data-col>
+        {% for s in d.segs %}
+        {% if s.kind == 'task' %}
+        <a class="cal-ev cal-ev--task gs-{{ s.r0 }} ge-{{ s.r1 }} gc-{{ s.c0 }} gce-{{ s.c1 }}{% if s.done %} is-done{% endif %}" href="{{ s.link }}" title="{{ s.time }} {{ s.title }}"><span class="cal-taskdot" aria-hidden="true"></span><span class="cal-ev-title">{{ s.title }}</span></a>
+        {% else %}
+        <a class="cal-ev {{ s.color }} {{ s.label_class }}{% if s.label_class %} has-label{% endif %} gs-{{ s.r0 }} ge-{{ s.r1 }} gc-{{ s.c0 }} gce-{{ s.c1 }}{% if s.short %} is-short{% endif %}{% if s.busy %} is-busy{% endif %}{% if s.cont_top %} cont-t{% endif %}{% if s.cont_bottom %} cont-b{% endif %}"
+           href="{{ app_base }}{{ s.link }}" data-event="{{ s.id }}" data-occ="{{ s.stamp }}" data-recurring="{{ '1' if s.recurring else '' }}" data-start="{{ s.start_iso }}" data-end="{{ s.end_iso }}"{% if s.can_edit and not s.cont_top and not s.cont_bottom %} data-movable{% endif %}>
+          <span class="cal-ev-title">{{ s.title }}</span>
+          <span class="cal-ev-time">{{ s.time }} – {{ s.until }}{% if s.location and not s.short %} · {{ s.location }}{% endif %}</span>
+          {% if s.can_edit and not s.cont_bottom %}<span class="cal-ev-resize" data-resize aria-hidden="true"></span>{% endif %}
+        </a>
+        {% endif %}
+        {% endfor %}
+        {% if d.is_today %}<div class="cal-now gs-{{ g.now_row }}" data-now title="{{ g.now_label }}"><span></span></div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>

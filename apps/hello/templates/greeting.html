@@ -1,0 +1,11 @@
+{% extends "app_shell.html" %}
+{% block app_content %}
+<div class="o-page o-page--narrow">
+  <section class="o-panel" data-greeting="{{ g.id }}">
+    <div class="o-panel-head">{{ icon(moods.get(g.mood, 'hand'), 16) }}{{ g.text }}</div>
+    <div class="o-panel-body">
+      <p class="o-help">{{ ago(g.created_at) }}{% if g.due_on %} · {{ t('hello.planned', date=g.due_on, time=g.due_time) }}{% endif %}{% if g.done_at %} · {{ t('hello.said') }}{% endif %}</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

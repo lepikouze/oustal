@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import topbar, csrf_field, avatar, pw_rules, model_options with context %}
+{% block title %}{{ t('account.title') }} · Oustal{% endblock %}
+{% block main %}
+{{ topbar(t('account.title'), t('account.sub')) }}
+<div class="o-settings">
+  <nav class="o-settings-rail" data-spy aria-label="{{ t('account.title') }}">
+    <a href="#profile" class="is-current">{{ icon('user', 16) }}{{ t('account.profile') }}</a>
+    <a href="#preferences">{{ icon('sliders-horizontal', 16) }}{{ t('account.preferences') }}</a>
+    <a href="#connected">{{ icon('link', 16) }}{{ t('account.connected') }}</a>
+    <a href="#hermes">{{ icon('plug', 16) }}{{ t('mcp.nav') }}</a>
+    <a href="#notifications">{{ icon('bell', 16) }}{{ t('account.notifications') }}</a>
+    <a href="#morning">{{ icon('sunrise', 16) }}{{ t('morning.title') }}</a>
+    <a href="#security">{{ icon('shield-check', 16) }}{{ t('account.security') }}</a>
+    <a href="#activity">{{ icon('activity', 16) }}{{ t('account.activity') }}</a>
+  </nav>
+  <div class="o-settings-main">
+
+    <section class="o-panel" id="profile">
+      <div class="o-panel-head">{{ icon('user', 16) }}{{ t('account.profile') }}</div>
+      <form method="post" action="/account/profile">
+        {{ csrf_field() }}
+        <div class="o-panel-body">
+          <div class="o-row-split">
+            <div class="o-person">{{ avatar(user, 'o-avatar--lg') }}
+              <div><div class="o-h2">{{ user.name }}</div><div class="o-help">@{{ user.username }} · {{ t('role.' ~ user.role) }}{% if user.oidc_sub %} · {{ t('account.sso_linked') }}{% endif %}</div></div></div>
+          </div>
+          <div class="o-grid2">
+            <label class="o-field"><span class="o-label">{{ t('field.display_name') }}</span><input class="o-input" name="display_name" value="{{ user.display_name }}" maxlength="80" placeholder="{{ user.username }}"><span class="o-help">{{ t('account.display_name.help') }}</span></label>
+            <label class="o-field"><span class="o-label">{{ t('field.email') }}</span><input class="o-input" type="email" name="email" value="{{ user.email }}"><span class="o-help">{{ t('account.email.help') }}</span></label>
+          </div>
+          <div class="o-field">
+            <span class="o-label">{{ t('account.color') }}</span>
+            <div class="o-swatches">
+              <label class="o-swatch o-swatch--auto"><input type="radio" name="avatar_color" value=""{% if not user.avatar_color %} checked{% endif %}><span class="o-av-{{ colors[user.id % colors|length]|lower|replace('#','') }}">{{ t('account.color.auto') }}</span></label>
+              {% for c in colors %}<label class="o-swatch" title="{{ c }}"><input type="radio" name="avatar_color" value="{{ c }}"{% if user.avatar_color == c %} checked{% endif %} aria-label="{{ c }}"><span class="o-av-{{ c|lower|replace('#','') }}"></span></label>{% endfor %}
+            </div>
+          </div>
+        </div>
+        <div class="o-panel-foot"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('action.save') }}</button></div>
+      </form>
+    </section>
+
+    <section class="o-panel" id="preferences">
+      <div class="o-panel-head">{{ icon('sliders-horizontal', 16) }}{{ t('account.preferences') }}</div>
+      <form method="post" action="/account/preferences">
+        {{ csrf_field() }}
+        <div class="o-panel-body">
+          <div class="o-grid2">
+            <label class="o-field"><span class="o-label">{{ t('account.lang') }}</span>
+              <select class="o-select" name="lang">
+                <option value=""{% if not user.lang %} selected{% endif %}>{{ t('account.lang.auto') }}</option>
+                {% for code, name in langs.items() %}<option value="{{ code }}"{% if user.lang == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+              </select></label>
+            <label class="o-field"><span class="o-label">{{ t('theme.label') }}</span>
+              <select class="o-select" name="theme">
+                {% for th in ['system', 'light', 'dark'] %}<option value="{{ th }}"{% if theme == th %} selected{% endif %}>{{ t('theme.' ~ th) }}</option>{% endfor %}
+              </select></label>
+            <label class="o-field"><span class="o-label">{{ t('account.timezone') }}</span>
+              <select class="o-select" name="timezone">
+                {% for z in timezones %}<option value="{{ z }}"{% if z == tz %} selected{% endif %}>{{ z }}</option>{% endfor %}
+              </select></label>
+            <label class="o-field"><span class="o-label">{{ t('account.default_model') }}</span>
+              <select class="o-select" name="default_model"{% if not choices %} disabled{% endif %}>
+                {% if choices %}{{ model_options(choices, default_model, suffix=True) }}{% else %}<option>{{ t('account.default_model.none') }}</option>{% endif %}
+              </select>
+              <span class="o-help">{{ t('account.default_model.help') }}</span></label>
+          </div>
+        </div>
+        <div class="o-panel-foot"><button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('action.save') }}</button></div>
+      </form>
+    </section>
+
+    <section class="o-panel" id="connected">
+      <div class="o-panel-head">{{ icon('link', 16) }}{{ t('account.connected') }}</div>
+      <div class="o-panel-body">
+        <p class="o-help">{{ t('account.connected.help') }}</p>
+        <div class="o-connected">
+          <div class="o-connected-item"><span class="o-connected-icon">{{ icon('bot', 16) }}</span>
+            <div class="o-grow-min"><div class="o-row-title">Hermes</div>
+              <div class="o-row-sub">{% if hermes.url %}{{ t('account.hermes.on', url=hermes.url) }}{% else %}{{ t('account.hermes.off') }}{% endif %}</div></div></div>
+          {% for app_id, app_name, a in connected %}
+          <a class="o-connected-item o-connected-item--link" href="{{ a.link }}" data-connected="{{ app_id }}" data-connected-kind="{{ a.kind|lower }}">
+            <span class="o-connected-icon">{{ icon(a.icon or 'link', 16) }}</span>
+            <div class="o-grow-min"><div class="o-row-title">{{ a.title }}</div>
+              <div class="o-row-sub">{{ app_name }}{% if a.kind %} · {{ a.kind }}{% endif %}{% if a.detail %} · {{ a.detail }}{% endif %}{% if a.last_sync %} · {{ t('account.connected.synced', when=ago(a.last_sync)) }}{% endif %}</div></div>
+            <span class="o-chip o-chip--{{ 'ok' if a.status == 'ok' else 'danger' if a.status == 'error' else 'warn' }}" data-status="{{ a.status }}">{{ t('account.connected.status.' ~ (a.status if a.status in ('ok', 'error', 'warn') else 'warn')) }}</span>
+            {{ icon('chevron-right', 16) }}</a>
+          {% endfor %}
+          {% if not connected %}<p class="o-help" data-connected-none>{{ t('account.connected.none') }}</p>{% endif %}
+          <div class="o-connected-item" data-connected="immich"><span class="o-connected-icon">{{ icon('image', 16) }}</span>
+            <div class="o-grow-min"><div class="o-row-title">Immich</div><div class="o-row-sub">{{ t('placeholder.lot', lot=6) }}</div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="o-panel" id="hermes">
+      <div class="o-panel-head">{{ icon('plug', 16) }}{{ t('mcp.title') }}</div>
+      <div class="o-panel-body">
+        <p class="o-help">{{ t('mcp.help') }}</p>
+        <div class="o-field"><span class="o-label">{{ t('mcp.url') }}</span><code class="o-codebox" data-mcp-url>{{ mcp_url }}</code></div>
+        {% if new_token %}
+        <div class="o-callout o-callout--ok" role="status">{{ icon('key-round', 16) }}<span class="o-grow"><strong>{{ t('mcp.new_token') }}</strong><code class="o-codebox o-mono" data-new-token>{{ new_token }}</code></span></div>
+        {% endif %}
+        {% if mcp_tokens %}
+        <div class="o-list" data-mcp-tokens>
+          {% for tk in mcp_tokens %}
+          <div class="o-row{% if tk.revoked_at %} is-off{% endif %}" data-token="{{ tk.id }}">
+            <div class="o-row-main"><div class="o-row-title">{{ tk.name }} <span class="o-muted o-mono o-small">{{ tk.prefix }}…</span></div>
+              <div class="o-row-sub">{{ t('mcp.created', when=ago(tk.created_at)) }} · {% if tk.last_used_at %}{{ t('mcp.used', when=ago(tk.last_used_at)) }}{% else %}{{ t('mcp.never') }}{% endif %}{% if tk.revoked_at %} · {{ t('mcp.revoked', when=ago(tk.revoked_at)) }}{% endif %}</div></div>
+            {% if not tk.revoked_at %}
+            <form method="post" action="/account/mcp" data-confirm="{{ t('mcp.revoke.question') }}" data-confirm-detail="{{ t('mcp.revoke.detail') }}" data-confirm-label="{{ t('mcp.revoke') }}">{{ csrf_field() }}
+              <button type="submit" name="action" value="revoke:{{ tk.id }}" class="o-btn o-btn--sm o-btn--ghost o-btn--danger-text">{{ t('mcp.revoke') }}</button></form>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      <form method="post" action="/account/mcp" class="o-panel-foot">
+        {{ csrf_field() }}<input type="hidden" name="action" value="create">
+        <input class="o-input o-input--sm" name="name" maxlength="60" placeholder="Hermes" aria-label="{{ t('mcp.name') }}">
+        <button type="submit" class="o-btn o-btn--primary o-btn--sm">{{ icon('plus', 14) }}{{ t('mcp.create') }}</button>
+      </form>
+    </section>
+
+    <section class="o-panel" id="notifications">
+      <div class="o-panel-head">{{ icon('bell', 16) }}{{ t('account.notifications') }}</div>
+      <form method="post" action="/account/telegram">
+        {{ csrf_field() }}
+        <div class="o-panel-body">
+          <p class="o-help">{{ t('account.notifications.help') }}</p>
+          <div class="o-grid2">
+            <label class="o-field"><span class="o-label">{{ t('telegram.chat_id') }}</span><input class="o-input" name="chat_id" value="{{ telegram.chat_id or '' }}" inputmode="numeric" placeholder="123456789"><span class="o-help">{{ t('telegram.chat_id.help') }}</span></label>
+            <label class="o-field"><span class="o-label">{{ t('telegram.own_bot') }}</span><input class="o-input" type="password" name="bot_token" autocomplete="off" placeholder="{{ t('field.secret_kept') if telegram.has_bot_token else t('telegram.own_bot.placeholder') }}"><span class="o-help">{{ t('telegram.own_bot.help') }}</span></label>
+          </div>
+          {% if not bot_ready %}<div class="o-callout">{{ icon('info', 16) }}<span>{{ t('telegram.no_bot') }}</span></div>{% endif %}
+        </div>
+        <div class="o-panel-foot">
+          <button class="o-btn o-btn--sm" type="submit" name="test" value="1">{{ icon('send', 16) }}{{ t('notif.test') }}</button>
+          <button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('action.save') }}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="o-panel" id="morning">
+      <div class="o-panel-head">{{ icon('sunrise', 16) }}{{ t('morning.title') }}</div>
+      <form method="post" action="/account/morning">
+        {{ csrf_field() }}
+        <div class="o-panel-body">
+          <label class="o-row-split o-check">
+            <span><span class="o-row-title">{{ t('morning.switch') }}</span><span class="o-help">{{ t('morning.help') }}</span></span>
+            <input type="checkbox" class="o-switch" name="on" value="1" role="switch"{% if morning.on %} checked{% endif %}>
+          </label>
+          <div class="o-grid2">
+            <label class="o-field"><span class="o-label">{{ t('morning.time') }}</span><input class="o-input" type="time" name="time" value="{{ morning.time }}" required><span class="o-help">{{ t('morning.time.help') }}</span></label>
+          </div>
+        </div>
+        <div class="o-panel-foot">
+          <button class="o-btn o-btn--sm" type="submit" name="test" value="1">{{ icon('send', 16) }}{{ t('morning.test') }}</button>
+          <button class="o-btn o-btn--primary o-btn--sm" type="submit">{{ t('action.save') }}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="o-panel" id="security">
+      <div class="o-panel-head">{{ icon('shield-check', 16) }}{{ t('account.security') }}</div>
+      <div class="o-panel-body">
+        {% if user.local %}
+        <div class="o-row-split">
+          <div><div class="o-row-title">{{ t('pw.title') }}</div><div class="o-help">{{ t('pw.help') }}</div></div>
+          <a class="o-btn o-btn--sm" href="/account/password">{{ icon('key-round', 16) }}{{ t('pw.change') }}</a>
+        </div>
+        {% else %}
+        <p class="o-help">{{ t('pw.sso_only') }}</p>
+        {% endif %}
+        <div class="o-row-split">
+          <div><div class="o-row-title">{{ t('account.signout_all') }}</div><div class="o-help">{{ t('account.signout_all.help') }}</div></div>
+          <form method="post" action="/account/signout-everywhere" data-confirm="{{ t('account.signout_all.confirm') }}" data-confirm-label="{{ t('account.signout_all') }}">{{ csrf_field() }}
+            <button class="o-btn o-btn--sm" type="submit">{{ icon('log-out', 16) }}{{ t('account.signout_all') }}</button></form>
+        </div>
+      </div>
+    </section>
+
+    <section class="o-panel" id="activity">
+      <div class="o-panel-head">{{ icon('activity', 16) }}{{ t('account.activity') }}</div>
+      <div class="o-panel-body">
+        <p class="o-help">{{ t('account.activity.help') }}</p>
+        <ul class="o-events">
+          {% for e in events %}
+          <li><span><span class="o-row-title">{{ t('event.' ~ e.kind) }}{% if e.by_admin %} <span class="o-tag">{{ t('event.by_admin') }}</span>{% endif %}</span>
+            <span class="o-row-sub">{{ e.user_agent[:60] }}{% if e.ip %} · {{ e.ip }}{% endif %}</span></span>
+            <span class="o-small o-muted">{{ ago(e.created_at) }}</span></li>
+          {% else %}<li class="o-muted">{{ t('account.activity.empty') }}</li>{% endfor %}
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
