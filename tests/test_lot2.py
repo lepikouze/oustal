@@ -137,7 +137,10 @@ def test_install_update_rollback_through_the_store(make_app, tmp_path, registry)
 
 
 def test_apps_workflow_publishes_from_v3_with_the_registry_secrets():
-    wf = (ROOT / ".forgejo" / "workflows" / "apps.yml").read_text()
+    path = ROOT / ".forgejo" / "workflows" / "apps.yml"
+    if not path.is_file():
+        pytest.skip("no Forgejo workflows in this copy (the GitHub repository has its own CI)")
+    wf = path.read_text()
     assert "branches: [main]" in wf
     assert "REGISTRY_USER: ${{ secrets.REGISTRY_USER }}" in wf and "REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}" in wf
     import importlib.util
