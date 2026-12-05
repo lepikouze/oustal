@@ -1,0 +1,35 @@
+# Tests, then the image published to the GitHub registry: ghcr.io/<owner>/oustal, tagged "latest", "v<version>"
+# (read from oustal/config.py) and "sha-<8>". The first-party apps are bundled in the image for a fresh install;
+# their updates come from the releases of this repository (apps.json).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements-dev.txt && python -m pytest -q
+  image:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to the registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push
+        run: |
+          IMG=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/oustal
+          VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' oustal/config.py)
+          [ -n "$VERSION" ] || { echo "VERSION not found in oustal/config.py"; exit 1; }
+          SHA=sha-${GITHUB_SHA::8}
+          docker build -q --build-arg GIT_SHA=${GITHUB_SHA::8} -t "$IMG:latest" -t "$IMG:v$VERSION" -t "$IMG:$SHA" .
+          for t in latest "v$VERSION" "$SHA"; do docker push -q "$IMG:$t"; done
