@@ -2,6 +2,22 @@
 # "À propos". The apps have their own news (apps/<id>/news.toml); the technical history is in CHANGELOG.md.
 
 [[release]]
+version = "0.6.2"
+date = "2026-12-05"
+fr = [
+  "Les PDF joints à la discussion sont lus en entier : articles, prix, dates et tableaux (ligne par ligne) arrivent au modèle, plus seulement les mentions du bas de page.",
+  "Dictée : le serveur de transcription se prépare dès que vous appuyez sur le micro, la première dictée est plus rapide.",
+  "Le bouton qui replie la barre latérale marche de nouveau après avoir agrandi « Demander à l'IA » en pleine page.",
+  "Pour les administrateurs : dans Réglages → Assistant, ce qui est saisi dans un service n'est plus perdu quand vous en activez un autre, et le modèle de dictée se choisit dans la liste des modèles du serveur.",
+]
+en = [
+  "PDF files attached in the chat are read whole: items, prices, dates and tables (row by row) reach the model, not just the notices at the bottom of the page.",
+  "Dictation: the transcription server gets ready as soon as you press the microphone, so the first dictation is faster.",
+  "The button that folds the sidebar works again after expanding “Ask AI” to the full page.",
+  "For administrators: in Settings → Assistant, what you type for one service is no longer lost when you switch another one on, and the dictation model is picked from the server's list of models.",
+]
+
+[[release]]
 version = "0.6.1"
 date = "2026-12-05"
 fr = [

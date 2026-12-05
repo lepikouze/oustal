@@ -156,6 +156,30 @@ DOCS_URL = "https://github.com/lepikouze/oustal/blob/main/docs/integrations.md"
 FIELDS = {"searxng": ("url",), "docling": ("url", "api_key"), "whisper": ("url", "model", "api_key")}
 
 
+@router.post("/admin/assistant/whisper/models")
+async def whisper_models(request: Request, user=Depends(admin)):
+    """The models of the Whisper server at the address typed (not saved yet), for the model chooser: JSON
+    ``{"url", "api_key"?, "model"?}`` → ``{"models", "selected", "filtered"}``, or ``{"error"}`` when the list cannot be
+    read (then the model is typed). Without a key typed, the saved one is used (as the Test button does)."""
+    core = core_of(request)
+    web.check_csrf_header(request)
+    try:
+        data = await request.json()
+    except ValueError:
+        raise HTTPException(400, "invalid JSON")
+    if not isinstance(data, dict):
+        raise HTTPException(400, "invalid JSON")
+    t = web.translator_for(core, request, user)
+    key = str(data.get("api_key") or "").strip()[:500] or core.settings.get("whisper")["api_key"]
+    try:
+        url = integrations.normalise_url(str(data.get("url") or "")[:500])
+        if not url:
+            raise integrations.IntegrationError("integrations.err.url")
+        return await asyncio.to_thread(integrations.whisper_models, core, url, key, str(data.get("model") or "")[:200])
+    except integrations.IntegrationError as exc:
+        return {"error": t(exc.args[0])}            # 200: the page shows it and keeps the free field
+
+
 @router.post("/admin/assistant/{name}")
 async def assistant_save(request: Request, name: str, user=Depends(admin)):
     """``action``: toggle (the switch), save, test (saves, then reaches the service)."""
@@ -167,6 +191,9 @@ async def assistant_save(request: Request, name: str, user=Depends(admin)):
     back = "/admin?tab=assistant"
     if action == "toggle":
         core.settings.save(name, {"enabled": data.get("enabled") == "1"})
+        if request.headers.get("x-requested-with") == "fetch":
+            # The page switches the card itself, without a reload: what is typed in the other cards stays.
+            return {"ok": True, "enabled": core.settings.get(name)["enabled"]}
         web.flash(request, "flash.saved")
         raise Redirect(back)
     values = {}

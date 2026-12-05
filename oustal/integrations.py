@@ -10,7 +10,11 @@ Their addresses are trusted administrator settings: they may be machines of the 
 """
 from __future__ import annotations
 
+import logging
 import re
+import struct
+import threading
+import time
 
 import httpx
 
@@ -18,6 +22,7 @@ SEARCH_RESULTS = 6               # results given to the model per search
 SNIPPET_MAX = 400
 DOCLING_TIMEOUT = 180.0
 WHISPER_TIMEOUT = 120.0
+log = logging.getLogger("oustal.integrations")
 
 
 class IntegrationError(Exception):
@@ -186,6 +191,50 @@ def transcribe(core, audio: bytes, mime: str = "audio/webm", lang: str = "") -> 
     return text.strip()
 
 
+def _model_ids(body) -> list[dict]:
+    """The entries of an OpenAI ``/v1/models`` answer: ``[{"id", "task"}]`` (task: the server's hint, "" when none)."""
+    out, seen = [], set()
+    for m in (body.get("data") or [] if isinstance(body, dict) else []):
+        if not isinstance(m, dict) or not isinstance(m.get("id"), str) or not m["id"].strip() or m["id"] in seen:
+            continue
+        seen.add(m["id"])
+        task = m.get("task") or m.get("type") or ""
+        out.append({"id": m["id"].strip()[:200], "task": task if isinstance(task, str) else ""})
+    return out
+
+
+def whisper_models(core, url: str, key: str = "", current: str = "") -> dict:
+    """The models a Whisper server offers, for the administrator's chooser: ``{"models": [ids], "selected": id,
+    "filtered": bool}``. A speaches server tells each model's task: only speech recognition models are kept then. A
+    server without hints (llama-swap lists its language models too) gives them all, ``selected`` then being the
+    current model when listed, else the first whose name says "whisper" (else ""). Raises IntegrationError."""
+    base = _whisper_base(normalise_url(url))
+    if not base:
+        raise IntegrationError("integrations.err.url")
+    try:
+        with _client(core, 10) as client:
+            r = client.get(base + "/v1/models", headers=_whisper_headers(key))
+    except httpx.HTTPError as exc:
+        raise _fail(exc)
+    if r.status_code == 404:
+        raise IntegrationError("integrations.err.no_models")
+    _status(r)
+    try:
+        entries = _model_ids(r.json())
+    except ValueError:
+        raise IntegrationError("integrations.err.json")
+    hinted = any(e["task"] for e in entries)
+    asr = [e for e in entries if re.search(r"speech-recognition|transcri|asr|stt|speech-to-text", e["task"], re.I)]
+    filtered = hinted and bool(asr)
+    ids = [e["id"] for e in (asr if filtered else entries)]
+    if not ids:
+        raise IntegrationError("integrations.err.no_models")
+    if not filtered:                                 # the speech models first, the others after
+        ids = [i for i in ids if "whisper" in i.lower()] + [i for i in ids if "whisper" not in i.lower()]
+    selected = current if current in ids else next((i for i in ids if "whisper" in i.lower()), ids[0] if filtered else "")
+    return {"models": ids, "selected": selected, "filtered": filtered}
+
+
 def test_whisper(core, url: str, key: str = "", model: str = "") -> bool:
     """Reach the server; True when ``model`` is among the models it lists (or it lists none)."""
     try:
@@ -203,3 +252,48 @@ def test_whisper(core, url: str, key: str = "", model: str = "") -> bool:
     except (ValueError, AttributeError):
         return True
     return not ids or not model or model in ids
+
+
+# --- Warm-up: a speech server unloads its model when idle; the microphone button wakes it up while the person speaks.
+
+WARMUP_EVERY = 60.0              # seconds between two warm-ups of one server
+WARMUP_TIMEOUT = 90.0
+_warm: dict[str, float] = {}
+_warm_lock = threading.Lock()
+
+
+def silent_wav(seconds: float = 0.5, rate: int = 16000) -> bytes:
+    """A short silent recording (16-bit mono PCM WAV)."""
+    frames = int(seconds * rate)
+    data = b"\x00\x00" * frames
+    return (b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+            + b"data" + struct.pack("<I", len(data)) + data)
+
+
+def warm_up(core, lang: str = "", now: float | None = None) -> bool:
+    """Send a tiny silent recording to the Whisper server in the background, so that it loads its model while the
+    person speaks. At most once per :data:`WARMUP_EVERY` seconds per server and model; never raises, never waits.
+    True when a warm-up was started."""
+    c = conf(core, "whisper")
+    if not c:
+        return False
+    key = _whisper_base(c["url"]) + "|" + (c.get("model") or "")
+    now = time.monotonic() if now is None else now
+    with _warm_lock:
+        if now - _warm.get(key, -1e9) < WARMUP_EVERY:
+            return False
+        _warm[key] = now
+
+    def run():
+        try:
+            data = {"model": c.get("model") or "whisper-1", "response_format": "json"}
+            if lang:
+                data["language"] = lang
+            with _client(core, WARMUP_TIMEOUT) as client:
+                client.post(_whisper_base(c["url"]) + "/v1/audio/transcriptions", headers=_whisper_headers(c.get("api_key", "")),
+                            files={"file": ("warmup.wav", silent_wav(), "audio/wav")}, data=data)
+        except Exception as exc:                     # best effort: the dictation itself reports real errors
+            log.debug("Whisper warm-up failed: %s", type(exc).__name__)
+    threading.Thread(target=run, daemon=True, name="oustal-whisper-warmup").start()
+    return True
+

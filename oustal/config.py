@@ -14,7 +14,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 MIN_KEY_LENGTH = 32
 KEY_HELP = "Generate one with:  openssl rand -hex 32"
 

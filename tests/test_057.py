@@ -74,7 +74,7 @@ def test_a_database_without_record_with_accounts_is_an_update(make_app):
 
 
 def test_core_api_version():
-    assert oustal_sdk.API_VERSION in ("1.11.0", "1.12.0") and config.VERSION in ("0.5.7", "0.5.8", "0.5.9", "0.5.10", "0.5.11", "0.6.0", "0.6.1")
+    assert oustal_sdk.API_VERSION in ("1.11.0", "1.12.0") and config.VERSION in ("0.5.7", "0.5.8", "0.5.9", "0.5.10", "0.5.11", "0.6.0", "0.6.1", "0.6.2")
 
 
 # --- Room for the page ---------------------------------------------------------------------------------------------------

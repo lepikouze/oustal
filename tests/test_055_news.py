@@ -90,10 +90,10 @@ def test_every_first_party_app_has_news_for_its_version(app_id):
 
 def test_core_news_cover_this_version():
     import oustal_sdk
-    assert config.VERSION == "0.6.1" and oustal_sdk.API_VERSION == "1.12.0"      # 1.12.0: Domus (files, pictures for the AI)
+    assert config.VERSION == "0.6.2" and oustal_sdk.API_VERSION == "1.12.0"      # 1.12.0: Domus (files, pictures for the AI)
     releases = whatsnew.core_news()
     assert releases[0]["version"] == config.VERSION
-    assert [r["version"] for r in releases] == ["0.6.1", "0.6.0", "0.5.11", "0.5.10", "0.5.9", "0.5.8", "0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2", "0.5.1"]
+    assert [r["version"] for r in releases] == ["0.6.2", "0.6.1", "0.6.0", "0.5.11", "0.5.10", "0.5.9", "0.5.8", "0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2", "0.5.1"]
 
 
 # --- Published with the archive, read by the store ---------------------------------------------------------------------
@@ -228,8 +228,8 @@ def test_about_page(client):
     page = unescape(client.get("/today").text)
     assert 'href="/about"' in page and "À propos" in page                   # in the account menu
     about = unescape(client.get("/about").text)
-    assert re.search(r"data-about-version>0\.6\.1<", about) and re.search(r"data-about-api>1\.12\.0<", about)
-    assert [v for v in re.findall(r'data-news-version="([\d.]+)"', about)] == ["0.6.1", "0.6.0", "0.5.11", "0.5.10", "0.5.9", "0.5.8", "0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2", "0.5.1"]
+    assert re.search(r"data-about-version>0\.6\.2<", about) and re.search(r"data-about-api>1\.12\.0<", about)
+    assert [v for v in re.findall(r'data-news-version="([\d.]+)"', about)] == ["0.6.2", "0.6.1", "0.6.0", "0.5.11", "0.5.10", "0.5.9", "0.5.8", "0.5.7", "0.5.6", "0.5.5", "0.5.4", "0.5.3", "0.5.2", "0.5.1"]
     assert "« Nouveautés » dans le menu ⋯ de chaque app" in about
 
 

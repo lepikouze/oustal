@@ -529,6 +529,18 @@ async def api_transcribe(request: Request, user=Depends(signed_in)):
     return {"text": text[:MAX_TEXT]}
 
 
+@router.post("/api/transcribe/warmup")
+def api_transcribe_warmup(request: Request, user=Depends(signed_in)):
+    """The microphone was pressed: wake the Whisper server up (it unloads its model when idle) while the person speaks.
+    Answers at once; the warm-up runs in the background, at most once a minute per server, its errors ignored."""
+    core = core_of(request)
+    web.check_csrf_header(request)
+    if not integrations.enabled(core)["whisper"]:
+        raise HTTPException(404, "not found")
+    started = integrations.warm_up(core, _t(core, request, user).lang)
+    return JSONResponse({"ok": True, "started": started}, status_code=202 if started else 200)
+
+
 # --- Messages ----------------------------------------------------------------------------------------------------------
 
 def _message(core, user, mid):

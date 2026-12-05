@@ -1,5 +1,9 @@
 # Calendar — changelog
 
+## 1.5.2
+- `hooks.attention` applies `_shown` (hidden labels, free/busy calendars) like the cards: an event of an unticked
+  label no longer appears in "Needs you". The test only failed in the half hour before 23:00.
+
 ## 1.5.1
 - Needs core API 1.11 (Oustal 0.5.7). Layouts switch on the page's width (`@container main`): short toolbar buttons
   below 980 px of page, the calendars column behind its button below 860 px (a drawer starting at `--page-left`, so it

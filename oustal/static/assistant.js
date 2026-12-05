@@ -492,6 +492,18 @@
     this.btn.addEventListener("click", function () { if (self.rec) { self.stop(); } else { self.start(); } });
     conv.input.addEventListener("keydown", function (e) { if (e.key === "Escape" && self.rec) { e.preventDefault(); self.cancel(); } });
   }
+  /* Speech servers unload their model when idle: pressing the microphone asks the server to load it while the
+     person speaks (core 0.6.2). Fire and forget, once a minute at most: recording never waits for it. */
+  var warmedAt = 0;
+  function warmUp() {
+    var now = Date.now();
+    if (now - warmedAt < 60000) { return; }
+    warmedAt = now;
+    try {
+      fetch("/api/transcribe/warmup", { method: "POST", credentials: "same-origin", keepalive: true,
+        headers: { "X-CSRF-Token": csrf, "X-Requested-With": "fetch" } }).catch(function () {});
+    } catch (err) {}
+  }
   Dictation.prototype.state = function (name) {
     var b = this.btn;
     b.classList.toggle("is-recording", name === "recording");
@@ -507,6 +519,7 @@
     var self = this;
     if (this.rec || this.btn.disabled) { return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast(texts.micUnsupported, { error: true }); return; }
+    warmUp();
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
       var type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].filter(function (t) {
         try { return MediaRecorder.isTypeSupported(t); } catch (err) { return false; }
@@ -553,10 +566,12 @@
     if (this.discard || !blob.size) { this.state("idle"); this.say(""); return; }
     this.state("working");
     this.say(texts.transcribing);
-    var fd = new FormData();
-    fd.append("audio", blob, "dictation." + (/ogg/.test(blob.type) ? "ogg" : /mp4/.test(blob.type) ? "m4a" : "webm"));
-    fetch("/api/transcribe", { method: "POST", credentials: "same-origin", body: fd,
-      headers: { "X-CSRF-Token": csrf, "X-Requested-With": "fetch" } }).then(function (r) {
+    toWav(blob).then(function (audio) {
+      var fd = new FormData();
+      fd.append("audio", audio, "dictation." + (/wav/.test(audio.type) ? "wav" : /ogg/.test(audio.type) ? "ogg" : /mp4/.test(audio.type) ? "m4a" : "webm"));
+      return fetch("/api/transcribe", { method: "POST", credentials: "same-origin", body: fd,
+        headers: { "X-CSRF-Token": csrf, "X-Requested-With": "fetch" } });
+    }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (body) { if (!r.ok) { throw body; } return body; });
     }).then(function (d) {
       var said = String(d.text || "").trim();
@@ -568,6 +583,43 @@
     }).catch(function (err) { toast((err && err.error) || texts.err, { error: true }); })
       .then(function () { self.state("idle"); self.say(""); });
   };
+
+  /* The recording as 16 kHz mono 16-bit WAV: every Whisper server reads it (whisper.cpp's server cannot read
+     webm/opus without ffmpeg), and two minutes stay under 4 MB. Any failure keeps the original recording. */
+  function toWav(blob) {
+    var Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || !AC || !blob.arrayBuffer) { return Promise.resolve(blob); }
+    var rate = 16000;
+    return blob.arrayBuffer().then(function (buf) {
+      var ac = new AC();
+      return new Promise(function (ok, ko) {
+        var p = ac.decodeAudioData(buf, ok, ko);
+        if (p && p.catch) { p.catch(function () {}); }   // the promise form rejects too: no unhandled rejection
+      })
+        .then(function (decoded) { try { ac.close(); } catch (err) {} return decoded; },
+              function (err) { try { ac.close(); } catch (e) {} throw err; });
+    }).then(function (decoded) {
+      var length = Math.max(1, Math.ceil(decoded.duration * rate));
+      var off = new Ctx(1, length, rate);
+      var src = off.createBufferSource();
+      src.buffer = decoded; src.connect(off.destination); src.start(0);
+      return off.startRendering();
+    }).then(function (rendered) {
+      var pcm = rendered.getChannelData(0), n = pcm.length;
+      var out = new DataView(new ArrayBuffer(44 + n * 2));
+      function text(at, s) { for (var i = 0; i < s.length; i++) { out.setUint8(at + i, s.charCodeAt(i)); } }
+      text(0, "RIFF"); out.setUint32(4, 36 + n * 2, true); text(8, "WAVE"); text(12, "fmt ");
+      out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+      out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
+      text(36, "data"); out.setUint32(40, n * 2, true);
+      for (var i = 0; i < n; i++) {
+        var v = Math.max(-1, Math.min(1, pcm[i]));
+        out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+      }
+      return new Blob([out.buffer], { type: "audio/wav" });
+    }).catch(function () { return blob; });
+  }
 
   function askConfirm(question, ok) {
     var dlg = doc.getElementById("o-confirm");
@@ -900,9 +952,14 @@
     });
     var restore = false;
     try { restore = !!sessionStorage.getItem("oustal.askai") && !!doc.querySelector("[data-askai]"); } catch (err) {}
-    if (restore) { open(); } else { doc.documentElement.classList.remove("askai-open"); }
+    /* Not opened again here (a page without the header button, such as the chat a panel was expanded into): the
+       classes early.js drew from the first paint go, the rail ("askai-fold") too, or it would keep the sidebar folded
+       whatever its button does, until a resize (core 0.6.2). */
+    if (restore) { open(); } else { doc.documentElement.classList.remove("askai-open", "askai-fold"); }
     /* Page script API (core API 1.5): an app opens the panel with a question ("Plan my day"). */
     O.askAI = function (text) { open(); load().then(function () { if (text) { askConv.send(text); } }); };
+  } else {
+    doc.documentElement.classList.remove("askai-open", "askai-fold");   /* no panel on this page */
   }
   window.oustal = O;
 

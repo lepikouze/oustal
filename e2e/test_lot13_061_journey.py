@@ -44,7 +44,16 @@ FAKE_MIC = """
     start() { this.state = "recording"; }
     stop() {
       this.state = "inactive";
-      const blob = new Blob([new Uint8Array([26, 69, 223, 163, 1, 2, 3, 4])], { type: "audio/webm" });
+      // __micReal: a real recording (0.5 s of a 440 Hz tone, 48 kHz WAV bytes under a webm type), decodable by the page
+      const blob = window.__micReal ? (() => {
+        const rate = 48000, n = rate / 2, v = new DataView(new ArrayBuffer(44 + n * 2));
+        const s = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+        s(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); s(8, "WAVE"); s(12, "fmt "); v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+        v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, n * 2, true);
+        for (let i = 0; i < n; i++) { v.setInt16(44 + i * 2, Math.sin(i * 2 * Math.PI * 440 / rate) * 12000, true); }
+        return new Blob([v.buffer], { type: "audio/webm" });
+      })() : new Blob([new Uint8Array([26, 69, 223, 163, 1, 2, 3, 4])], { type: "audio/webm" });
       (this.l.dataavailable || []).forEach((fn) => fn({ data: blob }));
       setTimeout(() => (this.l.stop || []).forEach((fn) => fn()), 0);
     }
@@ -100,11 +109,14 @@ def go(j, path):
 
 
 def switch(page, name, on):
+    """0.6.2: the switch is saved without a reload, its card drawn again (integrations.js)."""
     box = page.locator(f'[data-integration-switch="{name}"]')
     if box.is_checked() != on:
-        with page.expect_navigation():
+        with page.expect_response(lambda r: r.url.endswith(f"/admin/assistant/{name}") and r.request.method == "POST"):
             box.click()
     expect(page.locator(f'[data-integration-switch="{name}"]')).to_be_checked(checked=on)
+    expect(page.locator(f'[data-integration="{name}"] [name="url"]')).to_have_count(1 if on else 0)
+    expect(page.locator(f'[data-integration-switch="{name}"]')).to_be_enabled()
 
 
 def save_service(page, name, values, action="save"):
@@ -263,6 +275,8 @@ def test_061_journey(browser, server061, shots, fake_llm, services, tmp_path):
     with page.expect_response(lambda r: r.url.endswith("/api/transcribe")) as resp:
         mic.click()
     assert resp.value.ok
+    sent = [raw for path, _h, raw in services.requests if path.startswith("/v1/audio/transcriptions") and b"warmup.wav" not in raw][-1]
+    assert b'filename="dictation.webm"' in sent          # not decodable by the browser: sent as recorded (0.6.2)
     expect(page.locator("#o-chat [data-input]")).to_have_value(f"Note : Bonjour, ceci est une dictée ({WHISPER_MODEL})")
     expect(mic).not_to_have_class(re.compile("is-recording"))
     expect(page.locator(".o-msg")).to_have_count(0)                                     # never sent by itself
@@ -274,6 +288,21 @@ def test_061_journey(browser, server061, shots, fake_llm, services, tmp_path):
     with page.expect_response(lambda r: r.url.endswith("/api/transcribe")):
         mic.click()
     expect(page.locator("#o-chat [data-input]")).to_have_value(re.compile("^Bonjour, ceci est une dictée"))
+    # A real recording is sent as 16 kHz mono WAV, which every Whisper server reads (0.6.2)
+    page.evaluate("window.__micReal = true")
+    page.locator("#o-chat [data-input]").fill("")
+    mic.click()
+    expect(mic).to_have_class(re.compile("is-recording"))
+    with page.expect_response(lambda r: r.url.endswith("/api/transcribe")) as resp:
+        mic.click()
+    assert resp.value.ok
+    sent = [raw for path, _h, raw in services.requests if path.startswith("/v1/audio/transcriptions") and b"warmup.wav" not in raw][-1]
+    wav = sent[sent.index(b"RIFF"):]
+    assert b'filename="dictation.wav"' in sent and b"Content-Type: audio/wav" in sent and wav[8:16] == b"WAVEfmt "
+    assert int.from_bytes(wav[22:24], "little") == 1 and int.from_bytes(wav[24:28], "little") == 16000
+    assert 7900 <= int.from_bytes(wav[40:44], "little") // 2 <= 8100                    # 0.5 s at 16 kHz
+    expect(page.locator("#o-chat [data-input]")).to_have_value(re.compile("^Bonjour, ceci est une dictée"))
+    page.evaluate("window.__micReal = false")
     # A refused microphone
     page.evaluate("window.__micMode = 'denied'")
     mic.click()

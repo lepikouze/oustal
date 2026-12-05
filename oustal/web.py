@@ -57,7 +57,7 @@ def make_templates(core) -> Jinja2Templates:
 
 def _static_version():
     h = hashlib.sha256()
-    for name in ("oustal.css", "oustal.js", "assistant.css", "assistant.js", "models.js"):
+    for name in ("oustal.css", "oustal.js", "assistant.css", "assistant.js", "models.js", "integrations.js"):
         h.update((HERE / "static" / name).read_bytes())
     return h.hexdigest()[:10]
 

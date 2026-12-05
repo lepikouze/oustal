@@ -1,17 +1,22 @@
 """The text of a PDF made by software (invoices, receipts, warranty cards), without a PDF library in the image.
 
-The core's copy of Domus's reader (``apps/domus/domus/pdftext.py``; apps stay independent of the core's code): it
-reads the PDF files attached to a chat message when docling-serve is not set up (``oustal.ai.files``).
+The core's copy of Domus's reader (``apps/domus/domus/pdftext.py``; apps stay independent of the core's code), grown in
+core 0.6.2: it reads the PDF files attached to a chat message (``oustal.ai.files``), alone or to check docling-serve.
 
-A light reader, not a PDF renderer: it finds the pages, their fonts and their content streams (Flate only, object
-streams included), and decodes the strings of the text operators with each font's own table: its ``/ToUnicode`` map
-when there is one (also for two-byte fonts), else its ``/Encoding`` (WinAnsi, MacRoman, Standard, with
-``/Differences`` read through glyph names), and follows the Form XObjects a page draws (``Do``, with their own
-resources, nested up to 5 deep). Ligatures become plain letters ("ﬁ" → "fi") so that "office" can be found.
-Safety net: when that structured read gives clearly less text than reading every stream flat (as Domus 1.0 did), the
-flat read wins. A scanned PDF has no text: "" then."""
+A light reader, not a PDF renderer: it finds the pages, their fonts and their content streams (Flate, LZW, ASCII85,
+ASCIIHex, run length and chains of them, with their predictors; object streams included), and decodes the strings of
+the text operators with each font's own table: its ``/ToUnicode`` map when there is one (also for two-byte fonts), else
+its ``/Encoding`` (WinAnsi, MacRoman, Standard, with ``/Differences`` read through glyph names), and follows the Form
+XObjects a page draws (``Do``, with their own resources and matrix, nested up to 5 deep). It keeps the graphics state
+and the fonts' widths, so that each piece of text has its place on the page; the lines are then rebuilt top to bottom
+and left to right (a table keeps its rows, cells joined by a tab; a word cut for kerning is whole again). Ligatures
+become plain letters ("ﬁ" → "fi") so that "office" can be found. Safety net: when that structured read gives clearly
+fewer letters than reading every stream flat (as Domus 1.0 did), the flat read wins. A scanned PDF has no text: ""
+then."""
 from __future__ import annotations
 
+import base64
+import math
 import re
 import unicodedata
 import zlib
@@ -130,6 +135,7 @@ def _literal(data: bytes, pos: int):
             if nxt in (10, 13):                              # a line continued
                 i += 2 + (1 if nxt == 13 and data[i + 2:i + 3] == b"\n" else 0)
                 continue
+            out.append(nxt)                                  # any other escaped character stands for itself
             i += 2
             continue
         if c == 0x28:
@@ -158,22 +164,146 @@ def _stream_bytes(data: bytes, start: int) -> bytes | None:
     return data[start:end].rstrip(b"\r\n")
 
 
-def _decode(head: dict, raw: bytes) -> bytes | None:
-    """A stream's bytes once its filter is undone (Flate only); None for anything else (pictures, other filters)."""
-    flt = head.get("Filter")
-    if isinstance(flt, list):
-        flt = flt[0] if len(flt) == 1 else "?"
-    if flt is None:
-        return raw
-    if flt != "FlateDecode" or head.get("DecodeParms"):
-        return None
+def _inflate(raw: bytes) -> bytes | None:
     try:
         return zlib.decompress(raw)
     except zlib.error:
         try:
-            return zlib.decompressobj().decompress(raw)
+            return zlib.decompressobj().decompress(raw)          # a stream cut short: what could be read
         except zlib.error:
             return None
+
+
+def _ascii_hex(raw: bytes) -> bytes:
+    hexa = re.sub(rb"[^0-9A-Fa-f]", b"", raw.split(b">", 1)[0])
+    return bytes.fromhex((hexa + b"0" * (len(hexa) % 2)).decode())
+
+
+def _ascii85(raw: bytes) -> bytes:
+    raw = re.sub(rb"\s", b"", raw)
+    if raw.startswith(b"<~"):
+        raw = raw[2:]
+    raw = raw.split(b"~>", 1)[0]
+    return base64.a85decode(raw)
+
+
+def _lzw(raw: bytes, early: int = 1) -> bytes:
+    out, table, prev = bytearray(), [bytes([i]) for i in range(256)] + [b"", b""], b""
+    bits, buf, nbits = 9, 0, 0
+    for byte in raw:
+        buf, nbits = (buf << 8) | byte, nbits + 8
+        while nbits >= bits:
+            nbits -= bits
+            code = (buf >> nbits) & ((1 << bits) - 1)
+            if code == 256:                                      # clear table
+                table, prev, bits = table[:258], b"", 9
+                continue
+            if code == 257:                                      # end of data
+                return bytes(out)
+            if code < len(table):
+                entry = table[code]
+                if prev:
+                    table.append(prev + entry[:1])
+            elif prev:
+                entry = prev + prev[:1]
+                table.append(entry)
+            else:
+                return bytes(out)
+            out += entry
+            prev = entry
+            if len(table) + early >= (1 << bits) and bits < 12:
+                bits += 1
+    return bytes(out)
+
+
+def _run_length(raw: bytes) -> bytes:
+    out, i, n = bytearray(), 0, len(raw)
+    while i < n:
+        c = raw[i]
+        if c == 128:
+            break
+        if c < 128:
+            out += raw[i + 1:i + 2 + c]
+            i += 2 + c
+        else:
+            out += raw[i + 1:i + 2] * (257 - c)
+            i += 2
+    return bytes(out)
+
+
+def _unpredict(data: bytes, parms: dict) -> bytes:
+    """Undo a PNG (10-15) or TIFF (2) predictor of Flate / LZW data."""
+    pred = int(parms.get("Predictor") or 1) if isinstance(parms, dict) else 1
+    if pred < 2:
+        return data
+    colors, bpc = int(parms.get("Colors") or 1), int(parms.get("BitsPerComponent") or 8)
+    cols = int(parms.get("Columns") or 1)
+    bpp, row = max(1, colors * bpc // 8), (colors * bpc * cols + 7) // 8
+    if pred == 2:
+        if bpc != 8:
+            return data
+        out = bytearray(data)
+        for start in range(0, len(out), row):
+            for i in range(start + bpp, min(start + row, len(out))):
+                out[i] = (out[i] + out[i - bpp]) & 0xFF
+        return bytes(out)
+    out, prior, i = bytearray(), bytearray(row), 0
+    while i < len(data):
+        kind, line = data[i], bytearray(data[i + 1:i + 1 + row])
+        i += 1 + row
+        line += bytes(row - len(line))
+        for j in range(row):
+            left = line[j - bpp] if j >= bpp else 0
+            up, ul = prior[j], (prior[j - bpp] if j >= bpp else 0)
+            if kind == 1:
+                line[j] = (line[j] + left) & 0xFF
+            elif kind == 2:
+                line[j] = (line[j] + up) & 0xFF
+            elif kind == 3:
+                line[j] = (line[j] + (left + up) // 2) & 0xFF
+            elif kind == 4:
+                pa, pb, pc = abs(up - ul), abs(left - ul), abs(left + up - 2 * ul)
+                line[j] = (line[j] + (left if pa <= pb and pa <= pc else up if pb <= pc else ul)) & 0xFF
+        out += line
+        prior = line
+    return bytes(out)
+
+
+_FILTERS = {"FlateDecode": "flate", "Fl": "flate", "ASCIIHexDecode": "hex", "AHx": "hex", "ASCII85Decode": "a85",
+            "A85": "a85", "LZWDecode": "lzw", "LZW": "lzw", "RunLengthDecode": "rl", "RL": "rl"}
+
+
+def _decode(head: dict, raw: bytes) -> bytes | None:
+    """A stream's bytes once its filters are undone (Flate, LZW, ASCII hex and 85, run length, chained, with their
+    predictors); None for anything else (pictures: DCT, JPX, CCITT, JBIG2; encryption is not handled)."""
+    flts = head.get("Filter")
+    flts = flts if isinstance(flts, list) else [] if flts is None else [flts]
+    parms = head.get("DecodeParms", head.get("DP"))
+    parms = parms if isinstance(parms, list) else [parms] * len(flts)
+    data = raw
+    for k, flt in enumerate(flts):
+        kind = _FILTERS.get(str(flt))
+        parm = parms[k] if k < len(parms) and isinstance(parms[k], dict) else {}
+        try:
+            if kind == "flate":
+                data = _inflate(data)
+            elif kind == "lzw":
+                data = _lzw(data, int(parm.get("EarlyChange", 1)))
+            elif kind == "hex":
+                data = _ascii_hex(data)
+            elif kind == "a85":
+                data = _ascii85(data)
+            elif kind == "rl":
+                data = _run_length(data)
+            else:
+                return None
+        except (ValueError, TypeError):
+            return None
+        if data is None:
+            return None
+        if kind in ("flate", "lzw") and parm:
+            data = _unpredict(data, parm)
+    return data
 
 
 class Doc:
@@ -353,13 +483,32 @@ def _cmap(data: bytes) -> tuple[dict[int, str], int]:
     return out, width
 
 
+# Widths (thousandths of an em) of Helvetica's printable ASCII characters, for the standard fonts a PDF does not embed
+# (no /Widths): enough to tell a gap between words from a gap between letters. Courier is 600 everywhere.
+_HELVETICA = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556,
+              556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667,
+              556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556,
+              556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722,
+              500, 500, 500, 334, 260, 334, 584]
+
+
+def _std_width(ch: str, base: str) -> float:
+    if "Courier" in base:
+        return 600
+    c = unicodedata.normalize("NFD", ch)[:1] if ch else ""
+    w = _HELVETICA[ord(c) - 32] if c and 32 <= ord(c) <= 126 else 556
+    return w * (0.9 if "Times" in base else 1.0)
+
+
 class Font:
-    """How the strings drawn with a font become text."""
+    """How the strings drawn with a font become text, and how wide each character code is (in text space units for
+    a size of 1)."""
 
     def __init__(self, doc: Doc | None = None, spec=None):
         spec = doc.get(spec) if doc else None
         spec = spec if isinstance(spec, dict) else {}
         self.width = 2 if spec.get("Subtype") == "Type0" else 1
+        self.base = str(spec.get("BaseFont") or "")
         self.uni: dict[int, str] = {}
         tu = doc.stream(spec.get("ToUnicode")) if doc else None
         if tu:
@@ -379,13 +528,65 @@ class Font:
             elif isinstance(d, Name) and 0 <= code < 256:
                 self.table[code] = glyph(d)
                 code += 1
+        self.widths: dict[int, float] = {}
+        self.default_w, self.scale = 0.0, 0.001
+        if not doc:
+            return
+        if self.width == 2:
+            kids = doc.get(spec.get("DescendantFonts"))
+            cid = doc.get(kids[0]) if isinstance(kids, list) and kids else {}
+            cid = cid if isinstance(cid, dict) else {}
+            dw = doc.get(cid.get("DW"))
+            self.default_w = float(dw) if isinstance(dw, (int, float)) else 1000.0
+            w = doc.get(cid.get("W"))
+            items, i = (w if isinstance(w, list) else []), 0
+            while i + 1 < len(items) and len(self.widths) < 70000:
+                first, nxt = doc.get(items[i]), doc.get(items[i + 1])
+                if isinstance(first, (int, float)) and isinstance(nxt, list):
+                    for k, v in enumerate(nxt):
+                        v = doc.get(v)
+                        if isinstance(v, (int, float)):
+                            self.widths[int(first) + k] = float(v)
+                    i += 2
+                elif i + 2 < len(items) and all(isinstance(doc.get(x), (int, float)) for x in items[i:i + 3]):
+                    lo, hi, v = (doc.get(x) for x in items[i:i + 3])
+                    for c in range(int(lo), min(int(hi), int(lo) + 70000) + 1):
+                        self.widths[c] = float(v)
+                    i += 3
+                else:
+                    break
+            return
+        if spec.get("Subtype") == "Type3":
+            fm = doc.get(spec.get("FontMatrix"))
+            if isinstance(fm, list) and fm and isinstance(fm[0], (int, float)):
+                self.scale = float(fm[0])
+        widths, first = doc.get(spec.get("Widths")), doc.get(spec.get("FirstChar"))
+        if isinstance(widths, list) and isinstance(first, (int, float)):
+            for k, v in enumerate(widths):
+                v = doc.get(v)
+                if isinstance(v, (int, float)):
+                    self.widths[int(first) + k] = float(v)
+        desc = doc.get(spec.get("FontDescriptor"))
+        missing = doc.get(desc.get("MissingWidth")) if isinstance(desc, dict) else None
+        self.default_w = float(missing) if isinstance(missing, (int, float)) and missing else 0.0
+
+    def codes(self, raw: bytes):
+        """(code, text) of each character code of a string."""
+        if self.width == 2:
+            return [(c, self.uni.get(c, "")) for c in (int.from_bytes(raw[i:i + 2], "big") for i in range(0, len(raw) - 1, 2))]
+        if raw.startswith(b"\xfe\xff") and not self.uni:            # a UTF-16 string (some generators)
+            return [(32, raw[2:].decode("utf-16-be", "ignore"))]
+        return [(b, self.uni[b] if b in self.uni else self.table[b]) for b in raw]
 
     def text(self, raw: bytes) -> str:
-        if self.width == 2:
-            return "".join(self.uni.get(int.from_bytes(raw[i:i + 2], "big"), "") for i in range(0, len(raw) - 1, 2))
-        if raw.startswith(b"\xfe\xff") and not self.uni:            # a UTF-16 string (some generators)
-            return raw[2:].decode("utf-16-be", "ignore")
-        return "".join(self.uni[b] if b in self.uni else self.table[b] for b in raw)
+        return "".join(t for _, t in self.codes(raw))
+
+    def advance(self, code: int, text: str) -> float:
+        """The width of a character code, for a font size of 1."""
+        w = self.widths.get(code)
+        if w is None:
+            w = self.default_w or (_std_width(text, self.base) if self.width == 1 else 1000.0)
+        return w * self.scale
 
 
 PLAIN = Font()
@@ -394,23 +595,50 @@ PLAIN = Font()
 # --- Content streams ---------------------------------------------------------------------------------------------------------
 
 _INLINE_IMAGE = re.compile(rb"\bBI\b.*?\bID\b.*?\bEI\b", re.S)
-_BREAKS = {b"T*", b"ET", b"Tm", b"TD", b"'", b'"'}
-
-
+IDENTITY = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 MAX_FORM_DEPTH = 5
 
 
+def _mul(m, n):
+    """The matrix product m × n (PDF order: m is applied first)."""
+    a, b, c, d, e, f = m
+    a2, b2, c2, d2, e2, f2 = n
+    return (a * a2 + b * c2, a * b2 + b * d2, c * a2 + d * c2, c * b2 + d * d2, e * a2 + f * c2 + e2, e * b2 + f * d2 + f2)
+
+
+def _matrix(values):
+    if len(values) >= 6 and all(isinstance(v, (int, float)) for v in values[-6:]):
+        return tuple(float(v) for v in values[-6:])
+    return None
+
+
+def _nums(stack, n):
+    if len(stack) >= n and all(isinstance(v, (int, float)) for v in stack[-n:]):
+        return [float(v) for v in stack[-n:]]
+    return None
+
+
 class Reader:
-    """Reads content streams into lines of text, following the Form XObjects they draw (``Do``), each with its own
-    resources (else its parent's), up to MAX_FORM_DEPTH deep and never into a form already being read."""
+    """Reads content streams into pieces of text placed on the page (where each string starts and ends, the size of its
+    letters), following the Form XObjects they draw (``Do``), each with its own resources (else its parent's) and its
+    own matrix, up to MAX_FORM_DEPTH deep and never into a form already being read. :meth:`text` puts the pieces of each
+    page back into lines, top to bottom and left to right, as the page shows them: a table keeps its rows, words split
+    for kerning are whole again, a wide gap between two pieces of a line is a tab."""
 
     def __init__(self, doc: Doc | None, limit: int):
-        self.doc, self.limit, self.lines = doc, limit, []
+        self.doc, self.limit = doc, limit
+        self.pages: list[list] = [[]]
+        self.count = 0
         self.fonts_cache: dict = {}
         self.font_objs: dict = {}
 
     def full(self) -> bool:
-        return sum(len(x) for x in self.lines) > self.limit
+        return self.count > self.limit
+
+    def page(self):
+        """The pieces that follow belong to another page."""
+        if self.pages[-1]:
+            self.pages.append([])
 
     def fonts(self, res) -> dict:
         if not isinstance(res, dict) or self.doc is None:
@@ -427,7 +655,7 @@ class Reader:
             self.fonts_cache[key] = out
         return self.fonts_cache[key]
 
-    def form(self, name, res, depth, chain, flush):
+    def form(self, name, res, depth, chain, ctm):
         """A ``/Name Do``: the form's own content, read in place."""
         if self.doc is None or depth >= MAX_FORM_DEPTH or not isinstance(res, dict):
             return
@@ -439,20 +667,41 @@ class Reader:
         if not (isinstance(head, dict) and head.get("Subtype") == "Form" and stream):
             return
         own = self.doc.get(head.get("Resources"))
-        flush()
-        self.scan(stream, own if isinstance(own, dict) else res, depth + 1, chain | {ref[0]})
+        m = self.doc.get(head.get("Matrix"))
+        m = _matrix([self.doc.get(v) for v in m]) if isinstance(m, list) else None
+        self.scan(stream, own if isinstance(own, dict) else res, depth + 1, chain | {ref[0]}, ctm=_mul(m, ctm) if m else ctm)
 
-    def scan(self, content: bytes, res=None, depth=0, chain=frozenset(), fonts=None):
-        """Add the text lines of a content stream (with its resources) to ``self.lines``."""
+    def scan(self, content: bytes, res=None, depth=0, chain=frozenset(), fonts=None, ctm=IDENTITY):
+        """Add the pieces of text of a content stream (with its resources) to the current page."""
         content = _INLINE_IMAGE.sub(b" ", content)
         fonts = self.fonts(res) if fonts is None else fonts
-        font, stack, cur, pos, n = PLAIN, [], [], 0, len(content)
-        lines = self.lines
+        font, size, stack, pos, n = PLAIN, 1.0, [], 0, len(content)
+        tc = tw = 0.0
+        th, leading = 1.0, 0.0
+        tm = tlm = IDENTITY
+        saved = []
+        pieces = self.pages[-1]
 
-        def flush():
-            if cur:
-                lines.append("".join(cur))
-                cur.clear()
+        def show(raw):
+            nonlocal tm
+            trm = _mul(tm, ctm)
+            x0, y0 = trm[4], trm[5]
+            chars = []
+            for code, txt in font.codes(raw):
+                chars.append(txt)
+                adv = (font.advance(code, txt) * size + tc + (tw if code == 32 and font.width == 1 else 0)) * th
+                tm = _mul((1, 0, 0, 1, adv, 0), tm)
+            text = "".join(chars)
+            if text.strip():
+                end = _mul(tm, ctm)
+                height = math.hypot(trm[2], trm[3]) * abs(size) or 1.0
+                pieces.append((x0, y0, end[4], end[5], height, text, trm[0], trm[1]))
+                self.count += len(text)
+
+        def newline(tx, ty):
+            nonlocal tm, tlm
+            tlm = _mul((1, 0, 0, 1, tx, ty), tlm)
+            tm = tlm
         while pos < n:
             try:
                 value, pos = _parse(content, pos)
@@ -464,40 +713,116 @@ class Reader:
                     del stack[:32]
                 continue
             op = value[1]
-            if op == b"Tf" and len(stack) >= 2 and isinstance(stack[-2], Name):
+            if op == b"q":
+                saved.append(ctm)
+            elif op == b"Q":
+                ctm = saved.pop() if saved else ctm
+            elif op == b"cm":
+                m = _matrix(stack)
+                if m:
+                    ctm = _mul(m, ctm)
+            elif op == b"BT":
+                tm = tlm = IDENTITY
+            elif op == b"Tf" and len(stack) >= 2 and isinstance(stack[-2], Name):
                 font = fonts.get(str(stack[-2]), PLAIN)
-            elif op in _BREAKS or op == b"Td":
-                moves_down = op != b"Td" or (len(stack) >= 2 and isinstance(stack[-1], (int, float)) and abs(stack[-1]) > 0.01)
-                if moves_down:
-                    flush()
-                elif cur and not cur[-1].endswith(" "):
-                    cur.append(" ")
-                if op in (b"'", b'"') and stack and isinstance(stack[-1], bytes):
-                    cur.append(font.text(stack[-1]))
+                size = float(stack[-1]) if isinstance(stack[-1], (int, float)) else size
+            elif op in (b"Tc", b"Tw", b"Tz", b"TL") and _nums(stack, 1):
+                v = _nums(stack, 1)[0]
+                if op == b"Tc":
+                    tc = v
+                elif op == b"Tw":
+                    tw = v
+                elif op == b"Tz":
+                    th = v / 100.0
+                else:
+                    leading = v
+            elif op in (b"Td", b"TD") and _nums(stack, 2):
+                tx, ty = _nums(stack, 2)
+                if op == b"TD":
+                    leading = -ty
+                newline(tx, ty)
+            elif op == b"Tm":
+                m = _matrix(stack)
+                if m:
+                    tm = tlm = m
+            elif op == b"T*":
+                newline(0, -leading)
+            elif op in (b"'", b'"') and stack and isinstance(stack[-1], bytes):
+                if op == b'"' and _nums(stack[:-1], 2):
+                    tw, tc = _nums(stack[:-1], 2)
+                newline(0, -leading)
+                show(stack[-1])
             elif op == b"Tj" and stack and isinstance(stack[-1], bytes):
-                cur.append(font.text(stack[-1]))
+                show(stack[-1])
             elif op == b"TJ" and stack and isinstance(stack[-1], list):
                 for part in stack[-1]:
                     if isinstance(part, bytes):
-                        cur.append(font.text(part))
-                    elif isinstance(part, (int, float)) and part <= -250 and cur and not cur[-1].endswith(" "):
-                        cur.append(" ")                               # a wide gap is a space between words
+                        show(part)
+                    elif isinstance(part, (int, float)):
+                        tm = _mul((1, 0, 0, 1, -float(part) / 1000.0 * size * th, 0), tm)
             elif op == b"Do" and stack and isinstance(stack[-1], Name):
-                self.form(stack[-1], res, depth, chain, flush)
+                self.form(stack[-1], res, depth, chain, ctm)
             stack.clear()
             if self.full():
                 break
-        flush()
 
     def text(self) -> str:
-        return _clean("\n".join(" ".join(x.split()) for x in self.lines if x.strip()))[:self.limit]
+        out = [_lines(p) for p in self.pages if p]
+        return _clean("\n\n".join(t for t in out if t))[:self.limit]
 
 
-def _scan(content: bytes, fonts: dict, lines: list[str], limit: int):
-    """Add the text lines of a content stream drawn with ``fonts`` to ``lines`` (no forms followed)."""
-    r = Reader(None, limit)
-    r.lines = lines
-    r.scan(content, None, fonts=fonts)
+def _direction(piece) -> int:
+    """The direction a piece is written in, in quarter turns (0: left to right)."""
+    return round(math.degrees(math.atan2(piece[7], piece[6])) / 90) % 4
+
+
+def _lines(pieces) -> str:
+    """The pieces of one page as lines of text: grouped by direction (the page's main one first), then by baseline,
+    each line left to right with a space where the gap between two pieces is a space, a tab where it is wide."""
+    groups: dict[int, list] = {}
+    for p in pieces:
+        groups.setdefault(_direction(p), []).append(p)
+    out = []
+    for turn, group in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        cos, sin = [(1, 0), (0, -1), (-1, 0), (0, 1)][turn]          # rotate the group back to left to right
+
+        def turned(x, y):
+            return x * cos - y * sin, x * sin + y * cos
+        rows = []
+        for seq, (x0, y0, x1, y1, h, text, _a, _b) in enumerate(group):
+            ax, ay = turned(x0, y0)
+            bx, _ = turned(x1, y1)
+            rows.append((ay, ax, max(ax, bx), h, text, seq))
+        rows.sort(key=lambda r: (-r[0], r[1]))
+        lines, current, base = [], [], None
+        for r in rows:
+            if current and abs(r[0] - base) > 0.45 * max(min(r[3], current[0][3]), 1e-6):
+                lines.append(current)
+                current = []
+            if not current:
+                base = r[0]
+            current.append(r)
+        if current:
+            lines.append(current)
+        for line in lines:
+            line.sort(key=lambda r: (r[1], r[5]))
+            parts, last = [], None
+            for y, x0, x1, h, text, _seq in line:
+                if last is not None:
+                    gap = x0 - last[1]
+                    if text == last[2] and abs(x0 - last[0]) < 0.3 * h:        # the same text drawn twice (fake bold)
+                        continue
+                    if gap > 1.5 * h:
+                        parts.append("\t")
+                    elif gap > 0.15 * h and not parts[-1].endswith(" ") and not text.startswith(" "):
+                        parts.append(" ")
+                parts.append(text)
+                last = (x0, max(x1, last[1]) if last and gap <= 1.5 * h else x1, text)
+            joined = "\t".join(" ".join(cell.split()) for cell in "".join(parts).split("\t"))
+            joined = joined.strip("\t ")
+            if joined:
+                out.append(joined)
+    return "\n".join(out)
 
 
 def _clean(text: str) -> str:
@@ -512,6 +837,7 @@ def _structured(doc: Doc, limit: int) -> str:
     """Page by page, each page's fonts, the forms it draws followed."""
     r = Reader(doc, limit)
     for res, contents in doc.pages():
+        r.page()
         for content in contents:
             r.scan(content, res)
         if r.full():
@@ -531,27 +857,33 @@ def _every_stream(doc: Doc, limit: int) -> str:
             fonts.setdefault(name, font)
     for value, stream in doc.objs.values():
         if stream and isinstance(value, dict) and value.get("Subtype") != "Image" and "Length1" not in value and b"BT" in stream:
+            r.page()
             r.scan(stream, None, fonts=fonts)
             if r.full():
                 break
     return r.text()
 
 
+def _letters(text: str) -> int:
+    """How much readable text there is: letters and digits (a two-byte font read as WinAnsi gives mostly symbols)."""
+    return sum(ch.isalnum() for ch in text)
+
+
 def text_of(data: bytes, limit=12000) -> str:
-    """The text of a PDF, one line per line of the page as far as the operators say; "" when there is none. Read page
-    by page with each font's encoding; when that gives clearly less than reading every stream flat (a structure this
-    reader does not follow), the flat read wins, with the fonts' encodings when they give as much text, else as the
-    1.0 reader did (WinAnsi)."""
+    """The text of a PDF, one line per line of the page, the pieces of a line in the order the page shows them; ""
+    when there is none. Read page by page with each font's encoding; when that gives clearly less than reading every
+    stream flat (a structure this reader does not follow), the flat read wins, with the fonts' encodings when they
+    give as much text, else as the 1.0 reader did (WinAnsi)."""
     try:
         doc = Doc(data)
     except RecursionError:
         doc = None
     text = _structured(doc, limit) if doc is not None else ""
     old = flat_text(data, limit)
-    if len(text) >= 0.6 * len(old):
+    if _letters(text) >= 0.6 * _letters(old):
         return text
     decoded = _every_stream(doc, limit) if doc is not None else ""
-    return decoded if len(decoded) >= len(old) else _clean(old)
+    return decoded if _letters(decoded) >= _letters(old) else _clean(old)
 
 
 # --- The 1.0 reader (every Flate stream, WinAnsi), kept as a safety net -------------------------------------------------------
@@ -575,6 +907,8 @@ def _flat_string(s: bytes) -> str:
                 out.append(int(m.group(0), 8) & 0xFF)
                 i += 1 + len(m.group(0))
                 continue
+            if s[i + 1] not in (10, 13):
+                out.append(s[i + 1])
             i += 2
             continue
         out.append(c)

@@ -2,7 +2,7 @@
 # the core, calendars shared with other accounts, two-way sync with CalDAV (iCloud too) and Google Calendar, read-only
 # ICS subscriptions, public holidays, a subscribe link for phones, Today and palette contributions.
 id = "calendar"
-version = "1.5.1"
+version = "1.5.2"
 core_api = ">=1.11,<2"
 name = { fr = "Agenda", en = "Calendar" }
 tagline = { fr = "Jour, semaine, mois, planning ; partagé et synchronisé", en = "Day, week, month, schedule; shared and synced" }

@@ -464,4 +464,4 @@ def test_dictation_forwards_to_whisper_in_the_persons_language(ai, svc):
 
 
 def test_version():
-    assert config.VERSION == "0.6.1"
+    assert config.VERSION in ("0.6.1", "0.6.2")

@@ -10,9 +10,10 @@ What the model gets:
 
 - a **picture** (JPEG or PNG, recognised by its first bytes) is sent as an image when the chosen model reads images
   (:func:`oustal.ai.providers.vision_of`), made smaller first when it is large;
-- a **document**: its text, read once at upload (PDF by docling-serve when it is set up, else by the core's
-  ``oustal.pdftext``; plain text files as they are; Word, PowerPoint, HTML… by docling-serve only), added to the
-  question with the file's name, cut at :data:`TEXT_LIMIT` characters with a note.
+- a **document**: its text, read once at upload (PDF by docling-serve when it is set up, unless it reads clearly less
+  than the core's ``oustal.pdftext``, which is used then and when docling-serve is off or fails; plain text files as
+  they are; Word, PowerPoint, HTML… by docling-serve only), added to the question with the file's name, cut at
+  :data:`TEXT_LIMIT` characters with a note saying so.
 """
 from __future__ import annotations
 
@@ -89,13 +90,7 @@ def read_text(core, name: str, data: bytes, mime: str) -> str:
     ext = ext_of(name)
     docling = integrations.conf(core, "docling") is not None
     if data[:5] == b"%PDF-":
-        if docling:
-            return _docling(core, name, data, "application/pdf")
-        try:
-            return pdftext.text_of(data, limit=TEXT_LIMIT + 1000)
-        except Exception:                        # a damaged PDF: no text rather than a failure
-            log.info("PDF reader failed on an attachment")
-            return ""
+        return _pdf(core, name, data, docling)
     if docling and ext in DOCLING_EXT:
         return _docling(core, name, data, mime)
     if ext in TEXT_EXT or (mime or "").startswith("text/") or (not ext and mime in ("", "application/octet-stream")):
@@ -107,6 +102,34 @@ def read_text(core, name: str, data: bytes, mime: str) -> str:
                 return (title + "\n\n" + body).strip()
             return text
     raise FileError("chat.files.err.unsupported_docling" if not docling else "chat.files.err.unsupported", name=name)
+
+
+def _pdf(core, name, data, docling):
+    """A PDF's text: docling-serve's when it is on (layout, tables, OCR of scanned pages), unless it gives clearly less
+    text than the core's own reader (docling skips text it takes for a picture, or fails): then the core's, so that a
+    document never reaches the model with most of its text missing."""
+    try:
+        local = pdftext.text_of(data, limit=TEXT_LIMIT + 1000)
+    except Exception:                            # a damaged PDF: no text rather than a failure
+        log.info("PDF reader failed on an attachment")
+        local = ""
+    if not docling:
+        return local
+    try:
+        text = integrations.convert(core, name, data, "application/pdf")
+    except integrations.IntegrationError as exc:
+        if _letters(local) >= 20:
+            log.info("docling-serve failed on a PDF (%s): the core's reader is used", exc.args[0])
+            return local
+        raise FileError("chat.files.err.docling", why=exc.args[0])
+    if _letters(re.sub(r"<!--.*?-->", "", text)) < 0.6 * _letters(local):
+        log.info("docling-serve read less text than the core's reader from a PDF: the core's reader is used")
+        return local
+    return text
+
+
+def _letters(text: str) -> int:
+    return sum(ch.isalnum() for ch in text or "")
 
 
 def _docling(core, name, data, mime):
@@ -285,7 +308,7 @@ def document_block(row, t=None) -> str:
     body = row.get("text") or ""
     note = ""
     if row.get("truncated"):
-        note = f"\n[The text of this file was cut after {TEXT_LIMIT} characters.]"
+        note = f"\n[The text of this file was cut after {TEXT_LIMIT} characters: only its beginning is given here.]"
     if not body:
         body = "[No text could be read from this file (a scanned document or an image-only PDF?).]"
     return f'<file name="{row["name"]}">\n{body}{note}\n</file>'

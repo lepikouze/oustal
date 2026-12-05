@@ -95,7 +95,7 @@ def attention(ctx):
     now = ctx.now()
     tz = model.user_tz(ctx)
     out = []
-    soon = model.occurrences(ctx, now.astimezone(recur.UTC), (now + timedelta(minutes=30)).astimezone(recur.UTC))
+    soon = _shown(ctx, model.occurrences(ctx, now.astimezone(recur.UTC), (now + timedelta(minutes=30)).astimezone(recur.UTC)))
     for o in soon:
         if o["all_day"] or o["start"] < now - timedelta(minutes=1) or o["busy"]:
             continue
@@ -107,7 +107,7 @@ def attention(ctx):
                              card="schedule", priority=10, key=f"cal-soon-{o['key']}"))
     a, _ = recur.day_bounds(now.date() + timedelta(days=1), tz)
     b, _ = recur.day_bounds(now.date() + timedelta(days=3), tz)
-    for o in model.occurrences(ctx, a, b):
+    for o in _shown(ctx, model.occurrences(ctx, a, b)):
         if not o["all_day"] or o["busy"] or (o["end"] - o["start"]).days < 2:
             continue
         if o["start"] <= now.date():

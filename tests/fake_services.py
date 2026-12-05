@@ -4,6 +4,11 @@ the OpenAI API (``GET /v1/models``, ``POST /v1/audio/transcriptions``). No netwo
 
 ``FakeServices.json_off`` makes SearXNG refuse JSON (HTTP 403, as an instance without ``json`` in ``search.formats``);
 ``key`` is the API key docling and Whisper expect (empty: none); ``requests`` keeps (path, headers, body) of each call.
+
+0.6.2: ``models_style`` shapes Whisper's ``/v1/models``: "speaches" (the default: each model with its ``task``, a
+text-to-speech one among them), "llama-swap" (no hints, language models listed first), "none" (404), "empty";
+``docling_text``, when set, is what docling answers for any file (as when it takes a page's text for a picture);
+``docling_fail`` makes docling answer 500; a transcription of a WAV file (the warm-up) is counted in ``warmups``.
 """
 from __future__ import annotations
 
@@ -20,6 +25,10 @@ class FakeServices:
     def __init__(self, key=""):
         self.key = key
         self.json_off = False
+        self.models_style = "speaches"
+        self.docling_text = None
+        self.docling_fail = False
+        self.warmups = 0
         self.requests: list[tuple[str, dict, bytes]] = []
         self.server = None
         self.url = ""
@@ -63,8 +72,23 @@ class FakeServices:
                 if parts.path == "/v1/models":
                     if not self._keyed():
                         return self._json(401, {"error": "key"})
-                    return self._json(200, {"data": [{"id": WHISPER_MODEL, "object": "model"}]})
+                    return self._models()
                 self._json(404, {"error": "not found"})
+
+            def _models(self):
+                style = fake.models_style
+                if style == "none":
+                    return self._json(404, {"error": "not found"})
+                if style == "empty":
+                    return self._json(200, {"object": "list", "data": []})
+                if style == "llama-swap":
+                    data = [{"id": i, "object": "model", "created": 0, "owned_by": "llama-swap"}
+                            for i in ("qwen3-30b-a3b", "gemma-3-12b", "whisper-large-v3-turbo", "nomic-embed")]
+                    return self._json(200, {"object": "list", "data": data})
+                data = [{"id": "speaches-ai/Kokoro-82M-v1.0-ONNX", "object": "model", "task": "text-to-speech"},
+                        {"id": WHISPER_MODEL, "object": "model", "task": "automatic-speech-recognition"},
+                        {"id": "Systran/faster-whisper-small", "object": "model", "task": "automatic-speech-recognition"}]
+                return self._json(200, {"object": "list", "data": data})
 
             def do_POST(self):
                 length = int(self.headers.get("Content-Length") or 0)
@@ -74,6 +98,10 @@ class FakeServices:
                 if not self._keyed():
                     return self._json(401, {"error": "key"})
                 if path == "/v1/convert/file":
+                    if fake.docling_fail:
+                        return self._json(500, {"error": "boom"})
+                    if fake.docling_text is not None:
+                        return self._json(200, {"document": {"md_content": fake.docling_text}, "status": "success"})
                     m = re.search(rb'filename="([^"]*)"', raw)
                     name = m.group(1).decode("utf-8", "replace") if m else "?"
                     return self._json(200, {"document": {"filename": name, "md_content": f"# Lu par docling\n\nLe texte de {name}."},
@@ -83,6 +111,9 @@ class FakeServices:
                     model = re.search(rb'name="model"\r\n\r\n([^\r]+)', raw)
                     if not re.search(rb'name="file"', raw):
                         return self._json(400, {"error": "no file"})
+                    if b'filename="warmup.wav"' in raw and b"RIFF" in raw and b"WAVEfmt " in raw:
+                        fake.warmups += 1
+                        return self._json(200, {"text": ""})
                     said = {"fr": "Bonjour, ceci est une dictée", "en": "Hello, this is a dictation"}.get(
                         lang.group(1).decode() if lang else "", "?")
                     return self._json(200, {"text": f" {said} ({model.group(1).decode() if model else ''})"})

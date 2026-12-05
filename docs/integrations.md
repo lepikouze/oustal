@@ -62,6 +62,11 @@ services:
 In Oustal: Settings → Assistant → Document reading → address `http://docling:5001` (and the key, if you set one).
 Converting a long PDF on a CPU takes a while: the file's chip shows a spinner until its text is read.
 
+Oustal reads every PDF itself too (a light reader: text drawn by software, tables kept row by row; no OCR). When
+docling-serve gives clearly less text than that reader (it can take a page's text for a picture) or fails, Oustal's
+own reading is used, so that a document never reaches the model with most of its text missing. A scanned PDF has no
+text of its own: only docling-serve (OCR) reads it.
+
 Attached files: 5 per message, 20 MB each. Pictures (JPEG, PNG) go to the model when it reads pictures (Settings →
 Models → Choose models → **Images**); a document's text is added to the question with its name, cut after 30,000
 characters with a note.
@@ -92,9 +97,31 @@ docker compose exec whisper curl -X POST http://localhost:8000/v1/models/deepdml
 
 On a small CPU, a smaller model (`Systran/faster-whisper-small`) answers faster.
 
-In Oustal: Settings → Assistant → Dictation → address `http://whisper:8000`, model
-`deepdml/faster-whisper-large-v3-turbo-ct2`. The Test checks that the server lists that model.
+In Oustal: Settings → Assistant → Dictation → address `http://whisper:8000`, then pick the model in the list the
+server gives (`GET /v1/models`, read as soon as the address is typed): with speaches, only its speech recognition
+models are listed. Behind a proxy such as [llama-swap](https://github.com/mostlygeek/llama-swap), which lists its
+language models too, every model is listed and the one whose name says "whisper" is chosen. **Other** lets you type a
+name; when the list cannot be read, the field is a free text box. The Test checks that the server lists that model.
 
-The browser records at most two minutes; Oustal sends the recording to the server with the person's interface
+A speech server unloads its model when idle, so the first dictation after a while waits for it to load. Pressing the
+microphone sends the server a short silent recording at once (at most once a minute), so that the model loads while
+you speak.
+
+**whisper.cpp instead of speaches** (an AMD or Intel GPU through Vulkan, or Apple silicon): build `whisper-server`
+(`cmake -B build -DGGML_VULKAN=ON && cmake --build build --target whisper-server`), download
+`ggml-large-v3-turbo.bin`, and serve it with the OpenAI path, behind llama-swap or alone:
+
+```yaml
+# llama-swap config.yaml
+models:
+  "whisper-large-v3-turbo":
+    cmd: /opt/whisper/whisper-server --host 127.0.0.1 --port ${PORT} -m /models/ggml-large-v3-turbo.bin -l auto --request-path /v1/audio --inference-path /transcriptions
+    checkEndpoint: /v1/audio/health
+    ttl: 0
+```
+
+The browser records at most two minutes and turns the recording into 16 kHz mono WAV before sending it (any
+server reads it, whisper.cpp without ffmpeg included; a recording the browser cannot decode is sent as it is). Oustal
+sends it to the server with the person's interface
 language. Browsers only give the microphone to a page served over **HTTPS** (or `localhost`): put Oustal behind your
 reverse proxy with a certificate to dictate from another device.

@@ -2,6 +2,16 @@
 # The technical history for developers is in CHANGELOG.md.
 
 [[release]]
+version = "1.5.2"
+date = "2026-12-05"
+fr = [
+  "Un événement dont l'étiquette est décochée n'apparaît plus non plus dans « À traiter » sur Aujourd'hui (rendez-vous dans la demi-heure, séjour qui commence).",
+]
+en = [
+  "An event whose label is unticked no longer shows in “Needs you” on Today either (an appointment within half an hour, a stay about to start).",
+]
+
+[[release]]
 version = "1.5.1"
 date = "2026-12-04"
 fr = [

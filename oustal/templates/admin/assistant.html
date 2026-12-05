@@ -1,15 +1,19 @@
 {% extends "admin/_layout.html" %}
 {#- Settings → Assistant: three optional services, each with its switch. Off, its fields are not shown here and the
-    chat offers nothing of it (oustal.integrations). -#}
+    chat offers nothing of it (oustal.integrations). integrations.js switches a card without reloading the page (what
+    is typed in the others stays) and fills Whisper's model chooser from the server's list. -#}
 {% macro switch(name, on) -%}
 <form method="post" action="/admin/assistant/{{ name }}" class="o-prov-toggle">{{ csrf_field() }}<input type="hidden" name="action" value="toggle">
-  <label class="o-check o-small"><span>{{ t('providers.enabled') if on else t('providers.disabled') }}</span><input type="checkbox" class="o-switch o-switch--sm" role="switch" name="enabled" value="1" data-autosubmit data-integration-switch="{{ name }}" aria-label="{{ t('integrations.' ~ name ~ '.title') }}"{% if on %} checked{% endif %}></label>
+  <label class="o-check o-small"><span>{{ t('providers.enabled') if on else t('providers.disabled') }}</span><input type="checkbox" class="o-switch o-switch--sm" role="switch" name="enabled" value="1" data-integration-switch="{{ name }}" aria-label="{{ t('integrations.' ~ name ~ '.title') }}"{% if on %} checked{% endif %}></label>
 </form>
 {%- endmacro %}
 {% macro status(s) -%}
 {% if s.enabled and s.url %}<span class="o-chip o-chip--ok">{{ t('integrations.on') }}</span>{% elif s.enabled %}<span class="o-chip">{{ t('integrations.no_url') }}</span>{% endif %}
 {%- endmacro %}
 {% block admin_content %}
+<div class="o-contents" data-assistant-settings data-err-switch="{{ t('integrations.err.switch') }}" data-models-loading="{{ t('integrations.whisper.models_loading') }}"
+     data-models-found="{{ t('integrations.whisper.models_found') }}" data-models-failed="{{ t('integrations.whisper.models_failed') }}"
+     data-models-other="{{ t('integrations.whisper.models_other') }}" data-models-pick="{{ t('integrations.whisper.models_pick') }}">
 <p class="o-help">{{ t('integrations.help') }} <a href="{{ docs_url }}" target="_blank" rel="noopener noreferrer">{{ t('integrations.docs') }}</a></p>
 
 <section class="o-panel" data-integration="searxng">
@@ -59,7 +63,10 @@
       <p class="o-help">{{ t('integrations.whisper.help') }}</p>
       <div class="o-grid2">
         <label class="o-field"><span class="o-label">{{ t('integrations.url') }}</span><input class="o-input o-mono" name="url" value="{{ whisper.url }}" placeholder="http://whisper:8000" inputmode="url" required></label>
-        <label class="o-field"><span class="o-label">{{ t('integrations.whisper.model') }}</span><input class="o-input o-mono" name="model" value="{{ whisper.model }}" placeholder="Systran/faster-whisper-small" autocomplete="off"></label>
+        <label class="o-field"><span class="o-label">{{ t('integrations.whisper.model') }}</span>
+          <select class="o-select o-mono" data-whisper-models aria-label="{{ t('integrations.whisper.model') }}" hidden></select>
+          <input class="o-input o-mono" name="model" value="{{ whisper.model }}" placeholder="Systran/faster-whisper-small" autocomplete="off" data-whisper-model>
+          <span class="o-help o-small" data-whisper-status aria-live="polite"></span></label>
         <label class="o-field"><span class="o-label">{{ t('integrations.api_key') }}</span><input class="o-input" type="password" name="api_key" autocomplete="off" placeholder="{{ t('field.secret_kept') if whisper.has_api_key else t('integrations.optional') }}"></label>
       </div>
       {% if whisper.has_api_key %}<label class="o-check o-small"><input type="checkbox" name="clear_key" value="1"><span>{{ t('integrations.clear_key') }}</span></label>{% endif %}
@@ -71,4 +78,6 @@
   </form>
   {% else %}<div class="o-panel-body"><p class="o-help">{{ t('integrations.whisper.off') }}</p></div>{% endif %}
 </section>
+</div>
+<script src="/static/integrations.js?v={{ v }}" defer></script>
 {% endblock %}

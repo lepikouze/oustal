@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.6.2 — 2026-12-05
+
+Bug fixes of 0.6.1, reported in use.
+
+- **Dictation sent as WAV**: the page decodes the recording and sends 16 kHz mono 16-bit WAV (`toWav` in
+  `assistant.js`; the recording as it is when the browser cannot decode it), so whisper.cpp's server works without
+  ffmpeg and two minutes stay under 4 MB. `docs/integrations.md`: whisper.cpp behind llama-swap.
+- **Calendar 1.5.2**: events of an unticked label no longer appear in Today's "Needs you" (an appointment within
+  half an hour, a stay starting); found by a test that only failed in the half hour before 23:00.
+- **Settings → Assistant lost what was typed**: a service's switch submitted its own little form, which reloaded the
+  page, so an address typed (not saved) in another card was gone. The switches no longer reload: `integrations.js`
+  (new, `admin/assistant.html`) saves the switch with `fetch` (`POST /admin/assistant/<name>` answers JSON when sent
+  with `X-Requested-With: fetch`; without the header: the redirect, as before) and draws only that card again from
+  the server; what was typed in a card switched off then on again comes back. `.o-contents` (a wrapper with
+  `display: contents`).
+- **Whisper model chooser**: `POST /admin/assistant/whisper/models` (administrator, CSRF header; JSON `{url, api_key?,
+  model?}`; the saved key when none is typed) reads the server's `GET /v1/models` (`integrations.whisper_models`,
+  10 s, the address as typed, `/v1` accepted) and answers `{models, selected, filtered}` or `{error}`. Entries with a
+  task hint (speaches: `"task": "automatic-speech-recognition"`) are filtered to speech recognition; without hints
+  (llama-swap lists its language models too) all are listed, the "whisper" ones first, the current model or the first
+  "whisper" one selected. The page fills a select once the address is typed (and on load, so after a Test), with
+  "Other (type the name)…" and the free field when the list cannot be read.
+- **Dictation warm-up**: pressing the microphone (chat and Ask AI) fires `POST /api/transcribe/warmup` (CSRF header,
+  Whisper on, else 404) without waiting for it; the server sends a 0.5 s silent 16 kHz WAV to
+  `/v1/audio/transcriptions` in a background thread (`integrations.warm_up`, at most once per 60 s per server and
+  model, 90 s timeout, errors ignored), so that the model loads while the person speaks. 202 when started, 200 when
+  skipped. The page sends it at most once a minute too.
+- **Sidebar button dead after expanding Ask AI**: at 1160–1399 px, `early.js` draws the rail from the first paint
+  (`askai-fold` on `<html>`) when the panel was open on the previous page; `assistant.js` handed it to the shell only
+  when it opened the panel again. Expanding the panel ("Open as a chat") leads to the chat page, which has no Ask AI
+  button: the panel stays closed there and `askai-fold` stayed, forcing the rail whatever the sidebar button did,
+  until a resize ran the panel's media-query listener. `assistant.js` now removes `askai-fold` (and `askai-open`)
+  whenever it does not reopen the panel, and on pages without the panel.
+- **PDF attachments read badly** (`oustal/pdftext.py`, `oustal/ai/files.py`):
+  - two-byte fonts (Type0) written as literal strings — the way fpdf-style generators write a whole invoice — were
+    misjudged: the "structured vs flat" safety net compared lengths, and the flat 1.0 read counts two bytes per letter,
+    so its WinAnsi garbage won whenever the body was more than twice the text in simple fonts; the model got symbols
+    and the legal notices only. The comparison now counts letters and digits;
+  - stream filters: ASCII85, ASCIIHex, LZW, RunLength and chains of them (ReportLab writes `[/ASCII85Decode
+    /FlateDecode]`: nothing was read), PNG and TIFF predictors (`/DecodeParms` made a stream unreadable);
+  - layout: the reader follows the graphics state (`q`/`Q`/`cm`, text and line matrices, `Tc`/`Tw`/`Tz`/`TL`, the
+    forms' `/Matrix`) and the fonts' widths (`/Widths`, `/W`, Helvetica's for the standard fonts), places each piece
+    of text, then rebuilds each page's lines top to bottom and left to right: a table keeps its rows (cells joined by a
+    tab) even when drawn column by column, words cut for kerning with `x 0 Td` (browsers' "print to PDF") are whole
+    again ("FACTURE", not "F ACTURE"), text in several directions is grouped by direction;
+  - an escaped character in a literal string (`\'`) stood for nothing: it stands for itself.
+  - with docling-serve on, a PDF is read by both: docling's Markdown is kept unless it has clearly less text (below
+    60 % of the letters, image placeholders aside) than the core's reader, which is used then, and when docling fails
+    (its error is said only when the PDF has no text of its own, a scan). The note on a cut document says that only
+    its beginning is given.
+  - Domus keeps its own copy of the 0.6.1 reader (apps stay independent of the core's code).
+- Tests: `tests/test_062.py` (invoices built byte by byte as a browser, fpdf and ReportLab write them; filters;
+  kerning; docling checked against the reader; the warm-up; the model list), `tests/fake_services.py` learns
+  `models_style` (speaches, llama-swap, none, empty), `docling_text`, `docling_fail` and counts warm-ups; browser
+  journey `e2e/test_lot14_062_journey.py` (the typed address kept, the chooser, the warm-up not delaying the
+  recording, the sidebar at 1280 × 1000 and 1440 × 900, an invoice in the chat). `e2e/test_lot13_061_journey.py`
+  switches without a reload.
+
 ## 0.6.1 — 2026-12-05
 
 - **Settings → Assistant** (new tab, `oustal/integrations.py`, `admin/assistant.html`): three optional services, each
